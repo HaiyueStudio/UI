@@ -403,6 +403,7 @@ export class HYCascader extends HTMLElement {
   }
 
   private _render(): void {
+    if (this.disabled && this.open) { this.open = false; return; }
     const selection = this.multiple ? this.values : this.value;
     this._field.sync(JSON.stringify(selection), !selection.length);
     const selectionLabels = this.multiple ? this.values.map(path => this._pathLabel(path)) : [this._pathLabel(this._value)];
@@ -534,7 +535,7 @@ export class HYCascader extends HTMLElement {
   }
 
   private _activateOption(option: HYCascaderOption, depth: number, focusNext = false): void {
-    if (option.disabled) return;
+    if (this.disabled || option.disabled) return;
     const next = [...this._activePath.slice(0, depth), option.value];
     this._activePath = next;
     if (option.hasChildren && !option.children?.length && this._loadChildren) {
@@ -589,6 +590,7 @@ export class HYCascader extends HTMLElement {
   }
 
   private _commit(value: readonly HYCascaderValue[], close: boolean): void {
+    if (this.disabled) return;
     if (this.multiple) {
       const key = JSON.stringify(value);
       this.values = !value.length ? [] : this._isSelected(value) ? this.values.filter(path => JSON.stringify(path) !== key) : [...this.values, [...value]];

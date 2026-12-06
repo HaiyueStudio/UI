@@ -43,13 +43,22 @@ export function equalFieldValue(left: unknown, right: unknown): boolean {
   if (Array.isArray(left) && Array.isArray(right)) {
     return left.length === right.length && left.every((value, index) => equalFieldValue(value, right[index]));
   }
-  // Upload exposes shallow copies of its file records, with stable File and response objects.
   if (!left || !right || typeof left !== 'object' || typeof right !== 'object'
     || Object.getPrototypeOf(left) !== Object.prototype || Object.getPrototypeOf(right) !== Object.prototype) return false;
   const record = right as Record<string, unknown>;
   const entries = Object.entries(left);
   return entries.length === Object.keys(record).length && entries.every(([key, value]) =>
     Object.hasOwn(record, key) && Object.is(value, record[key]));
+}
+
+function comparableValue(field: Field | null, value: unknown): unknown {
+  if (field?.tagName !== 'HY-UPLOAD' || !Array.isArray(value)) return value;
+  // Progress, status and transport responses don't change the submitted file list.
+  return value.map(({ uid, file, name, url }) => [uid, file, name, url]);
+}
+
+export function equalControlValue(field: Field | null, left: unknown, right: unknown): boolean {
+  return equalFieldValue(comparableValue(field, left), comparableValue(field, right));
 }
 
 export function readFormValues(data: FormData): FormValues {
@@ -67,7 +76,7 @@ export function captureFormFields(form: HTMLFormElement, includes: (field: HTMLE
   const fields = readFields();
   const read = (field: Field): unknown[] => [
     field.getAttribute('name'), field.matches(':disabled'), field.disabled, field.getAttribute('type'),
-    isCheckable(field) ? field.value : undefined, readFieldValue(field),
+    isCheckable(field) ? field.value : undefined, comparableValue(field, readFieldValue(field)),
   ];
   const values = fields.map(read);
   return () => {

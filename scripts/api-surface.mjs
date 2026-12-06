@@ -163,3 +163,19 @@ if (process.argv[2] === '--write') {
   if (readFileSync(file, 'utf8') !== serialized) throw new Error('UI API changed. Review the public surface and update review/api-surface.json explicitly.');
   console.log(`[ui-api] ${entries.length} entrypoints match the independent UI baseline.`);
 } else throw new Error('Usage: node scripts/api-surface.mjs --check|--write');
+
+function normalizeDeclaration(path, source) {
+  const parsed = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const transformed = ts.transform(parsed, [context => {
+    const visit = node => {
+      if (ts.isClassElement(node) && !ts.isConstructorDeclaration(node)
+        && (node.name && ts.isPrivateIdentifier(node.name)
+          || ts.getModifiers(node)?.some(modifier => modifier.kind === ts.SyntaxKind.PrivateKeyword))) return undefined;
+      return ts.visitEachChild(node, visit, context);
+    };
+    return node => ts.visitNode(node, visit);
+  }]);
+  try {
+    return ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind.LineFeed }).printFile(transformed.transformed[0]);
+  } finally { transformed.dispose(); }
+}

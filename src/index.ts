@@ -30,6 +30,9 @@ import { defineResizableComponents } from './resizable.js';
 import { defineDialogComponents } from './dialog.js';
 import { defineDrawerComponents } from './drawer.js';
 import { defineDraggableComponents } from './draggable.js';
+import { defineDragSourceComponents } from './drag-source.js';
+import { defineDropzoneComponents } from './dropzone.js';
+import { defineSortableComponents } from './sortable.js';
 import { defineInputComponents } from './input.js';
 import { defineMentionsComponents } from './mentions.js';
 import { defineSwitchComponents } from './switch.js';
@@ -72,6 +75,7 @@ import { defineStepsComponents } from './steps.js';
 import { defineAffixComponents } from './affix.js';
 import { defineTourComponents } from './tour.js';
 import { defineBadgeComponents } from './badge.js';
+import { defineRibbonComponents } from './ribbon.js';
 import { defineTagComponents } from './tag.js';
 import { defineCollapseComponents } from './collapse.js';
 import { defineAlertComponents } from './alert.js';
@@ -119,7 +123,7 @@ export {
   defineButtonComponents,
   HYButton,
 } from './button.js';
-export type { HYButtonIconPosition } from './button.js';
+export type { HYButtonIconPosition, HYButtonVariant } from './button.js';
 export {
   defineButtonGroupComponents,
   HYButtonGroup,
@@ -323,6 +327,7 @@ export {
 } from './badge.js';
 export type {
   HYBadgeCount,
+  HYBadgeRemoveDetail,
   HYBadgeSize,
   HYBadgeStatus,
 } from './badge.js';
@@ -573,6 +578,14 @@ export { defineAvatarGroupComponents } from './avatar-group.js';
 export type { HYAvatarShape, HYAvatarSize, HYAvatarFit, HYAvatarStatus, HYAvatarLoadDetail, HYAvatarErrorDetail } from './avatar.js';
 export { HYCard, defineCardComponents } from './card.js';
 export type { HYCardSize } from './card.js';
+export { HYRibbon, defineRibbonComponents } from './ribbon.js';
+export type { HYRibbonPlacement } from './ribbon.js';
+export { HYDragSource, defineDragSourceComponents } from './drag-source.js';
+export type { HYDragPayload, HYDragEndDetail, HYDragSourcePreview, HYDragSourcePreviewRenderer } from './drag-source.js';
+export { HYDropzone, defineDropzoneComponents } from './dropzone.js';
+export type { HYDropzoneDropDetail } from './dropzone.js';
+export { HYSortable, defineSortableComponents } from './sortable.js';
+export type { HYSortableDirection, HYSortablePreview, HYSortableChangeDetail, HYSortableEndDetail } from './sortable.js';
 export { HYDescriptions, defineDescriptionsComponents } from './descriptions.js';
 export type { HYDescriptionItem, HYDescriptionsLayout, HYDescriptionsSize, HYDescriptionsBreakpoint } from './descriptions.js';
 
@@ -634,6 +647,9 @@ export function defineHaiyueUI(): void {
   defineDialogComponents();
   defineDrawerComponents();
   defineDraggableComponents();
+  defineDragSourceComponents();
+  defineDropzoneComponents();
+  defineSortableComponents();
   defineInputComponents();
   defineInputNumberComponents();
   defineMentionsComponents();
@@ -657,6 +673,7 @@ export function defineHaiyueUI(): void {
   defineAffixComponents();
   defineTourComponents();
   defineBadgeComponents();
+  defineRibbonComponents();
   defineTagComponents();
   defineCollapseComponents();
 }

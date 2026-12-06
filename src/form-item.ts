@@ -1,5 +1,5 @@
 import { hyText, watchLocale } from './internal/locale.js';
-import { captureScopedFormFields, equalFieldValue, readFieldValue, readFormValues, usesCommittedValueEvents, validateFormItem, type FormValidation } from './internal/form-control.js';
+import { captureScopedFormFields, equalControlValue, readFieldValue, readFormValues, usesCommittedValueEvents, validateFormItem, type FormValidation } from './internal/form-control.js';
 
 export type HYFormItemStatus = '' | 'validating' | 'success' | 'error';
 export interface HYFormRuleContext { readonly values: Readonly<Record<string, FormDataEntryValue | FormDataEntryValue[]>>; }
@@ -82,7 +82,7 @@ export class HYFormItem extends HTMLElement {
   set error(value: string) { if (value) this.setAttribute('error', value); else this.removeAttribute('error'); }
   get status(): HYFormItemStatus { return this.error ? 'error' : this._status; }
   get touched(): boolean { return this._touched; }
-  get dirty(): boolean { return !equalFieldValue(this._initialValue, this.value); }
+  get dirty(): boolean { return !equalControlValue(this._field(), this._initialValue, this.value); }
   get dependencies(): string[] { return (this.getAttribute('dependencies') ?? '').split(/\s*,\s*/u).filter(Boolean); }
   set dependencies(value: readonly string[]) { this.setAttribute('dependencies', value.join(',')); }
   setServerError(message: string): void {
@@ -143,7 +143,7 @@ export class HYFormItem extends HTMLElement {
       }
     } catch (cause) { if (!validation.signal.aborted) error = cause instanceof Error ? cause.message : hyText(this, 'Validation failed'); }
     if (validation.signal.aborted || !this.isConnected) return false;
-    if (!run.current() || field !== this._field() || field.disabled || field.matches(':disabled') || !equalFieldValue(value, this.value)) {
+    if (!run.current() || field !== this._field() || field.disabled || field.matches(':disabled') || !equalControlValue(field, value, this.value)) {
       if (!run.only) this.clearValidation();
       return false;
     }
@@ -208,7 +208,7 @@ export class HYFormItem extends HTMLElement {
   private _onInput = (event: Event): void => {
     if (!this._isOwnEvent(event) || event.type !== 'value-change' && usesCommittedValueEvents(event.target)) return;
     this._touched = true;
-    if (this._serverError && !equalFieldValue(this._rejectedValue, this.value)) this.clearValidation();
+    if (this._serverError && !equalControlValue(this._field(), this._rejectedValue, this.value)) this.clearValidation();
     this._validation?.abort(); this._validation = null;
     if (this._status === 'validating') { this._status = ''; this._sync(); }
     if (this.validateTrigger === 'change' && !(event instanceof InputEvent && event.isComposing)) void this.validate();

@@ -1,6 +1,6 @@
 {
   "name": "@haiyue/ui",
-  "version": "0.2.3",
+  "version": "0.4.1",
   "private": false,
   "description": "Dependency-free Web Components for HaiyueStudio tools and products.",
   "license": "MIT",
@@ -32,6 +32,10 @@
     "./badge": {
       "types": "./dist/badge.d.ts",
       "import": "./dist/badge.js"
+    },
+    "./ribbon": {
+      "types": "./dist/ribbon.d.ts",
+      "import": "./dist/ribbon.js"
     },
     "./tag": {
       "types": "./dist/tag.d.ts",
@@ -103,6 +107,18 @@
     "./draggable": {
       "types": "./dist/draggable.d.ts",
       "import": "./dist/draggable.js"
+    },
+    "./drag-source": {
+      "types": "./dist/drag-source.d.ts",
+      "import": "./dist/drag-source.js"
+    },
+    "./dropzone": {
+      "types": "./dist/dropzone.d.ts",
+      "import": "./dist/dropzone.js"
+    },
+    "./sortable": {
+      "types": "./dist/sortable.d.ts",
+      "import": "./dist/sortable.js"
     },
     "./dropdown": {
       "types": "./dist/dropdown.d.ts",
@@ -356,6 +372,7 @@
     "pack:candidate": "node scripts/pack-candidate.mjs",
     "api:check": "node scripts/api-surface.mjs --check",
     "api:update": "node scripts/api-surface.mjs --write",
+    "compare:components": "node scripts/component-comparison.mjs",
     "test:browser": "npm run build && playwright test",
     "verify:package": "npm run prepack && node scripts/verify-package.mjs",
     "release:check": "npm run verify:package && npm run test:browser && npm run test:web-adapter && npm run check:pages",
@@ -369,6 +386,7 @@
     "@codemirror/lang-javascript": "^6.2.5",
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
+    "@lezer/common": "^1.5.3",
     "@lezer/highlight": "^1.2.5",
     "@playwright/test": "^1.63.0",
     "@rollup/plugin-node-resolve": "^16.0.3",

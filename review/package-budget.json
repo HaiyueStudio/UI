@@ -3,14 +3,14 @@
   "package": {
     "workspace": ".",
     "nodeImport": false,
-    "maxPackedBytes": 407170,
-    "maxUnpackedBytes": 1815371,
-    "maxFileCount": 270,
+    "maxPackedBytes": 451343,
+    "maxUnpackedBytes": 1992192,
+    "maxFileCount": 298,
     "capacity": {
       "reviewed": {
-        "packedBytes": 404170,
-        "unpackedBytes": 1803371,
-        "fileCount": 266
+        "packedBytes": 448343,
+        "unpackedBytes": 1980192,
+        "fileCount": 294
       },
       "growthReserve": {
         "packedBytes": 3000,

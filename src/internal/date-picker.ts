@@ -387,6 +387,7 @@ export class HYDatePicker extends HTMLElement {
     return new Intl.DateTimeFormat(this.locale, options).format(date);
   }
   private _render(): void {
+    if (this.disabled && this.open && !this.inlinePanel) { this.open = false; return; }
     const values = this.range ? this.values : null;
     const selected = this.range ? values : this._multiple ? this.multipleValues : this._value ? [this._value] : null;
     this._field.sync(this.range || this._multiple ? JSON.stringify(selected) : this.value, !selected?.length);
@@ -674,6 +675,7 @@ export class HYDatePicker extends HTMLElement {
     (current && !current.disabled ? current : periods.find(button => !button.disabled))?.focus();
   }
   private _commit(value: string): void {
+    if (this.disabled) return;
     const active = this.shadowRoot?.activeElement;
     const restoreFocus = active === this._clear || this._panel.contains(active ?? null);
     if (this.range) {
@@ -701,6 +703,7 @@ export class HYDatePicker extends HTMLElement {
     this.dispatchEvent(new CustomEvent<HYDatePickerChangeDetail>('value-change', { bubbles: true, composed: true, detail: { value: this._value, date: this._parseValue(this._value) } }));
   }
   private _commitRange(values: [string, string] | null): void {
+    if (this.disabled) return;
     this._rangeStart = '';
     this._draft = [];
     const previous = this.getAttribute('range-value');

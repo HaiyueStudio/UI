@@ -228,6 +228,7 @@ export class HYTimePicker extends HTMLElement {
     const now = new Date(); this._draft = { hour: now.getHours(), minute: Math.floor(now.getMinutes() / this.minuteStep) * this.minuteStep, second: Math.floor(now.getSeconds() / this.secondStep) * this.secondStep };
   }
   private _render(): void {
+    if (this.disabled && this.open) { this.open = false; return; }
     const values = this.range ? this.values : null;
     this._field.sync(this.range ? JSON.stringify(values) : this.value, this.range ? values === null : this.value === '');
     const display = this.range ? values?.join(' – ') ?? '' : this._value;
@@ -383,6 +384,7 @@ export class HYTimePicker extends HTMLElement {
   }
   private _focusSelected(columnIndex: number): void { this._panel.querySelectorAll<HTMLElement>('.column')[columnIndex]?.querySelector<HTMLElement>('[tabindex="0"]')?.focus(); }
   private _commit(value: string): void {
+    if (this.disabled) return;
     if (this.range) {
       const normalized = this._normalizeValue(value);
       if (value && !normalized) return;

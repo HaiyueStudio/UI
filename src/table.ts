@@ -1,6 +1,8 @@
 import { hyText, watchLocale } from './internal/locale.js';
 import { calculateVirtualListRange } from './internal/virtual-range.js';
 import { HYAnchoredPopup } from './internal/anchored-popup.js';
+import { finiteNumber } from './internal/numbers.js';
+import { HYPaginationControls, HY_PAGINATION_STYLES } from './internal/pagination.js';
 
 export type HYTableAlign = 'left' | 'center' | 'right';
 export type HYTableSortDirection = 'asc' | 'desc';
@@ -129,7 +131,7 @@ const DEFAULT_PAGE_SIZE_OPTIONS = [5, 10, 20, 50] as const;
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 function finiteInteger(value: unknown, fallback: number, minimum = 1): number {
-  const number = Number(value);
+  const number = finiteNumber(value, fallback);
   return Number.isFinite(number) ? Math.max(minimum, Math.floor(number)) : fallback;
 }
 
@@ -183,7 +185,10 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   private _windowRows = new Map<number, HTMLTableRowElement>();
   private readonly _rowItems = new WeakMap<HTMLTableRowElement, IndexedRecord<T>>();
   private readonly _selectableKeys = new Map<number, HYTableRowKey>();
-  private readonly _pagination = document.createElement('nav');
+  private readonly _pagination = new HYPaginationControls((page, pageSize, source) => {
+    if (source === 'size') this.pageSize = pageSize;
+    else this.goToPage(page);
+  }, 'table');
   private _columns: readonly HYTableColumn<T>[] = [];
   private _dataSource: readonly T[] = [];
   private _filters: Record<string, string[]> = Object.create(null);
@@ -384,43 +389,40 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       .filter-clear:hover:not(:disabled) { border-color: var(--hy-accent-color, #79a8ff); color: var(--hy-accent-color, #79a8ff); }
       .filter-clear:disabled { cursor: default; opacity: 0.45; }
       .empty { height: 112px; color: var(--hy-muted-text-color, var(--hy-muted-color, #788697)); text-align: center; }
-      .pagination {
-        display: flex;
-        align-items: center;
+      ${HY_PAGINATION_STYLES}
+      .pagination-controls.pagination {
         justify-content: flex-end;
         gap: var(--hy-space-3, 6px);
         padding: calc(var(--hy-space-5, 10px) + 1px) 0 0;
+        font: calc(var(--hy-font-size-xs, 10px) + 1px) var(--hy-font-family, system-ui, sans-serif);
       }
-      .pagination[hidden] { display: none; }
+      .pagination .pages { display: contents; }
       .pagination button, .pagination select {
         height: 30px;
-        box-sizing: border-box;
-        border: 1px solid var(--hy-border-color, #3d4654);
+        min-height: 0;
+        border-color: var(--hy-border-color, #3d4654);
         border-radius: calc(var(--hy-radius-sm, 4px) + 1px);
         color: var(--hy-secondary-text-color, #aebbd0);
         background: var(--hy-surface-color, #171d27);
-        font: calc(var(--hy-font-size-xs, 10px) + 1px) var(--hy-font-family, system-ui, sans-serif);
       }
-      .pagination button { min-width: 30px; padding: 0 var(--hy-space-4, 8px); cursor: pointer; }
+      .pagination button { min-width: 30px; padding: 0 var(--hy-space-4, 8px); }
       .pagination button:hover:not(:disabled), .pagination button[aria-current="page"] { border-color: var(--hy-accent-color, #79a8ff); color: var(--hy-accent-color, #79a8ff); }
       .pagination button:disabled { cursor: not-allowed; opacity: 0.45; }
       .pagination select { margin-left: var(--hy-space-3, 6px); padding: 0 calc(var(--hy-space-3, 6px) + 1px); }
-      .summary { margin-right: auto; color: var(--hy-muted-text-color, var(--hy-muted-color, #788697)); font-size: var(--hy-font-size-xs, 10px); }
+      .pagination .summary { margin-inline-end: auto; color: var(--hy-muted-text-color, var(--hy-muted-color, #788697)); font-size: var(--hy-font-size-xs, 10px); }
     `;
     this._scroller.className = 'scroller';
     this._scroller.part.add('scroller');
     this._table.part.add('table');
     this._head.part.add('header');
     this._body.part.add('body');
-    this._pagination.className = 'pagination';
-    this._pagination.part.add('pagination');
-    this._pagination.setAttribute('aria-label', hyText(this, 'Table pagination'));
+    this._pagination.element.classList.add('pagination');
     this._table.append(this._colgroup, this._head, this._body, this._foot);
     this._scroller.append(this._table);
     this._scroller.addEventListener('scroll', this._refreshWindow, { passive: true });
     this._table.addEventListener('mouseover', this._updateOverflowTooltip);
     this._table.addEventListener('focusin', this._updateOverflowTooltip);
-    root.append(style, this._scroller, this._pagination);
+    root.append(style, this._scroller, this._pagination.element);
   }
 
   private _stopLocale: (() => void) | null = null;
@@ -443,7 +445,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     this._resizeGesture?.abort();
   }
 
-  attributeChangedCallback(name: string): void {
+  attributeChangedCallback(name = ''): void {
     if (this._reflecting) return;
     this._syncAttributes();
     if (name === 'remote' && !this._dataProvider) this._committedQuery = this.remote ? this._queryKey() : null;
@@ -580,7 +582,6 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     const options = positiveIntegerOptions(Array.isArray(value) ? value : []);
     this._pageSizeOptions = options.length ? options : DEFAULT_PAGE_SIZE_OPTIONS;
     this.setAttribute('page-size-options', this._pageSizeOptions.join(','));
-    this._renderPagination();
   }
 
   get virtual(): boolean { return this.hasAttribute('virtual'); }
@@ -607,7 +608,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     }).map(sort => ({ ...sort }));
     this._page = 1;
     this._reflectNumber('page', 1);
-    this._dispatchChange('sort', this._render());
+    this._dispatchChange('sort', this._render(false));
   }
 
   get filters(): HYTableFilterState { return Object.fromEntries(Object.entries(this._filters).map(([key, values]) => [key, values[0]!])); }
@@ -623,7 +624,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     for (const [key, filters] of Object.entries(value ?? {})) if (allowed.has(key)) this._storeFilter(key, filters);
     this._page = 1;
     this._reflectNumber('page', 1);
-    this._dispatchChange('filter', this._render());
+    this._dispatchChange('filter', this._render(false));
   }
 
   get filteredData(): readonly T[] { return this._processedRecords().map(item => item.record); }
@@ -685,7 +686,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     this._storeFilter(key, values);
     this._page = 1;
     this._reflectNumber('page', 1);
-    this._dispatchChange('filter', this._render());
+    this._dispatchChange('filter', this._render(false));
   }
 
   clearFilters(): void {
@@ -693,12 +694,12 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     this._filters = Object.create(null);
     this._page = 1;
     this._reflectNumber('page', 1);
-    this._dispatchChange('filter', this._render());
+    this._dispatchChange('filter', this._render(false));
   }
 
   private _syncAttributes(): void {
-    this._pageSize = finiteInteger(this.getAttribute('page-size') ?? this._pageSize, this._pageSize);
-    this._page = finiteInteger(this.getAttribute('page') ?? this._page, this._page);
+    this._pageSize = finiteInteger(this.getAttribute('page-size'), DEFAULT_PAGE_SIZE);
+    this._page = finiteInteger(this.getAttribute('page'), 1);
     if (this.hasAttribute('page-size-options')) {
       const options = positiveIntegerOptions((this.getAttribute('page-size-options') ?? '').split(','));
       if (options.length) this._pageSizeOptions = [...new Set(options)].sort((a, b) => a - b);
@@ -714,9 +715,46 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     else delete this._filters[key];
   }
 
-  private _render(): TableView<T> {
-    this._renderHeader();
+  private _render(rebuildHeader = true): TableView<T> {
+    if (rebuildHeader) this._renderHeader();
+    this._syncHeaderState();
     return this._renderBodyAndPagination();
+  }
+
+  private _syncHeaderState(): void {
+    for (const header of this._head.querySelectorAll<HTMLTableCellElement>('[data-column-index]')) {
+      const index = Number(header.dataset.columnIndex);
+      const column = this._columns[index]!;
+      const button = header.querySelector('.sort-button');
+      const indicator = button?.querySelector('.sort-indicator');
+      if (button && indicator) {
+        const sortIndex = this._sorts.findIndex(sort => sort.key === column.key);
+        const direction = this._sorts[sortIndex]?.direction;
+        indicator.textContent = direction === 'asc' ? '▲' : direction === 'desc' ? '▼' : '◆';
+        if (sortIndex <= 0) header.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none');
+        else header.removeAttribute('aria-sort');
+        button.querySelector('.sort-description')?.remove();
+        button.removeAttribute('aria-describedby');
+        if (direction && this._sorts.length > 1) {
+          indicator.textContent += String(sortIndex + 1);
+          const description = document.createElement('span');
+          description.id = 'sort-description-' + index;
+          description.className = 'sort-description';
+          description.textContent = hyText(this, direction === 'asc' ? 'Ascending, priority {0}' : 'Descending, priority {0}', sortIndex + 1);
+          button.setAttribute('aria-describedby', description.id);
+          button.append(description);
+        }
+      }
+      const values = this._filters[column.key] ?? [];
+      const trigger = header.querySelector<HTMLElement>('.filter-trigger');
+      if (trigger) trigger.dataset.active = String(values.length > 0);
+      const control = header.querySelector<HTMLInputElement | HTMLSelectElement>('.filter');
+      if (control && control.value !== (values[0] ?? '')) control.value = values[0] ?? '';
+      const clear = header.querySelector<HTMLButtonElement>('.filter-clear');
+      if (clear) clear.disabled = !values.length;
+      const draft = header.querySelector<HTMLDetailsElement>('.filter-menu[open]:has(.filter-panel.draft)');
+      if (draft) draft.open = false;
+    }
   }
 
   private _disposeFilters(): void {
@@ -787,19 +825,6 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
         title.textContent = column.title;
         const indicator = document.createElement('span');
         indicator.className = 'sort-indicator';
-        const sortIndex = this._sorts.findIndex(sort => sort.key === column.key);
-        const direction = this._sorts[sortIndex]?.direction;
-        indicator.textContent = direction === 'asc' ? '▲' : direction === 'desc' ? '▼' : '◆';
-        if (sortIndex <= 0) header.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none');
-        if (direction && this._sorts.length > 1) {
-          indicator.textContent += String(sortIndex + 1);
-          const description = document.createElement('span');
-          description.id = `sort-description-${index}`;
-          description.className = 'sort-description';
-          description.textContent = hyText(this, direction === 'asc' ? 'Ascending, priority {0}' : 'Descending, priority {0}', sortIndex + 1);
-          button.setAttribute('aria-describedby', description.id);
-          button.append(description);
-        }
         indicator.setAttribute('aria-hidden', 'true');
         button.addEventListener('click', () => this.sortBy(column.key));
         button.append(title, indicator);
@@ -1479,61 +1504,11 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   }
 
   private _renderPagination(view = this._view()): void {
-    if (!this.pagination) {
-      this._pagination.hidden = true;
-      this._pagination.replaceChildren();
-      return;
-    }
-    this._pagination.hidden = false;
-    const { total, pageCount } = view;
-    const active = this.shadowRoot?.activeElement;
-    const focusedLabel = active && this._pagination.contains(active) ? active.getAttribute('aria-label') : null;
-    const summary = document.createElement('span');
-    summary.className = 'summary';
-    summary.part.add('summary');
-    const start = total ? (this._page - 1) * this._pageSize + 1 : 0;
-    const end = Math.min(total, this._page * this._pageSize);
-    summary.textContent = `${start}–${end} of ${total}`;
-    const previous = this._pageButton('‹', hyText(this, 'Previous page'), this._page - 1, this._page <= 1);
-    const pages = this._pageNumbers(pageCount).map(page => this._pageButton(String(page), `Page ${page}`, page, false, page === this._page));
-    const next = this._pageButton('›', hyText(this, 'Next page'), this._page + 1, this._page >= pageCount);
-    const pageSize = document.createElement('select');
-    pageSize.part.add('page-size');
-    pageSize.setAttribute('aria-label', hyText(this, 'Rows per page'));
-    const options = this._pageSizeOptions.includes(this._pageSize)
-      ? this._pageSizeOptions
-      : [...this._pageSizeOptions, this._pageSize].sort((a, b) => a - b);
-    pageSize.append(...options.map(value => {
-      const option = document.createElement('option');
-      option.value = String(value);
-      option.textContent = `${value} / page`;
-      option.selected = value === this._pageSize;
-      return option;
-    }));
-    pageSize.addEventListener('change', () => { this.pageSize = Number(pageSize.value); });
-    this._pagination.replaceChildren(summary, previous, ...pages, next, pageSize);
-    if (focusedLabel) {
-      const replacement = [previous, ...pages, next, pageSize]
-        .find(control => !control.disabled && control.getAttribute('aria-label') === focusedLabel);
-      (replacement ?? pages.find(button => button.hasAttribute('aria-current')) ?? pageSize).focus({ preventScroll: true });
-    }
-  }
-
-  private _pageButton(text: string, label: string, page: number, disabled: boolean, current = false): HTMLButtonElement {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = text;
-    button.disabled = disabled;
-    button.setAttribute('aria-label', label);
-    if (current) button.setAttribute('aria-current', 'page');
-    button.addEventListener('click', () => this.goToPage(page));
-    return button;
-  }
-
-  private _pageNumbers(pageCount: number): number[] {
-    if (pageCount <= 7) return Array.from({ length: pageCount }, (_, index) => index + 1);
-    const start = Math.max(1, Math.min(pageCount - 4, this._page - 2));
-    return Array.from({ length: 5 }, (_, index) => start + index);
+    this._pagination.update({
+      page: this._page, pageSize: this._pageSize, total: view.total,
+      pageSizeOptions: this._pageSizeOptions, label: hyText(this, 'Table pagination'),
+      hidden: !this.pagination, showSizeChanger: true,
+    });
   }
 
   private _processedRecords(): IndexedRecord<T>[] {

@@ -1,6 +1,8 @@
 import { HYTreeModel, checkedTreeLeaves, deriveTreeChecks, toggleTreeCheck } from './tree-model.js';
 import { calculateVirtualListRange } from './internal/virtual-range.js';
 import { HYTreeNode } from './tree-node.js';
+import { isKeyboardControlEvent } from './internal/keyboard.js';
+import { HYTreeMotion } from './internal/tree-motion.js';
 import type {
   FlatTreeNode,
   HYTreeDataChangeDetail,
@@ -74,6 +76,9 @@ export class HYTree extends HTMLElement {
   private readonly _style = document.createElement('style');
   private readonly _list = document.createElement('div');
   private readonly _rowCache = new Map<string, RenderedTreeRow>();
+  private readonly _motion = new HYTreeMotion(this, this._list, row => {
+    const id = row.dataset.id; if (id && this._rowCache.get(id)?.row === row) this._rowCache.delete(id);
+  });
   private _clipboard: HYTreeNodeData[] = [];
   private _data: HYTreeNodeData[] = [];
   private _selectedId: string | null = null;
@@ -95,7 +100,8 @@ export class HYTree extends HTMLElement {
   private _resizeObserver: ResizeObserver | null = null;
 
   static get observedAttributes(): string[] {
-    return ['data', 'selected-id', 'selected-ids', 'allow-drag', 'filter-text', 'checkable', 'check-linked'];
+    return ['data', 'selected-id', 'selected-ids', 'allow-drag', 'filter-text', 'checkable', 'check-linked',
+      'animated', 'animation-duration', 'arrow-animated', 'arrow-animation-duration'];
   }
 
   constructor() {
@@ -137,6 +143,7 @@ export class HYTree extends HTMLElement {
         width: 1px;
         pointer-events: none;
       }
+      .row[data-hy-tree-motion] { overflow: hidden; }
       .row:hover {
         background: var(--hy-hover-bg-color, #222b3a);
       }
@@ -172,7 +179,7 @@ export class HYTree extends HTMLElement {
         width: 12px;
         height: 12px;
         color: var(--hy-tree-icon-color, var(--hy-secondary-text-color, #8fa7c8));
-        transition: transform 0.16s ease, color 0.16s ease;
+        transition: transform var(--_hy-tree-arrow-duration, 160ms) var(--_hy-tree-animation-easing, ease), color var(--_hy-tree-arrow-duration, 160ms) ease;
       }
       .toggle.expanded .toggle-icon {
         transform: rotate(90deg);
@@ -195,15 +202,19 @@ export class HYTree extends HTMLElement {
         outline: 1px solid var(--hy-drop-indicator-color, #62a8ff);
         background: var(--hy-drop-target-bg-color, #223650);
       }
+      @media (prefers-reduced-motion: reduce) { .toggle-icon { transition: none; } }
     `;
     this._list.className = 'list';
     this._root.append(this._style, this._list);
   }
 
   connectedCallback(): void {
+    this._motion.connect();
     if (!this.hasAttribute('tabindex')) this.tabIndex = 0;
     if (!this.hasAttribute('role')) this.setAttribute('role', 'tree');
-    this._syncFromAttributes();
+    // Attribute callbacks initialize declarative data; reconnect with the current state.
+    if (this.hasAttribute('selected-ids')) this._setSelectionFromSelectedIdsAttribute();
+    else this._setSelectionFromSelectedIdAttribute();
     this.addEventListener('keydown', this._onKeyDown);
     this._list.addEventListener('click', this._onListClick);
     this._list.addEventListener('contextmenu', this._onListContextMenu);
@@ -223,6 +234,7 @@ export class HYTree extends HTMLElement {
 
   disconnectedCallback(): void {
     this._cancelLoads();
+    this._motion.disconnect();
     this.removeEventListener('keydown', this._onKeyDown);
     this._list.removeEventListener('click', this._onListClick);
     this._list.removeEventListener('contextmenu', this._onListContextMenu);
@@ -237,6 +249,7 @@ export class HYTree extends HTMLElement {
   }
 
   attributeChangedCallback(name: string): void {
+    if (['data', 'animated', 'animation-duration', 'arrow-animated', 'arrow-animation-duration'].includes(name)) this._motion.finish();
     if (name === 'check-linked' || name === 'checkable') this._updateCheckStates();
     if (name === 'filter-text') this._updateFilter();
     if (name === 'data') this._readDataAttribute();
@@ -255,6 +268,7 @@ export class HYTree extends HTMLElement {
 
   set data(value: HYTreeNodeData[]) {
     this._cancelLoads();
+    this._motion.finish();
     this._data = Array.isArray(value) ? value : [];
     this._seedExpanded(this._data);
     this._model.setData(this._data);
@@ -296,6 +310,15 @@ export class HYTree extends HTMLElement {
     else this.removeAttribute('allow-drag');
   }
 
+  get animated(): boolean { return this._motion.animated; }
+  set animated(value: boolean) { if (value) this.setAttribute('animated', ''); else this.removeAttribute('animated'); }
+  get animationDuration(): number { return this._motion.duration(); }
+  set animationDuration(value: number) { this.setAttribute('animation-duration', String(value)); }
+  get arrowAnimated(): boolean { return this.getAttribute('arrow-animated') !== 'false'; }
+  set arrowAnimated(value: boolean) { this.setAttribute('arrow-animated', String(Boolean(value))); }
+  get arrowAnimationDuration(): number { return this._motion.duration(true); }
+  set arrowAnimationDuration(value: number) { this.setAttribute('arrow-animation-duration', String(value)); }
+
   updateData(value: HYTreeNodeData[]): void {
     this.data = value;
   }
@@ -331,14 +354,14 @@ export class HYTree extends HTMLElement {
     const node = this._model.getIndexedNode(id)?.node;
     if (node) this._failedLoads.delete(node);
     this._model.invalidateVisibility();
-    this._render();
+    this._render(true);
     this._loadExpandedBranches();
   }
 
   collapse(id: string): void {
     this._expandedIds.delete(id);
     this._model.invalidateVisibility();
-    this._render();
+    this._render(true);
   }
 
   toggle(id: string): void {
@@ -374,12 +397,6 @@ export class HYTree extends HTMLElement {
     return this._deleteSelection();
   }
 
-  private _syncFromAttributes(): void {
-    if (this.hasAttribute('data')) this._readDataAttribute();
-    if (this.hasAttribute('selected-ids')) this._setSelectionFromSelectedIdsAttribute();
-    else this._setSelectionFromSelectedIdAttribute();
-  }
-
   private _readDataAttribute(): void {
     this._cancelLoads();
     const raw = this.getAttribute('data');
@@ -408,14 +425,13 @@ export class HYTree extends HTMLElement {
     visit(nodes);
   }
 
-  private _render(): void {
+  private _render(animate = false): void {
     const focused = this._root.activeElement;
     if (this.checkable && this._model.isVisibilityDirty) this._updateCheckStates();
     this._ensureActiveVisible();
     const visible = this._getVisibleFlatNodes();
     const window = this._getRenderWindow(visible.length);
-    const visibleIds = new Set<string>();
-    const fragment = document.createDocumentFragment();
+    const rows: HTMLElement[] = [];
     const activeIndex = this._activeId ? this._model.visibleIndex.get(this._activeId) : undefined;
     const indices = Array.from({ length: window.end - window.start }, (_, index) => window.start + index);
     // Keep the active descendant mounted even when a user scrolls past it.
@@ -423,24 +439,17 @@ export class HYTree extends HTMLElement {
     if (activeIndex !== undefined && activeIndex >= window.end) indices.push(activeIndex);
     let nextIndex = 0;
     for (const index of indices) {
-      if (index > nextIndex) fragment.append(this._createVirtualSpacer((index - nextIndex) * HYTree.ROW_HEIGHT));
+      if (index > nextIndex) rows.push(this._createVirtualSpacer((index - nextIndex) * HYTree.ROW_HEIGHT));
       const item = visible[index]!;
-      visibleIds.add(item.node.id);
       const rendered = this._getOrCreateRow(item.node.id);
       this._syncRow(rendered, item);
-      fragment.append(rendered.row);
+      rows.push(rendered.row);
       nextIndex = index + 1;
     }
-    if (nextIndex < visible.length) fragment.append(this._createVirtualSpacer((visible.length - nextIndex) * HYTree.ROW_HEIGHT));
-
-    for (const [id, rendered] of this._rowCache) {
-      if (visibleIds.has(id)) continue;
-      rendered.row.remove();
-      this._rowCache.delete(id);
-    }
-    this._list.replaceChildren(fragment);
+    if (nextIndex < visible.length) rows.push(this._createVirtualSpacer((visible.length - nextIndex) * HYTree.ROW_HEIGHT));
+    this._motion.render(rows, animate, visible.length >= HYTree.VIRTUALIZATION_THRESHOLD && this.clientHeight > 0);
     if (focused instanceof HTMLButtonElement && focused.classList.contains('toggle')) {
-      if (focused.isConnected && !focused.disabled) focused.focus({ preventScroll: true });
+      if (focused.isConnected && !focused.disabled && !focused.closest('[inert]')) focused.focus({ preventScroll: true });
       else this.focus({ preventScroll: true });
     }
     this._syncActiveDescendant();
@@ -689,7 +698,7 @@ export class HYTree extends HTMLElement {
   private _getEventRow(target: EventTarget | null): HTMLElement | null {
     if (!(target instanceof Element)) return null;
     const row = target.closest<HTMLElement>('.row');
-    return row && this._list.contains(row) ? row : null;
+    return row && !row.inert && this._list.contains(row) ? row : null;
   }
 
   private _getRowNode(row: HTMLElement): HYTreeNodeData | null {
@@ -817,8 +826,8 @@ export class HYTree extends HTMLElement {
 
   private _onKeyDown = (event: KeyboardEvent): void => {
     const origin = event.composedPath()[0] ?? event.target;
-    if (event.defaultPrevented || this._isEditableTarget(origin)
-      || origin instanceof HTMLButtonElement && (event.key === ' ' || event.key === 'Enter')) return;
+    const toggle = origin instanceof Element && origin.closest('button.toggle');
+    if (event.defaultPrevented || (toggle ? event.key === ' ' || event.key === 'Enter' : isKeyboardControlEvent(event, this))) return;
     const key = event.key.toLowerCase();
     const command = event.metaKey || event.ctrlKey;
 
@@ -905,9 +914,7 @@ export class HYTree extends HTMLElement {
     const indexed = this._model.getIndexedNode(activeId);
     if (!indexed) return false;
     if (!this.filterText.trim() && indexed.node.children?.length && this._expandedIds.has(activeId)) {
-      this._expandedIds.delete(activeId);
-      this._model.invalidateVisibility();
-      this._render();
+      this.collapse(activeId);
       this._scrollActiveIntoView();
       return true;
     }
@@ -1055,12 +1062,6 @@ export class HYTree extends HTMLElement {
     for (const request of this._loads.values()) request.abort();
     this._loads.clear();
     this._failedLoads = new WeakSet();
-  }
-
-  private _isEditableTarget(target: EventTarget | null): boolean {
-    if (!(target instanceof HTMLElement)) return false;
-    const tag = target.tagName.toLowerCase();
-    return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
   }
 
   private _copySelection(): boolean {

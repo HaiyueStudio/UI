@@ -137,7 +137,7 @@ test('gallery exposes adjustable Masonry in alphabetical category order and adds
   await page.locator('#masonry-remove').click();
   await expect(masonry.locator('article')).toHaveCount(6);
   const ids = await page.locator('#component-nav a').evaluateAll(links => links.map(link => link.hash.slice(1)));
-  expect(ids.slice(ids.indexOf('expandable'), ids.indexOf('resizable') + 1)).toEqual(['expandable', 'masonry', 'resizable']);
+  expect(ids.slice(ids.indexOf('expandable'), ids.indexOf('resizable') + 1)).toEqual(['expandable', 'header', 'masonry', 'resizable']);
   expect(await page.locator('.component-section').evaluateAll(sections => sections.map(section => section.id))).toEqual(ids);
   expect(errors).toEqual([]);
 });

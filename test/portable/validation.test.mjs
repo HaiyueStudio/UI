@@ -35,7 +35,7 @@ test('protocol validation rejects hidden and accessor properties before snapshot
   let reads = 0;
   const children = [n('Text', 'child', { text: 'child' })];
   Object.defineProperty(children, '0', { get() { reads++; return null; } });
-  assert.throws(() => n('Column', 'root', {}, { children }), /enumerable data property/);
+  assert.throws(() => n('Column', 'root', {}, { children }), /Accessors are not protocol data/);
   assert.equal(reads, 0);
 });
 test('invalid props reject unsupported CSS/layout, handles, non-finite sizes and unknown data fields', () => {
