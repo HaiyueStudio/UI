@@ -37,14 +37,16 @@ interface FieldSubscription {
 }
 interface ListRow extends HYFormListRow { defaults: HYFormInitialValues; }
 type FormField = HTMLElement & { value?: unknown; checked?: boolean; fileList?: unknown; disabled?: boolean };
-type PreservedField = { name: string; normalizer?: FormItem['normalizeValue'] };
+type PreservedField = { name: string; item: FormItem; normalizer?: FormItem['normalizeValue'] };
 type DetachedField = {
   source: WeakRef<FormField>;
   kind: string;
   choice?: unknown;
   raw: unknown;
   entries: FormDataEntryValue[];
+  error?: string;
 };
+type FormSnapshot = { normalized: NonNullable<FormValidation['normalized']>; formData: FormData; detachedErrors: Record<string, string> };
 interface FormItem extends HTMLElement {
   name: string;
   readonly value?: unknown;
@@ -92,6 +94,7 @@ export class HYForm extends HTMLElement {
   private _listeners: AbortController | null = null;
   private _revision = 0;
   private _fieldEpoch = 0;
+  private _normalization = new AbortController();
   private _submission = 0;
   private _validatingRevision = -1;
   private readonly _dependencyChanges = new Set<string>();
@@ -426,7 +429,7 @@ export class HYForm extends HTMLElement {
     return this._validate(this._captureValidation());
   }
 
-  private async _validate(run: FormValidation): Promise<boolean> {
+  private async _validate(run: FormValidation & FormSnapshot): Promise<boolean> {
     const revision = this._revision;
     this._validatingRevision = revision;
     const items = this._items();
@@ -435,7 +438,8 @@ export class HYForm extends HTMLElement {
     finally { if (this._validatingRevision === revision) this._validatingRevision = -1; }
     if (!run.current()) return false;
     const listErrors = [...this._lists].filter(([container, list]) => this.contains(container) && list.error);
-    const nativeValid = this._form.checkValidity(); const valid = nativeValid && results.every(Boolean) && !listErrors.length;
+    const nativeValid = this._form.checkValidity();
+    const valid = nativeValid && results.every(Boolean) && !listErrors.length && !Object.keys(run.detachedErrors).length;
     if (!valid) {
       const invalid = items.find(item => item.error);
       if (invalid) {
@@ -449,6 +453,7 @@ export class HYForm extends HTMLElement {
         this._form.reportValidity();
       }
       const errors: Record<string, string> = Object.create(null) as Record<string, string>;
+      Object.assign(errors, run.detachedErrors);
       for (const item of items) if (item.error) errors[item.name] = item.error;
       for (const [, list] of listErrors) errors[list.path] = list.error;
       this.dispatchEvent(new CustomEvent<HYFormInvalidDetail>('form-invalid', { detail: { errors }, bubbles: true, composed: true }));
@@ -613,51 +618,74 @@ export class HYForm extends HTMLElement {
     if (row.parentNode === container && movable.moveBefore) movable.moveBefore(row, before);
     else container.insertBefore(row, before);
   }
-  private _captureFormData(): { normalized: NonNullable<FormValidation['normalized']>; formData: FormData } {
+  private _captureFormData(): FormSnapshot {
     this._updatePreserved();
-    const data = new FormData(this._form);
-    const formData = new FormData();
     const normalized = new Map<HTMLElement, { value: unknown } | { error: unknown }>();
+    const detachedErrors: Record<string, string> = Object.create(null);
+    const formData = new FormData();
     if (this.disabled) {
-      for (const [name, value] of data) formData.append(name, value);
-      return { formData, normalized };
+      for (const [name, value] of new FormData(this._form)) formData.append(name, value);
+      return { formData, normalized, detachedErrors };
     }
 
-    // Index successful controls by their contribution to each name. Rebuilding
-    // from the native snapshot preserves order and entries added by formdata listeners.
-    const indices = new Map<string, number>();
-    const replacements = new Map<string, Map<number, readonly FormDataEntryValue[]>>();
-    const applied = new Set<FormItem>();
-    for (const field of this._form.elements) {
-      if (!(field instanceof HTMLElement)) continue;
-      const name = field.getAttribute('name');
-      if (!name) continue;
-      const index = indices.get(name) ?? 0;
-      const count = this._entryCount(field);
-      indices.set(name, index + count);
-      const item = field.closest<FormItem>('hy-form-item');
-      if (!count || !item?.normalizeValue || item.name !== name || item.closest('hy-form') !== this || applied.has(item)) continue;
-      applied.add(item);
-      try {
-        const value = item.normalizeValue(item.value);
-        normalized.set(item, { value });
-        const at = replacements.get(name) ?? new Map();
-        at.set(index, this._normalizeEntries(value));
-        for (let offset = 1; offset < count; offset++) at.set(index + offset, []);
-        replacements.set(name, at);
-      } catch (error) { normalized.set(item, { error }); }
-    }
+    // Work on the native entry list before ordinary formdata listeners can
+    // change its order or replace a name. There is still only one native event.
+    const rewrite = (event: FormDataEvent) => {
+      const data = event.formData;
+      const counts = new Map<string, number>();
+      const replacements = new Map<string, Map<number, readonly FormDataEntryValue[]>>();
+      for (const field of this._form.elements) {
+        if (!(field instanceof HTMLElement)) continue;
+        const name = field.getAttribute('name');
+        if (!name) continue;
+        const count = this._entryCount(field);
+        if (!count) continue;
+        const index = counts.get(name) ?? 0;
+        counts.set(name, index + count);
+        if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement && ['hidden', 'text', 'search', 'tel', 'url', 'email'].includes(field.type)) {
+          const dirname = field.dirName;
+          if (dirname) counts.set(dirname, (counts.get(dirname) ?? 0) + 1);
+        }
+        const item = field.closest<FormItem>('hy-form-item');
+        if (!item?.normalizeValue || item.name !== name || item.closest('hy-form') !== this) continue;
+        try {
+          const value = item.normalizeValue(readFieldValue(field));
+          if (!normalized.has(item)) normalized.set(item, { value });
+          const at = replacements.get(name) ?? new Map();
+          at.set(index, this._normalizeEntries(value));
+          for (let offset = 1; offset < count; offset++) at.set(index + offset, []);
+          replacements.set(name, at);
+        } catch (error) { normalized.set(item, { error }); }
+      }
 
-    indices.clear();
-    for (const [name, value] of data) {
-      const index = indices.get(name) ?? 0;
-      indices.set(name, index + 1);
-      for (const entry of replacements.get(name)?.get(index) ?? [value]) formData.append(name, entry);
-    }
-    for (const [name, fields] of this._preservedValues) {
-      for (const field of fields) for (const entry of field.entries) formData.append(name, entry);
-    }
-    return { formData, normalized };
+      if (replacements.size) {
+        const entries = [...data];
+        for (const name of replacements.keys()) {
+          if (data.getAll(name).length !== counts.get(name)) replacements.delete(name);
+        }
+        if (replacements.size) {
+          for (const name of new Set(entries.map(([name]) => name))) data.delete(name);
+          counts.clear();
+          for (const [name, value] of entries) {
+            const index = counts.get(name) ?? 0;
+            counts.set(name, index + 1);
+            for (const entry of replacements.get(name)?.get(index) ?? [value]) data.append(name, entry);
+          }
+        }
+      }
+      for (const [name, fields] of this._preservedValues) {
+        for (const field of fields) {
+          if (field.error !== undefined) detachedErrors[name] = field.error;
+          else for (const entry of field.entries) data.append(name, entry);
+        }
+      }
+    };
+    this._form.addEventListener('formdata', rewrite, { capture: true, once: true });
+    try {
+      // Native listeners may retain their FormData instance.
+      for (const [name, value] of new FormData(this._form)) formData.append(name, value);
+    } finally { this._form.removeEventListener('formdata', rewrite, true); }
+    return { formData, normalized, detachedErrors };
   }
   private _entryCount(field: FormField): number {
     if (field.disabled || field.matches(':disabled') || field instanceof HTMLFieldSetElement || field instanceof HTMLButtonElement || field instanceof HTMLOutputElement) return 0;
@@ -677,21 +705,27 @@ export class HYForm extends HTMLElement {
   private _normalizeEntries(value: ReturnType<NonNullable<FormItem['normalizeValue']>>): readonly FormDataEntryValue[] {
     return value === undefined ? [] : typeof value === 'string' || value instanceof File ? [value] : value;
   }
-  [formNormalizerChanged](): void {
+  [formNormalizerChanged](item: FormItem): void {
     this._revision++;
     this._fieldEpoch++;
+    const previous = this._normalization;
+    this._normalization = new AbortController();
+    for (const field of this._preserveItems.values()) if (field.item === item) field.normalizer = item.normalizeValue;
+    previous.abort();
     this._scheduleFields();
   }
-  [captureFormValidation](fieldsUnchanged: () => boolean): FormValidation & { formData: FormData } {
+  [captureFormValidation](fieldsUnchanged: () => boolean): FormValidation & FormSnapshot {
     const epoch = this._fieldEpoch;
+    const { signal } = this._normalization;
     const snapshot = this._captureFormData();
     return {
       ...snapshot,
+      signal,
       values: readFormValues(snapshot.formData),
       current: () => this.isConnected && epoch === this._fieldEpoch && fieldsUnchanged(),
     };
   }
-  private _captureValidation(): FormValidation & { formData: FormData } {
+  private _captureValidation(): FormValidation & FormSnapshot {
     this._updatePreserved();
     const revision = this._revision;
     const fieldsUnchanged = captureFormFields(this._form);
@@ -704,6 +738,7 @@ export class HYForm extends HTMLElement {
     const pending = automatic ? items.filter(item => !this._dependencyRuns.get(item)?.()) : items;
     if (!pending.length) return true;
     const epoch = this._fieldEpoch;
+    const { signal } = this._normalization;
     const snapshots = pending.map(item => captureScopedFormFields(this._form, () => [item.name, ...(item.dependencies ?? [])]));
     const { formData, normalized } = this._captureFormData();
     const values = readFormValues(formData);
@@ -711,7 +746,7 @@ export class HYForm extends HTMLElement {
       const current = () => this.isConnected && epoch === this._fieldEpoch && snapshots[index]!();
       if (automatic) this._dependencyRuns.set(item, current);
       try {
-        return await this._validateItem(item, { values, current, normalized, only: validateOnly }) && current();
+        return await this._validateItem(item, { values, current, normalized, signal, only: validateOnly }) && current();
       } finally {
         if (this._dependencyRuns.get(item) === current) this._dependencyRuns.delete(item);
       }
@@ -728,12 +763,15 @@ export class HYForm extends HTMLElement {
     if (this.disabled || !this.isConnected) return;
     if (!this.preserve && !this._preserveItems.size && !this._form.querySelector('hy-form-item[preserve]:not([preserve="false"])')) return;
     const current = new Map<FormField, PreservedField>();
+    const mounted = new Map<string, FormField[]>();
     for (const field of this._form.elements) {
       if (!(field instanceof HTMLElement)) continue;
       const item = field.closest<FormItem>('hy-form-item');
       const name = field.getAttribute('name');
-      if (!name || !item || !(item.preserve ?? this.preserve) || item.closest('hy-form') !== this) continue;
-      current.set(field, { name, normalizer: item.normalizeValue });
+      if (!name || item && item.closest('hy-form') !== this) continue;
+      if (!mounted.has(name)) mounted.set(name, []);
+      mounted.get(name)!.push(field);
+      if (item && (item.preserve ?? this.preserve)) current.set(field, { name, item, normalizer: item.normalizeValue });
     }
     for (const [field, snapshot] of this._preserveItems) {
       if (current.has(field) || this._form.contains(field)) continue;
@@ -741,12 +779,14 @@ export class HYForm extends HTMLElement {
       const raw = readFieldValue(field);
       const entries = this._detachedEntries(field, raw);
       let normalized = entries;
+      let error: string | undefined;
       if (normalizer && entries.length) {
-        try { normalized = [...this._normalizeEntries(normalizer(raw))]; } catch { /* retain the raw entries */ }
+        try { normalized = [...this._normalizeEntries(normalizer(raw))]; }
+        catch (cause) { error = cause instanceof Error && cause.message || hyText(this, 'Validation failed'); }
       }
       const saved = this._preservedValues.get(name) ?? [];
       const kind = field instanceof HTMLInputElement ? `INPUT:${field.type}` : field.tagName;
-      saved.push({ source: new WeakRef(field), kind, choice: isCheckable(field) ? field.value : undefined, raw, entries: normalized });
+      saved.push({ source: new WeakRef(field), kind, choice: isCheckable(field) ? field.value : undefined, raw, entries: normalized, ...(error === undefined ? {} : { error }) });
       this._preservedValues.set(name, saved);
     }
     for (const [field, { name }] of current) {
@@ -756,10 +796,20 @@ export class HYForm extends HTMLElement {
       const same = saved.findIndex(record => record.source.deref() === field);
       const kind = field instanceof HTMLInputElement ? `INPUT:${field.type}` : field.tagName;
       const choice = isCheckable(field) ? field.value : undefined;
+      if (kind === 'INPUT:radio' && mounted.get(name)?.some(other => other !== field && other instanceof HTMLInputElement && other.type === 'radio' && other.checked)) continue;
       const index = same >= 0 ? same : saved.findIndex(record => record.kind === kind && record.choice === choice);
       if (index < 0 || !overwritten?.has(name) && !this._restoreField(field, saved[index]!.raw)) continue;
       saved.splice(index, 1);
       if (!saved.length) this._preservedValues.delete(name);
+    }
+    for (const [name, saved] of this._preservedValues) {
+      const fields = mounted.get(name);
+      if (!fields?.length) continue;
+      const checkboxes = fields.every(field => field instanceof HTMLInputElement && field.type === 'checkbox' && current.has(field));
+      const uncheckedRadios = fields.every(field => field instanceof HTMLInputElement && field.type === 'radio' && !field.checked && current.has(field));
+      const remaining = saved.filter(record => checkboxes && record.kind === 'INPUT:checkbox' || uncheckedRadios && record.kind === 'INPUT:radio');
+      if (remaining.length) this._preservedValues.set(name, remaining);
+      else this._preservedValues.delete(name);
     }
     this._preserveItems = current;
   }

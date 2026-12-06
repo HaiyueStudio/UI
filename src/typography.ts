@@ -17,7 +17,9 @@ export class HYTypography extends HTMLElement {
   private readonly _cancel = document.createElement('button');
   private readonly _status = document.createElement('span');
   private readonly _observer = new ResizeObserver(() => this._syncExpand());
+  private readonly _contentObserver = new MutationObserver(() => this._sync());
   private _editing = false;
+  private _editSession = 0;
   private _original = '';
 
   constructor() {
@@ -52,8 +54,12 @@ export class HYTypography extends HTMLElement {
       else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); this.commitEdit(); }
     });
   }
-  connectedCallback(): void { this._observer.observe(this._content); this._sync(); }
-  disconnectedCallback(): void { this._observer.disconnect(); this._editing = false; }
+  connectedCallback(): void {
+    this._observer.observe(this._content);
+    this._contentObserver.observe(this, { subtree: true, childList: true, characterData: true, attributes: true });
+    this._sync();
+  }
+  disconnectedCallback(): void { this._observer.disconnect(); this._contentObserver.disconnect(); this._editing = false; }
   attributeChangedCallback(): void { if (!this.editable) this._editing = false; this._sync(); }
   get value(): string {
     const explicit = this.getAttribute('value');
@@ -61,23 +67,28 @@ export class HYTypography extends HTMLElement {
     let text = '';
     let blockEnd = false;
     const append = (value: string) => {
+      if (!value) return;
       if (blockEnd && text && !text.endsWith('\n') && !value.startsWith('\n')) text += '\n';
       blockEnd = false;
       text += value;
     };
-    const read = (node: Node): void => {
-      if (node instanceof Text) { append(node.data); return; }
+    const read = (node: Node, visible: boolean): void => {
+      if (node instanceof Text) { if (visible) append(node.data); return; }
       if (!(node instanceof Element)) return;
-      if (node.matches('br')) { append('\n'); return; }
-      const display = getComputedStyle(node).display;
+      const { display, visibility } = getComputedStyle(node);
       if (display === 'none') return;
+      const shown = visibility === 'visible';
+      if (node.matches('br')) { if (shown) append('\n'); return; }
       const block = /^(block|flow-root|list-item|flex|grid|table)/u.test(display);
+      const start = text.length;
+      const previousEnd = blockEnd;
       if (block && text) blockEnd = true;
-      for (const child of node.childNodes) read(child);
-      if (block) blockEnd = true;
+      for (const child of node.childNodes) read(child, shown);
+      if (block) blockEnd = text.length > start || previousEnd;
     };
-    for (const node of this._slot.assignedNodes({ flatten: true })) read(node);
-    return text.trim();
+    const visible = getComputedStyle(this).visibility === 'visible';
+    for (const node of this._slot.assignedNodes({ flatten: true })) read(node, visible);
+    return text;
   }
   set value(value: string) { this.setAttribute('value', value); }
   get as(): HYTypographyTag { const tag = this.getAttribute('as') ?? 'span'; return /^(span|p|div|h[1-6])$/u.test(tag) ? tag as HYTypographyTag : 'span'; }
@@ -92,13 +103,16 @@ export class HYTypography extends HTMLElement {
   set expanded(value: boolean) { this.toggleAttribute('expanded', value); }
   beginEdit(): boolean {
     if (!this.editable || this._editing || !this.isConnected) return false;
-    this._editing = true; this._original = this.value; this._editor.value = this._original;
+    this._editSession++; this._editing = true; this._original = this.value; this._editor.value = this._original;
     this._sync(); this._editor.focus(); this._editor.select(); return true;
   }
   commitEdit(): boolean {
     if (!this._editing) return false;
+    const session = this._editSession;
+    const current = this.value;
     const detail = { value: this._editor.value, previous: this._original };
     if (!this.dispatchEvent(new CustomEvent<HYTypographyEditDetail>('before-edit-commit', { detail, bubbles: true, composed: true, cancelable: true }))) return false;
+    if (!this._editing || !this.isConnected || session !== this._editSession || current !== this.value) return false;
     this._editing = false; this.value = detail.value; this._sync(); this._edit.focus();
     if (detail.value !== detail.previous) this.dispatchEvent(new CustomEvent<HYTypographyEditDetail>('edit-change', { detail, bubbles: true, composed: true }));
     return true;
@@ -106,7 +120,7 @@ export class HYTypography extends HTMLElement {
   cancelEdit(): void { if (this._editing) { this._editing = false; this._sync(); this._edit.focus(); } }
   async copy(): Promise<boolean> {
     const value = this.value;
-    if (!this.copyable || !value || !this.isConnected) return false;
+    if (!this.copyable || !value.trim() || !this.isConnected) return false;
     try {
       await this.ownerDocument.defaultView!.navigator.clipboard.writeText(value);
       this._status.textContent = hyText(this, 'Copied');
@@ -138,7 +152,7 @@ export class HYTypography extends HTMLElement {
     this._content.toggleAttribute('data-clamp', this.lines > 0 && !this.expanded);
     this._content.style.setProperty('--_lines', String(this.lines));
     this._editor.setAttribute('aria-label', hyText(this, 'Edit text'));
-    this._copy.textContent = hyText(this, 'Copy'); this._copy.hidden = !this.copyable || this._editing || !this.value;
+    this._copy.textContent = hyText(this, 'Copy'); this._copy.hidden = !this.copyable || this._editing || !this.value.trim();
     this._edit.textContent = hyText(this, 'Edit'); this._edit.hidden = !this.editable || this._editing;
     this._save.textContent = hyText(this, 'Save'); this._cancel.textContent = hyText(this, 'Cancel');
     this._save.hidden = this._cancel.hidden = !this._editing;

@@ -47,6 +47,7 @@ export class HYCarousel extends HTMLElement {
   private _playbackPointerAction: boolean | null = null;
   private _indicatorRenderer: HYCarouselIndicatorRenderer | null = null;
   private _progressRenderer: HYCarouselProgressRenderer | null = null;
+  private _progressFragment: DocumentFragment | null = null;
 
   static get observedAttributes(): string[] {
     return ['index', 'direction', 'indicator-position', 'indicator-style', 'show-indicators', 'show-arrows', 'autoplay', 'interval', 'draggable', 'loop', 'effect', 'indicator-trigger', 'show-progress'];
@@ -200,7 +201,7 @@ export class HYCarousel extends HTMLElement {
   get showProgress(): boolean { return this.hasAttribute('show-progress'); }
   set showProgress(value: boolean) { this.toggleAttribute('show-progress', value); }
   get progressRenderer(): HYCarouselProgressRenderer | null { return this._progressRenderer; }
-  set progressRenderer(value: HYCarouselProgressRenderer | null) { this._progressRenderer = value; this._schedule(); }
+  set progressRenderer(value: HYCarouselProgressRenderer | null) { this._progressRenderer = value; this._progressFragment = null; this._schedule(); }
   get showIndicators(): boolean { return this.getAttribute('show-indicators') !== 'false'; }
   set showIndicators(value: boolean) { this.setAttribute('show-indicators', String(Boolean(value))); }
   get showArrows(): boolean { return this.getAttribute('show-arrows') !== 'false'; }
@@ -347,10 +348,17 @@ export class HYCarousel extends HTMLElement {
     if (generation !== this._timerGeneration) return;
     if (custom != null) {
       const child = this._progress.firstChild;
-      const unchanged = typeof custom === 'string' ? child instanceof Text && child.data === custom : child === custom;
+      const fragment = custom instanceof DocumentFragment ? custom : null;
+      const unchanged = fragment ? fragment === this._progressFragment && !fragment.hasChildNodes()
+        : typeof custom === 'string' ? child instanceof Text && child.data === custom : child === custom;
+      this._progressFragment = fragment;
       if (!unchanged) this._progress.replaceChildren(custom);
     }
-    else { if (this._meter.parentNode !== this._progress) this._progress.replaceChildren(this._meter); this._meter.value = progress; }
+    else {
+      this._progressFragment = null;
+      if (this._meter.parentNode !== this._progress) this._progress.replaceChildren(this._meter);
+      this._meter.value = progress;
+    }
     if (generation === this._timerGeneration) this._progressFrame = requestAnimationFrame(this._renderProgress);
   };
   private _onEnter = (): void => { this._hovered = true; this._schedule(); };

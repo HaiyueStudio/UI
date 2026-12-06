@@ -199,14 +199,17 @@ export class HYUpload extends HTMLElement {
     if (!this.directory) return this.selectFiles(transfer.files);
     const fallback = [...transfer.files];
     const represented = new Map<string, number>();
+    const identities = new Set<File>();
+    const ordinaryFiles = new Set<File>();
     const signature = (file: File) => JSON.stringify([file.name, file.size, file.type, file.lastModified]);
     const entries = [...transfer.items].flatMap(item => {
       const entry = item.webkitGetAsEntry?.();
-      const file = entry && item.getAsFile?.();
-      if (file) {
+      const file = item.getAsFile?.();
+      if (file && entry) {
+        identities.add(file);
         const key = signature(file);
         represented.set(key, (represented.get(key) ?? 0) + 1);
-      }
+      } else if (file) ordinaryFiles.add(file);
       return entry ? [entry] : [];
     });
     if (!entries.length) return this.selectFiles(fallback);
@@ -232,14 +235,19 @@ export class HYUpload extends HTMLElement {
       return;
     }
     if (selection !== this._selection) return;
-    const missing = fallback.filter(file => {
-      if (paths.has(file)) return false;
+    const consume = (file: File): boolean => {
       const key = signature(file);
       const count = represented.get(key) ?? 0;
-      if (!count) return true;
+      if (!count) return false;
       represented.set(key, count - 1);
+      return true;
+    };
+    const unmatched = fallback.filter(file => {
+      if (!identities.has(file) && !paths.has(file)) return true;
+      consume(file);
       return false;
     });
+    const missing = unmatched.filter(file => ordinaryFiles.has(file) || !consume(file));
     await this._selectFiles([...paths.keys(), ...missing], paths);
   }
 
@@ -329,7 +337,9 @@ export class HYUpload extends HTMLElement {
     this._removals.set(uid, pending); this._sync();
     try {
       const accepted = await this._beforeRemove({ ...file }, pending.signal);
-      return Boolean(accepted && !pending.signal.aborted && this.isConnected && this._files.includes(file) && this.removeFile(uid));
+      if (!accepted || pending.signal.aborted || !this.isConnected || !this._files.includes(file)) return false;
+      this._removals.delete(uid);
+      return this.removeFile(uid);
     } catch (error) {
       if (!pending.signal.aborted) this.dispatchEvent(new CustomEvent('file-remove-error', { detail: { file: { ...file }, error }, bubbles: true, composed: true }));
       return false;
@@ -349,7 +359,13 @@ export class HYUpload extends HTMLElement {
     const file = this._files.find(file => file.uid === uid); if (!file) return false;
     if (!this.dispatchEvent(new CustomEvent<HYUploadRemoveDetail>('file-remove', { detail: { file: { ...file } }, bubbles: true, composed: true, cancelable: true }))) return false;
     if (!this._files.includes(file) || this.disabled || this._formDisabled) return false;
-    this.abort(uid); this._files = this._files.filter(file => file.uid !== uid); this._sync(); this._notifyValueChange(); this._emit(file, 'remove'); return true;
+    this.abort(uid);
+    if (!this._files.includes(file)) return false;
+    const pending = this._removals.get(uid);
+    this._removals.delete(uid);
+    this._files = this._files.filter(entry => entry !== file);
+    pending?.abort();
+    this._sync(); this._notifyValueChange(); this._emit(file, 'remove'); return true;
   }
   private async _upload(uid: string): Promise<void> {
     const request = this._request; const file = this._files.find(file => file.uid === uid);

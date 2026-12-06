@@ -131,8 +131,8 @@ export class HYFormItem extends HTMLElement {
     if (next === this._normalizeValue) return;
     this._normalizeValue = next;
     this.toggleAttribute('data-hy-form-normalize', Boolean(this._normalizeValue));
-    const owner = this.closest<HTMLElement & { [formNormalizerChanged]?: () => void }>('hy-form');
-    owner?.[formNormalizerChanged]?.();
+    const owner = this.closest<HTMLElement & { [formNormalizerChanged]?: (item: HYFormItem) => void }>('hy-form');
+    owner?.[formNormalizerChanged]?.(this);
   }
   get preserve(): boolean | undefined { return this.hasAttribute('preserve') ? this.getAttribute('preserve') !== 'false' : undefined; }
   set preserve(value: boolean | undefined) { if (value === undefined) this.removeAttribute('preserve'); else this.setAttribute('preserve', String(value)); }
@@ -152,6 +152,7 @@ export class HYFormItem extends HTMLElement {
 
   async [validateFormItem](run: FormValidation): Promise<boolean> {
     const validation = new AbortController();
+    const { signal } = validation;
     if (!run.only) { clearTimeout(this._validationTimer); this._validation?.abort(); this._validation = validation; }
     const field = this._field(); const rawValue = this.value;
     if (!field || field.disabled || field.matches(':disabled')) { if (!run.only) this.clearValidation(); return true; }
@@ -160,6 +161,9 @@ export class HYFormItem extends HTMLElement {
     const errors: string[] = [];
     const rules = this.required ? [{ required: true, message: hyText(this, '{0} is required', this.label || this.name || 'This field') }, ...this._rules] : this._rules;
     const context: HYFormRuleContext = { values: run.values };
+    const invalidate = () => validation.abort();
+    if (run.signal?.aborted) invalidate();
+    else run.signal?.addEventListener('abort', invalidate, { once: true, signal });
     try {
       const normalized = run.normalized?.get(this);
       if (normalized && 'error' in normalized) throw normalized.error;
@@ -173,21 +177,30 @@ export class HYFormItem extends HTMLElement {
         else if (!empty && rule.max !== undefined && length > rule.max) error = rule.message || hyText(this, 'Maximum: {0}', rule.max);
         else if (!empty && rule.pattern) { rule.pattern.lastIndex = 0; if (!rule.pattern.test(String(value))) error = rule.message || hyText(this, 'Invalid format'); }
         if (!error && rule.validator) {
-          try { error = await rule.validator(value, validation.signal, context) || ''; }
+          if (signal.aborted) break;
+          let stop!: () => void;
+          const stopped = new Promise<void>(resolve => { stop = resolve; });
+          signal.addEventListener('abort', stop, { once: true });
+          try { error = await Promise.race([rule.validator(value, signal, context), stopped]) || ''; }
           catch (cause) { error = cause instanceof Error ? cause.message : hyText(this, 'Validation failed'); }
+          finally { signal.removeEventListener('abort', stop); }
           if (!run.current()) break;
         }
-        if (validation.signal.aborted || !this.isConnected) return false;
+        if (signal.aborted || !this.isConnected) break;
         if (error) {
           errors.push(error);
           if (this.validateFirst) break;
         }
       }
-      if (!errors.length && (run.only && 'validity' in field ? !(field.validity as ValidityState).valid : field.checkValidity && !field.checkValidity())) {
+      if (!signal.aborted && !errors.length && (run.only && 'validity' in field ? !(field.validity as ValidityState).valid : field.checkValidity && !field.checkValidity())) {
         errors.push(field.validationMessage || hyText(this, 'Invalid value'));
       }
-    } catch (cause) { if (!validation.signal.aborted) errors.push(cause instanceof Error ? cause.message : hyText(this, 'Validation failed')); }
-    if (validation.signal.aborted || !this.isConnected) return false;
+    } catch (cause) { if (!signal.aborted) errors.push(cause instanceof Error ? cause.message : hyText(this, 'Validation failed')); }
+    finally { run.signal?.removeEventListener('abort', invalidate); }
+    if (signal.aborted || !this.isConnected) {
+      if (this._validation === validation && this._status === 'validating') { this._validation = null; this._status = ''; this._sync(); }
+      return false;
+    }
     if (!run.current() || field !== this._field() || field.disabled || field.matches(':disabled') || !equalControlValue(field, rawValue, this.value)) {
       if (!run.only) this.clearValidation();
       return false;

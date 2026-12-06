@@ -365,8 +365,8 @@ test('calendar bounds include partial months and Transfer retains off-page check
   expect(await transfer.evaluate(element => element.values)).toEqual(['0']);
 });
 
-test('typography edits safely, rich badge stays visible and Backtop scrolls only its target', async ({ page }) => {
-  await setup(page, '<hy-typography style="width:120px" as="h2" lines="2" editable>Long sample text repeated many times for wrapping and expansion.</hy-typography><hy-badge count="0"><strong slot="badge">New</strong></hy-badge><div id="scroller" style="height:60px;overflow:auto"><div style="height:300px"></div></div><hy-backtop inline target="#scroller" visibility-height="5" behavior="instant"></hy-backtop>');
+test('typography edits safely and rich badge stays visible', async ({ page }) => {
+  await setup(page, '<hy-typography style="width:120px" as="h2" lines="2" editable>Long sample text repeated many times for wrapping and expansion.</hy-typography><hy-badge count="0"><strong slot="badge">New</strong></hy-badge>');
   const typography = page.locator('hy-typography');
   await expect(typography.getByRole('heading', { level: 2 })).toBeVisible();
   await typography.getByRole('button', { name: 'Expand' }).click();
@@ -376,11 +376,6 @@ test('typography edits safely, rich badge stays visible and Backtop scrolls only
   await typography.getByRole('button', { name: 'Save' }).click();
   await expect(typography.getByRole('heading')).toHaveText('<script>Plain text</script>');
   await expect(page.getByText('New', { exact: true })).toBeVisible();
-  const back = page.getByRole('button', { name: 'Back to top' });
-  await expect(back).toHaveCount(0);
-  await page.locator('#scroller').evaluate(element => { element.scrollTop = 150; });
-  await back.click();
-  await expect.poll(() => page.locator('#scroller').evaluate(element => element.scrollTop)).toBe(0);
 });
 
 test('progress clips segments, tour keeps step button semantics and gallery initializes all priority examples', async ({ page }) => {

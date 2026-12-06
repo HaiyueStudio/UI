@@ -54,10 +54,10 @@ export class HYImageViewer {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); this.close(); }
       else if (!event.ctrlKey && !event.metaKey && !event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) { event.preventDefault(); event.stopPropagation(); this.navigate(event.key === 'ArrowLeft' ? -1 : 1); }
     });
-    this._stage.addEventListener('wheel', event => {
+    this.dialog.addEventListener('wheel', event => {
       if (!this._open) return;
       event.preventDefault();
-      if (!this._options.wheelZoom || !event.deltaY) return;
+      if (!this._options.wheelZoom || !event.deltaY || !event.composedPath().includes(this._stage)) return;
       const rate = 1 + this._options.zoomStep;
       this._zoom = clamp(this._zoom * (event.deltaY < 0 ? rate : 1 / rate), .2, 5);
       this._transform();

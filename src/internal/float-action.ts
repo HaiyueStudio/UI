@@ -43,7 +43,7 @@ export class HYFloatActionBase extends HTMLElement {
   set target(value: HTMLElement | Window | string | null) {
     this._targetValue = typeof value === 'string' ? null : value;
     if (typeof value === 'string') this.setAttribute('target', value); else this.removeAttribute('target');
-    this._syncTarget();
+    this._sync();
   }
   get visibilityHeight(): number { return Math.max(0, finiteNumber(this.getAttribute('visibility-height'), 200)); }
   set visibilityHeight(value: number) { this.setAttribute('visibility-height', String(value)); }
@@ -51,7 +51,7 @@ export class HYFloatActionBase extends HTMLElement {
   set behavior(value: ScrollBehavior) { this.setAttribute('behavior', value); }
   override focus(options?: FocusOptions): void { this._button.focus(options); }
   scrollToTop(): boolean {
-    if (typeof this.target === 'string') this._syncTarget();
+    this._syncTarget();
     if (this.disabled || !this._target) return false;
     const reduced = this.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this._target.scrollTo({ top: 0, behavior: reduced ? 'instant' : this.behavior });
@@ -64,7 +64,15 @@ export class HYFloatActionBase extends HTMLElement {
     this._button.disabled = this.disabled;
     this._button.setAttribute('aria-label', this.getAttribute('label') || hyText(this, back ? 'Back to top' : 'Action'));
     this._targetObserver.disconnect();
-    if (this.isConnected && back && typeof this.target === 'string' && this.target) this._targetObserver.observe(this.getRootNode(), { childList: true, attributes: true, subtree: true });
+    const target = this.target;
+    if (this.isConnected && back && typeof target === 'string' && target) {
+      this._targetObserver.observe(this.getRootNode(), { childList: true, attributes: true, subtree: true });
+    } else if (this.isConnected && back && target instanceof HTMLElement) {
+      this._targetObserver.observe(target.ownerDocument, { childList: true, subtree: true });
+      for (let root = target.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
+        this._targetObserver.observe(root, { childList: true, subtree: true });
+      }
+    }
     this._syncTarget();
   }
   private _syncTarget(): void {

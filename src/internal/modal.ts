@@ -223,7 +223,7 @@ export class HYModal extends HTMLElement {
     panel.maxHeight = this.maxHeight ? `min(${this.maxHeight}px, calc(100dvh - 32px))` : '';
     const header = this._dialog.querySelector('header')!;
     if (this.draggable) header.tabIndex = 0;
-    else { header.removeAttribute('tabindex'); if (this._dragX || this._dragY) this.resetPosition(); }
+    else { header.removeAttribute('tabindex'); this._drag.cancel(); if (this._dragX || this._dragY) this._moveTo(0, 0); }
     if (this._shown && (this._dragX || this._dragY)) this._moveTo(this._dragX, this._dragY);
     this._closeButton.hidden = !this.closable; this._closeButton.disabled = this.confirmLoading;
     this._footer.hidden = !this.showFooter;

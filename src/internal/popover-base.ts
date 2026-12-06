@@ -1,4 +1,4 @@
-import { constrainPopup, parsePopupPlacements, placePopup, popupBounds, readPopupOffset, resolvePopupContainer } from './popup-position.js';
+import { constrainPopup, parsePopupPlacements, placePopup, popupBounds, readPopupOffset, resolvePopupContainer, watchPopupScope } from './popup-position.js';
 
 export type HYPopoverPlacement = 'top' | 'top-start' | 'top-end' | 'bottom' | 'bottom-start' | 'bottom-end' | 'left' | 'left-start' | 'left-end' | 'right' | 'right-start' | 'right-end';
 export type HYPopoverTrigger = 'click' | 'hover' | 'focus' | 'manual';
@@ -50,6 +50,7 @@ export class HYPopoverBase extends HTMLElement {
   private readonly _panelId = `hy-popover-${++panelId}`;
   private _listeners: AbortController | null = null;
   private _observer: ResizeObserver | null = null;
+  private _scope: HTMLElement | null = null;
   private _timer: ReturnType<typeof setTimeout> | null = null;
   private _focusTimer: ReturnType<typeof setTimeout> | null = null;
   private _shown = false;
@@ -66,7 +67,7 @@ export class HYPopoverBase extends HTMLElement {
     super(); const root = this.attachShadow({ mode: 'open' }); const style = document.createElement('style');
     style.textContent = `
       :host { display: inline-block; min-width: 0; color: var(--hy-text-color, #d8e2f2); font: var(--hy-font-size-sm, 12px)/1.5 var(--hy-font-family, system-ui, sans-serif); }
-      .panel { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: var(--hy-popover-width, 280px); max-width: var(--_hy-popup-width, calc(100vw - 16px)); max-height: var(--_hy-popup-height, calc(100dvh - 16px)); overflow: auto; padding: var(--hy-space-6, 12px); border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-md, 6px); color: var(--hy-text-color, #d8e2f2); background: var(--hy-surface-elevated-color, #1b2230); box-shadow: var(--hy-popover-shadow, 0 8px 28px rgba(0,0,0,.25)); z-index: var(--hy-popover-z-index, var(--hy-popup-z-index, 1050)); }
+      .panel { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: var(--hy-popover-width, 280px); max-width: var(--_hy-popup-width, calc(100vw - 16px)); max-height: var(--_hy-popup-height, calc(100dvh - 16px)); overflow: auto; padding: min(var(--hy-space-6, 12px), var(--_hy-popup-padding, 12px)); border: var(--_hy-popup-border, 1px) solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-md, 6px); color: var(--hy-text-color, #d8e2f2); background: var(--hy-surface-elevated-color, #1b2230); box-shadow: var(--hy-popover-shadow, 0 8px 28px rgba(0,0,0,.25)); z-index: var(--hy-popover-z-index, var(--hy-popup-z-index, 1050)); }
       .panel:focus-visible { outline: 2px solid var(--hy-focus-border-color, #79a8ff); outline-offset: -2px; }
       .heading { display: block; margin-bottom: var(--hy-space-3, 6px); font-weight: 600; overflow-wrap: anywhere; }
       p { margin: 0 0 var(--hy-space-3, 6px); color: var(--hy-secondary-text-color, #aebbd0); overflow-wrap: anywhere; }
@@ -98,16 +99,17 @@ export class HYPopoverBase extends HTMLElement {
     this.ownerDocument.addEventListener('scroll', this._onScroll, { capture: true, signal });
     this.ownerDocument.defaultView?.addEventListener('resize', this._position, { signal });
     this._observer = new ResizeObserver(this._position); this._observer.observe(this._panel); this._observer.observe(this);
-    const scope = resolvePopupContainer(this);
-    if (scope) this._observer.observe(scope);
+    watchPopupScope(this, () => queueMicrotask(this._position), signal);
     this._sync(); this._syncTrigger();
   }
   disconnectedCallback(): void {
     this._clearTimer(); this._clearFocusTimer(); this._listeners?.abort(); this._listeners = null; this._observer?.disconnect(); this._observer = null;
+    this._scope = null;
     this._hidePanel(false); this._restoreTrigger();
   }
   attributeChangedCallback(name: string, previous: string | null, next: string | null): void {
     if (previous === next || this._reflecting) return;
+    if (name === 'trigger') { this._clearTimer(); this._clearFocusTimer(); }
     if (name === 'disabled' && this.disabled && this.open) { this._setOpen(false, 'disabled'); return; }
     this._sync();
   }
@@ -227,7 +229,13 @@ export class HYPopoverBase extends HTMLElement {
     const anchor = this._triggerSlot.assignedElements({ flatten: true })[0]; const view = this.ownerDocument.defaultView; if (!anchor || !view) return;
     const rect = anchor.getBoundingClientRect();
     if (rect.bottom < 0 || rect.top > view.innerHeight || rect.right < 0 || rect.left > view.innerWidth) { this._setOpen(false, 'outside'); return; }
-    const bounds = popupBounds(this);
+    const scope = resolvePopupContainer(this);
+    if (scope !== this._scope) {
+      if (this._scope && this._scope !== this) this._observer?.unobserve(this._scope);
+      this._scope = scope;
+      if (scope) this._observer?.observe(scope);
+    }
+    const bounds = popupBounds(this, scope);
     constrainPopup(this._panel, bounds);
     const { x, y } = placePopup(rect, this._panel.getBoundingClientRect(), bounds, this.placement, this.offset,
       this.hasAttribute('fallback-placements') ? this.fallbackPlacements : undefined, view.getComputedStyle(anchor).direction === 'rtl');

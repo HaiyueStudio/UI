@@ -136,6 +136,7 @@ export class HYTabs extends HTMLElement {
     this._resize?.disconnect();
     this._resize = new ResizeObserver(this._syncOverflow);
     this._resize.observe(this._bar);
+    this._resize.observe(this._tabs);
     this._syncFromAttributes();
     this._render();
   }

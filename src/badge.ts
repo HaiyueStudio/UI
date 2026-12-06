@@ -71,7 +71,7 @@ export class HYBadge extends HTMLElement {
     this._slot.addEventListener('slotchange', () => this._render());
     this._badge.addEventListener('pointerdown', this._onPointerDown);
     this._badge.addEventListener('keydown', event => {
-      if (event.defaultPrevented || event.isComposing || !['Delete', 'Backspace'].includes(event.key) || !this.dragRemovable || this._badge.hidden) return;
+      if (event.composedPath()[0] !== this._badge || event.defaultPrevented || event.isComposing || !['Delete', 'Backspace'].includes(event.key) || !this.dragRemovable || this._badge.hidden) return;
       event.preventDefault(); event.stopPropagation(); this._pointer.cancel(); this._dismiss(0, 'keyboard');
     });
     this.addEventListener('pointerdown', () => { this._suppressClick = false; }, { capture: true });
@@ -133,6 +133,7 @@ export class HYBadge extends HTMLElement {
 
   private _onPointerDown = (event: PointerEvent): void => {
     if (event.defaultPrevented || !this.dragRemovable || this._badge.hidden || this.hidden) return;
+    if (event.composedPath().some(node => node instanceof HTMLElement && (node.isContentEditable || node.matches('input,textarea,select,button,a[href]')))) return;
     if (this._pointer.start(event, this._badge, {
       start: origin => {
         const preview = this._liquidPreview(origin.clientX, origin.clientY);

@@ -163,6 +163,8 @@ export class HYTour extends HTMLElement {
   }
   private _teardown(): void { this._documentAbort?.abort(); this._documentAbort = null; this._resizeObserver?.disconnect(); this._resizeObserver = null; cancelAnimationFrame(this._frame); this._frame = 0; this._target = null; this._scrolledStep = -1; }
   private _renderStep(): void {
+    const active = this.shadowRoot?.activeElement ?? null;
+    const markerFocused = this._markers.contains(active);
     const step = this._steps[this.current]; if (!step) { if (this.open) this.close('programmatic'); return; } this._title.textContent = step.title; this._description.textContent = step.description ?? ''; this._description.hidden = !step.description;
     const finish = this.current === this._steps.length - 1;
     this._counter.replaceChildren(this._indicatorsRenderer?.(this.current, this._steps.length, step) ?? `${this.current + 1} / ${this._steps.length}`);
@@ -175,15 +177,39 @@ export class HYTour extends HTMLElement {
     this._markers.replaceChildren(...(this.showStepMarkers ? this._steps.map((item, index) => {
       const marker = document.createElement('button'); marker.type = 'button'; marker.part.add('step-marker');
       marker.textContent = item.marker ?? String(index + 1); marker.setAttribute('aria-label', `${index + 1}. ${item.title}`);
+      marker.tabIndex = index === this.current ? 0 : -1;
       if (index === this.current) marker.setAttribute('aria-current', 'step');
       marker.addEventListener('click', () => this._goTo(index));
+      marker.addEventListener('keydown', event => {
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? this._steps.length - 1
+          : event.key === 'ArrowLeft' ? index - 1 : event.key === 'ArrowRight' ? index + 1 : index;
+        if (next === index || next < 0 || next >= this._steps.length) return;
+        event.preventDefault();
+        this._goTo(next);
+      });
       return marker;
     }) : []));
     this._popover.setAttribute('aria-label', step.title);
     this.style.setProperty('--_hy-tour-z-index', String(this.zIndex));
     this._target = this._resolveTarget(step.target); if (this._target && this.autoScroll && this._scrolledStep !== this.current) { this._target.scrollIntoView({ block: 'center', inline: 'center' }); this._scrolledStep = this.current; }
     this._resizeObserver?.disconnect(); if (typeof ResizeObserver !== 'undefined') { this._resizeObserver = new ResizeObserver(() => this._schedulePosition()); this._resizeObserver.observe(this._popover); if (this._target instanceof Element) this._resizeObserver.observe(this._target); }
-    this._schedulePosition(); queueMicrotask(() => { if (this.open && this.isConnected) this._popover.focus({ preventScroll: true }); });
+    const marker = this._markers.children[this.current] as HTMLElement | undefined;
+    if (marker) {
+      const container = this._markers.getBoundingClientRect();
+      const rect = marker.getBoundingClientRect();
+      if (rect.top < container.top) this._markers.scrollTop += Math.floor(rect.top - container.top);
+      else if (rect.bottom > container.bottom) this._markers.scrollTop += Math.ceil(rect.bottom - container.bottom);
+    }
+    this._schedulePosition();
+    if (markerFocused && marker) marker.focus({ preventScroll: true });
+    else if (!active || !active.isConnected || active instanceof HTMLButtonElement && active.disabled) {
+      queueMicrotask(() => {
+        if (this.open && this.isConnected && (!this.shadowRoot?.activeElement || this.shadowRoot.activeElement === active)) {
+          const fallback = active === this._previous && !this._next.disabled ? this._next : active === this._next && !this._previous.disabled ? this._previous : this._popover;
+          fallback.focus({ preventScroll: true });
+        }
+      });
+    }
   }
   private _resolveTarget(target: HYTourTarget | undefined): Element | null { if (typeof target === 'function') return target(); if (typeof target === 'string') { try { return document.querySelector(target); } catch { return null; } } return target instanceof Element ? target : null; }
   private _schedulePosition(): void { cancelAnimationFrame(this._frame); this._frame = requestAnimationFrame(() => this._position()); }

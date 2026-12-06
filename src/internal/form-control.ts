@@ -9,6 +9,7 @@ export type FormValues = Record<string, FormDataEntryValue | FormDataEntryValue[
 export interface FormValidation {
   readonly values: FormValues;
   readonly current: () => boolean;
+  readonly signal?: AbortSignal;
   readonly only?: boolean;
   readonly normalized?: ReadonlyMap<HTMLElement, { value: unknown } | { error: unknown }>;
 }

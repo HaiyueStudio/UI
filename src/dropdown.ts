@@ -26,6 +26,8 @@ export class HYDropdown extends HTMLElement {
   private _documentListenerAbort: AbortController | null = null;
   private _triggerListeners: AbortController | null = null;
   private _hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  private _hoverOpening = false;
+  private _triggerFocus: HTMLElement | null = null;
   private _point: { x: number; y: number } | null = null;
 
   static get observedAttributes(): string[] {
@@ -95,6 +97,8 @@ ${GE_MENU_ITEM_STYLES}
   disconnectedCallback(): void {
     this._triggerListeners?.abort(); this._triggerListeners = null;
     clearTimeout(this._hoverTimer);
+    this._hoverOpening = false;
+    this._triggerFocus = null;
     this._detachDocumentListeners();
   }
 
@@ -105,12 +109,13 @@ ${GE_MENU_ITEM_STYLES}
     }
     if (name === 'open') {
       clearTimeout(this._hoverTimer);
+      this._hoverOpening = false;
       this._syncDocumentListeners();
-      if (newValue !== null) this._syncPosition();
+      if (newValue !== null) { this._rememberTrigger(); this._syncPosition(); }
       else this._point = null;
     }
     if (name === 'disabled' && this.disabled) this.close();
-    if (name === 'trigger') clearTimeout(this._hoverTimer);
+    if (name === 'trigger') { clearTimeout(this._hoverTimer); this._hoverOpening = false; }
     if (name === 'placement' && this.open) this._syncPosition();
   }
 
@@ -129,6 +134,7 @@ ${GE_MENU_ITEM_STYLES}
 
   set open(value: boolean) {
     clearTimeout(this._hoverTimer);
+    this._hoverOpening = false;
     this.toggleAttribute('open', value);
   }
 
@@ -193,6 +199,8 @@ ${GE_MENU_ITEM_STYLES}
   }
 
   private _render(): void {
+    const active = this.shadowRoot?.activeElement;
+    const focused = active instanceof HTMLButtonElement && this._menu.contains(active) ? active : null;
     this._menu.replaceChildren();
     for (const item of this._items) {
       if (item.separator) {
@@ -200,6 +208,7 @@ ${GE_MENU_ITEM_STYLES}
         continue;
       }
       const button = createMenuItemButton(item);
+      button.dataset.value = item.value ?? '';
       button.setAttribute('role', 'menuitem'); button.tabIndex = -1;
       button.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -213,7 +222,14 @@ ${GE_MENU_ITEM_STYLES}
       });
       this._menu.append(button);
     }
-    if (this.open) this._syncPosition();
+    if (this.open) {
+      this._syncPosition();
+      if (focused) {
+        const enabled = [...this._menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+        const replacement = enabled.find(button => button.dataset.value === focused.dataset.value) ?? enabled[0];
+        if (replacement) replacement.focus({ preventScroll: true }); else this._focusTrigger();
+      }
+    }
   }
 
   private _syncPosition(): void {
@@ -257,11 +273,39 @@ ${GE_MENU_ITEM_STYLES}
   private _hover(open: boolean): void {
     if (!this.triggers.includes('hover')) return;
     clearTimeout(this._hoverTimer);
-    this._hoverTimer = setTimeout(() => { if (open) this.show(); else if (!this._menu.contains(this.shadowRoot?.activeElement ?? null)) this.close(); }, open ? 100 : 160);
+    this._hoverOpening = open;
+    this._hoverTimer = setTimeout(() => {
+      this._hoverOpening = false;
+      if (open) this.show(); else if (!this._menu.contains(this.shadowRoot?.activeElement ?? null)) this.close();
+    }, open ? 100 : 160);
   }
-  private _focusTrigger(): void { this._triggerSlot.assignedElements().find((element): element is HTMLElement => element instanceof HTMLElement)?.focus(); }
+  private _rememberTrigger(): void {
+    let active = this.ownerDocument.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    this._triggerFocus = active instanceof HTMLElement && this._containsTrigger(active) ? active : null;
+  }
+  private _containsTrigger(target: HTMLElement): boolean {
+    for (let node: Node | null = target; node; node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null)) {
+      if (node instanceof Element && node.assignedSlot === this._triggerSlot) return true;
+    }
+    return false;
+  }
+  private _focusTrigger(): void {
+    if (this._triggerFocus?.isConnected && this._containsTrigger(this._triggerFocus) && !this._triggerFocus.matches(':disabled')) {
+      this._triggerFocus.focus({ preventScroll: true });
+      return;
+    }
+    const selector = 'button:not(:disabled),a[href],input:not(:disabled),[tabindex]:not([tabindex="-1"])';
+    for (const element of this._triggerSlot.assignedElements({ flatten: true })) {
+      const candidate = element.matches(selector) ? element : element.querySelector(selector);
+      if (candidate instanceof HTMLElement) { candidate.focus({ preventScroll: true }); return; }
+    }
+  }
   private _onKeyDown = (event: KeyboardEvent): void => {
     if (this.disabled || event.defaultPrevented) return;
+    if (event.key === 'Escape' && !this.open && this._hoverOpening) {
+      event.preventDefault(); event.stopPropagation(); this.close(); return;
+    }
     const menuKey = event.composedPath().includes(this._menu);
     if (!menuKey && event.composedPath().some(node => node instanceof HTMLElement && (node.isContentEditable || node.matches('input:not([type="button"]),textarea,select,[role="textbox"]')))) return;
     if (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10') {

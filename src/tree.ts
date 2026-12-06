@@ -488,10 +488,10 @@ export class HYTree extends HTMLElement {
       for (const id of this._configuredExpandedKeys) this._expandedIds.add(id);
       return;
     }
-    if (includeDefaults) for (const id of this._defaultExpandedKeys) this._expandedIds.add(id);
+    const defaults = includeDefaults ? new Set(this._defaultExpandedKeys) : null;
     const visit = (items: HYTreeNodeData[]) => {
       for (const node of items) {
-        if (node.expanded) this._expandedIds.add(node.id);
+        if (!this._model.index.has(node.id) && (node.expanded || defaults?.has(node.id))) this._expandedIds.add(node.id);
         if (node.children) visit(node.children);
       }
     };

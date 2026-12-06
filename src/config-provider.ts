@@ -59,6 +59,9 @@ export class HYConfigProvider extends HTMLElement {
   private _notification: HYNotification | null = null;
   private readonly _confirmations = new Set<() => void>();
   private readonly _feedbackHosts = new Map<HTMLElement, HTMLElement>();
+  private readonly _feedbackStyleObserver = new MutationObserver(() => {
+    for (const host of this._feedbackHosts.values()) this._syncFeedbackHost(host);
+  });
   private _previousPopupZIndex: string | null = null;
   private _popupContainer: HYPopupContainer = null;
   readonly feedback: HYScopedFeedback;
@@ -81,12 +84,14 @@ export class HYConfigProvider extends HTMLElement {
         provider._toast ??= provider._feedbackElement('hy-toast', HYToast);
         const host = provider._feedbackHost();
         if (provider._toast.parentNode !== host) host.append(provider._toast);
+        provider._pruneFeedbackHosts();
         return provider._toast;
       },
       get notification() {
         provider._notification ??= provider._feedbackElement('hy-notification', HYNotification);
         const host = provider._feedbackHost();
         if (provider._notification.parentNode !== host) host.append(provider._notification);
+        provider._pruneFeedbackHosts();
         return provider._notification;
       },
       confirm: options => this._confirm(options),
@@ -102,15 +107,23 @@ export class HYConfigProvider extends HTMLElement {
     for (const cancel of [...this._confirmations]) cancel();
     for (const host of this._feedbackHosts.values()) host.remove();
     this._feedbackHosts.clear();
+    this._feedbackStyleObserver.disconnect();
   }
 
-  private _feedbackHost(): ShadowRoot | HTMLElement {
+  private _pruneFeedbackHosts(includeEmpty = true): void {
     for (const [container, host] of this._feedbackHosts) {
-      if (!host.isConnected || host.parentNode !== container) {
+      if (!host.isConnected || host.parentNode !== container || includeEmpty && !host.childNodes.length) {
         this._feedbackHosts.delete(container);
+        feedbackHosts.delete(host);
+        setPopupContainer(host, null);
         host.remove();
       }
     }
+    if (!this._feedbackHosts.size) this._feedbackStyleObserver.disconnect();
+  }
+
+  private _feedbackHost(): ShadowRoot | HTMLElement {
+    this._pruneFeedbackHosts(false);
     const container = resolvePopupContainer(this);
     if (!container || !this.isConnected) return this.shadowRoot!;
     let host = this._feedbackHosts.get(container);
@@ -121,6 +134,9 @@ export class HYConfigProvider extends HTMLElement {
       feedbackHosts.set(host, this.feedback);
       setPopupContainer(host, container);
       container.append(host);
+      for (let node: Node | null = this; node; node = (node instanceof Element ? node.assignedSlot : null) ?? node.parentNode ?? (node instanceof ShadowRoot ? node.host : null)) {
+        if (node instanceof Element) this._feedbackStyleObserver.observe(node, { attributes: true });
+      }
     }
     this._syncFeedbackHost(host);
     return host;
@@ -180,8 +196,14 @@ export class HYConfigProvider extends HTMLElement {
       const invalidate = () => { pending?.abort(); pending = null; modal.confirmDisabled = false; input.removeAttribute('aria-busy'); input.removeAttribute('aria-invalid'); error.textContent = ''; };
       signal.addEventListener('abort', () => pending?.abort(), { once: true });
       input.addEventListener('input', invalidate, { signal });
-      modal.addEventListener('modal-ok', event => { event.preventDefault(); void validate(); }, { signal });
-      form.addEventListener('submit', event => { event.preventDefault(); event.stopPropagation(); void validate(); }, { signal });
+      modal.addEventListener('modal-ok', event => {
+        if (event.composedPath()[0] !== modal) return;
+        event.preventDefault(); void validate();
+      }, { signal });
+      form.addEventListener('submit', event => {
+        if (event.target !== form) return;
+        event.preventDefault(); event.stopPropagation(); void validate();
+      }, { signal });
       return () => input.focus({ preventScroll: true });
     });
     return accepted ? { accepted: true, value } : { accepted: false };
@@ -189,16 +211,18 @@ export class HYConfigProvider extends HTMLElement {
 
   private _openFeedback(options: Omit<HYConfirmOptions, 'content'>, content: string | Node, setup?: (modal: HYModal, signal: AbortSignal) => () => void): Promise<boolean> {
     if (!this.isConnected || options.signal?.aborted) return Promise.resolve(false);
+    const host = this._feedbackHost();
+    if (!this.isConnected || !host.isConnected || options.signal?.aborted) { this._pruneFeedbackHosts(); return Promise.resolve(false); }
     const modal = this._feedbackElement('hy-modal', HYModal);
     if (options.heading !== undefined) modal.heading = options.heading;
     if (options.okText !== undefined) modal.okText = options.okText;
     if (options.cancelText !== undefined) modal.cancelText = options.cancelText;
     modal.maskClosable = options.maskClosable ?? false;
     modal.append(content);
+    if (!this.isConnected || !host.isConnected || options.signal?.aborted) { this._pruneFeedbackHosts(); return Promise.resolve(false); }
     return new Promise(resolve => {
       const listeners = new AbortController();
       const focus = setup?.(modal, listeners.signal);
-      const host = this._feedbackHost();
       const outer = host instanceof HTMLElement ? host.parentNode : null;
       const observer = new MutationObserver(() => {
         if (!modal.isConnected || modal.parentNode !== host || outer && host.parentNode !== outer) cancel();
@@ -216,6 +240,7 @@ export class HYConfigProvider extends HTMLElement {
         listeners.abort();
         this._confirmations.delete(cancel);
         modal.remove();
+        this._pruneFeedbackHosts();
         resolve(accepted);
       };
       const cancel = () => {
@@ -224,8 +249,11 @@ export class HYConfigProvider extends HTMLElement {
       };
       this._confirmations.add(cancel);
       options.signal?.addEventListener('abort', cancel, { once: true, signal: listeners.signal });
-      modal.addEventListener('modal-close', event => finish((event as CustomEvent<HYModalCloseDetail>).detail.reason === 'ok'), { signal: listeners.signal });
+      modal.addEventListener('modal-close', event => {
+        if (event.composedPath()[0] === modal) finish((event as CustomEvent<HYModalCloseDetail>).detail.reason === 'ok');
+      }, { signal: listeners.signal });
       host.append(modal);
+      if (!this.isConnected || !modal.isConnected || options.signal?.aborted) { cancel(); return; }
       watchHost();
       modal.showModal();
       focus?.();

@@ -259,6 +259,8 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   private _failedQuery: string | null = null;
   private _columnWidths = new Map<string, number>();
   private _resizeGesture: AbortController | null = null;
+  private readonly _cellKeys = new WeakMap<HTMLElement, string>();
+  private readonly _resizeKeys = new WeakMap<HTMLElement, string>();
   private readonly _filterPopups: HYAnchoredPopup[] = [];
 
   static get observedAttributes(): string[] {
@@ -473,7 +475,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     this._render();
     this._resize?.disconnect();
     this._resize = new ResizeObserver(() => {
-      if (this._syncVisibleColumns()) this._render();
+      if (this._syncVisibleColumns()) this._renderVisibleColumns();
       else { this._positionFixed(); this._refreshWindow(); }
     });
     this._rowObserver?.disconnect();
@@ -530,7 +532,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   get hiddenColumnKeys(): readonly string[] { return [...this._hiddenColumnKeys]; }
   set hiddenColumnKeys(keys: readonly string[]) {
     this._hiddenColumnKeys = new Set(keys);
-    if (this._syncVisibleColumns()) this._render();
+    if (this._syncVisibleColumns()) this._renderVisibleColumns();
   }
   get highlightCurrentRow(): boolean { return this.hasAttribute('highlight-current-row'); }
   set highlightCurrentRow(value: boolean) { this.toggleAttribute('highlight-current-row', value); }
@@ -856,8 +858,12 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   }
 
   private _renderHeader(): void {
+    const resize = this._resizeGesture;
+    this._resizeGesture = null;
+    resize?.abort();
     const active = this.shadowRoot?.activeElement;
     const sortKey = active instanceof HTMLButtonElement ? active.dataset.sortKey : undefined;
+    const resizeKey = active instanceof HTMLElement ? this._resizeKeys.get(active) : undefined;
     this._disposeFilters();
     this._syncColumnWindow();
     const titleRow = document.createElement('tr');
@@ -905,6 +911,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       if (span) { titleRow.append(this._columnSpacer(span, true)); continue; }
       const column = this._visibleColumns[index]!;
       const header = document.createElement('th');
+      this._cellKeys.set(header, column.key);
       header.scope = 'col';
       header.dataset.columnIndex = String(index);
       header.part.add('header-cell', `header-cell-${partToken(column.key)}`);
@@ -960,6 +967,8 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     this._updateColumnWidths();
     if (sortKey !== undefined) [...this._head.querySelectorAll<HTMLButtonElement>('.sort-button')]
       .find(button => button.dataset.sortKey === sortKey)?.focus({ preventScroll: true });
+    if (resizeKey !== undefined) [...this._head.querySelectorAll<HTMLButtonElement>('.resize-handle')]
+      .find(button => this._resizeKeys.get(button) === resizeKey)?.focus({ preventScroll: true });
   }
 
   private _createFilterMenu(column: HYTableColumn<T>): HTMLDetailsElement {
@@ -1220,13 +1229,31 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     this._positionFixed();
   }
 
+  private _renderVisibleColumns(): void {
+    if (this._spanMethod || !this._bodySlots.length) { this._render(); return; }
+    this._renderHeader();
+    this._syncHeaderState();
+    this._scroller.toggleAttribute('data-virtual-columns', this._columnWindow !== null);
+    this._rowOffsets = null;
+    this._bodyRange = '';
+    this._syncWindowColumns();
+    this._renderRowWindow();
+    this._syncWindowSelection();
+    this._renderSummary();
+  }
+
+  private _syncWindowColumns(): void {
+    for (const [index, row] of this._windowRows) {
+      const slot = this._bodySlots[index]!;
+      if (slot.detail) row.cells[0]!.colSpan = this._columnCount();
+      else this._syncRowColumns(row, slot.item, index);
+    }
+  }
+
   private _refreshWindow = (): void => {
     if (!this._resizeGesture && this._syncColumnWindow()) {
       this._renderHeader();
-      for (const [index, row] of this._windowRows) {
-        const slot = this._bodySlots[index]!;
-        if (!slot.detail) this._syncRowColumns(row, slot.item, index);
-      }
+      this._syncWindowColumns();
       this._renderSummary();
     }
     if (this._virtualRows && this._renderRowWindow()) this._syncWindowSelection();
@@ -1311,7 +1338,8 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     const controls = Number(this.selectable) + Number(Boolean(this._renderExpanded));
     const scroll = Math.abs(this._scroller.scrollLeft) - controls * 38;
     const range = calculateMeasuredRange(this._columnOffsets, viewport, Math.max(0, scroll), 2);
-    const focusColumn = this.shadowRoot?.activeElement?.closest<HTMLElement>('[data-column-index]')?.dataset.columnIndex;
+    const focused = this.shadowRoot?.activeElement?.closest<HTMLElement>('[data-column-index]');
+    const focusKey = focused && this._cellKeys.get(focused);
     const window: { index: number; span: number }[] = [];
     let skip = 0;
     const addSpacers = (end: number) => {
@@ -1320,7 +1348,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       skip = 0;
     };
     for (const [index, column] of this._visibleColumns.entries()) {
-      if (column.fixed || this.tree && index === 0 || String(index) === focusColumn || index >= range.startIndex && index < range.endIndex) {
+      if (column.fixed || this.tree && index === 0 || column.key === focusKey || index >= range.startIndex && index < range.endIndex) {
         addSpacers(index);
         window.push({ index, span: 0 });
       } else skip++;
@@ -1575,12 +1603,20 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   private _syncRowColumns(row: HTMLTableRowElement, item: IndexedRecord<T>, slot: number): void {
     const controls = Number(this.selectable) + Number(Boolean(this._renderExpanded));
     const cells = [...row.cells].slice(controls);
-    const byIndex = new Map(cells.filter(cell => cell.dataset.columnIndex !== undefined).map(cell => [Number(cell.dataset.columnIndex), cell]));
+    const byKey = new Map(cells.map(cell => [this._cellKeys.get(cell), cell]));
     const desired: HTMLTableCellElement[] = [];
     for (const { index, span } of this._renderedColumns()) {
-      const existing = !span ? byIndex.get(index) : undefined;
+      const column = this._visibleColumns[index];
+      const candidate = !span && column ? byKey.get(column.key) : undefined;
+      const existing = item.depth !== undefined && candidate && (candidate.dataset.columnIndex === '0') !== (index === 0) ? undefined : candidate;
       const cell = existing ?? (span ? this._columnSpacer(span) : this._createColumnCell(row, item, slot, index));
       if (!cell) continue;
+      if (existing && column) {
+        cell.dataset.columnIndex = String(index);
+        if (this._columnWindow) cell.setAttribute('aria-colindex', String(index + controls + 1));
+        else cell.removeAttribute('aria-colindex');
+        if (column.fixed) this._pinColumn(cell, column.fixed, index);
+      }
       if (!existing && row.isConnected && this._virtualRows && !this.estimatedRowHeight) this._wrapVirtualCell(cell);
       desired.push(cell);
     }
@@ -1599,6 +1635,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     const span = this._spans.get(slot)?.get(index);
     if (span === null) return null;
     const cell = document.createElement('td');
+    this._cellKeys.set(cell, column.key);
     cell.part.add('cell', `cell-${partToken(column.key)}`);
     cell.dataset.columnIndex = String(index);
     this._applyColumnLayout(cell, column, index);
@@ -1974,6 +2011,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   }
   private _columnResizeHandle(column: HYTableColumn<T>, header: HTMLElement): HTMLButtonElement {
     const handle = document.createElement('button');
+    this._resizeKeys.set(handle, column.key);
     handle.type = 'button'; handle.className = 'resize-handle'; handle.part.add('column-resize');
     handle.setAttribute('aria-label', hyText(this, 'Resize column {0}', column.title));
     const snapshot = () => Object.fromEntries([...this._head.querySelectorAll<HTMLElement>('[data-column-index]')].map(cell =>
@@ -2001,6 +2039,9 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       const direction = sign();
       let moved = false;
       handle.setPointerCapture(event.pointerId);
+      controller.signal.addEventListener('abort', () => {
+        if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+      }, { once: true });
       handle.addEventListener('pointermove', move => {
         if (event.pointerId !== move.pointerId || move.clientX === start && !moved) return;
         moved = true;

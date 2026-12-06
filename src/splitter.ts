@@ -86,6 +86,9 @@ export class HYSplitter extends HTMLElement {
 
   private _rebuild(): void {
     this._pointer.cancel();
+    const focused = this._bars.findIndex(bar => bar === this.shadowRoot?.activeElement);
+    const left = this._panes[focused]?.node;
+    const right = this._panes[focused + 1]?.node;
     const previous = new Map(this._panes.map((pane, index) => [pane.node, { pane, size: this._preferred[index] }]));
     const nodes = [...this.children].filter((node): node is HTMLElement => node instanceof HTMLElement);
     const current = new Set(nodes);
@@ -102,6 +105,7 @@ export class HYSplitter extends HTMLElement {
       const old = previous.get(pane.node);
       if (!pane.node.hasAttribute('collapsible') || old?.pane.declaredCollapsed && !pane.declaredCollapsed) this._collapsed.delete(pane.node);
       else if (pane.declaredCollapsed && !old?.pane.declaredCollapsed) this._collapsed.add(pane.node);
+      if (old && old.pane.preferred !== pane.preferred && this._collapsed.has(pane.node)) this._restored.set(pane.node, pane.preferred);
       return old?.pane.preferred === pane.preferred ? old.size ?? pane.preferred : supplied[index] ?? pane.preferred;
     });
     if (this._panes.length && this._collapsed.size === this._panes.length) this._collapsed.delete(this._panes[0]!.node);
@@ -116,6 +120,10 @@ export class HYSplitter extends HTMLElement {
     }
     this._layout.replaceChildren(...track);
     this._apply();
+    if (focused >= 0) {
+      const pair = this._panes.findIndex((pane, index) => pane.node === left && this._panes[index + 1]?.node === right);
+      this._bars[pair >= 0 ? pair : Math.min(focused, this._bars.length - 1)]?.focus({ preventScroll: true });
+    }
   }
 
   private _releaseSlot(node: HTMLElement): void {

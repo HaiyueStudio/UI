@@ -17,6 +17,7 @@ export class HYListy extends HTMLElement {
   private _rows: ListRow[] = [];
   private _indices = new Map<string, number>();
   private _keys = new Set<string>();
+  private _pendingKeys = new Set<string>();
   private _active = '';
   private _signature = '';
   private _edge = '';
@@ -70,6 +71,10 @@ export class HYListy extends HTMLElement {
       if (heading) this._rows.push({ heading });
       for (const item of items) { this._indices.set(item.key, this._rows.length); this._rows.push({ item, position: ++position }); }
     }
+    for (const key of this._keys) {
+      if (this._indices.has(key)) this._pendingKeys.delete(key);
+      else if (!this._pendingKeys.has(key)) this._keys.delete(key);
+    }
     this._edge = '';
     this._sync();
   }
@@ -80,7 +85,11 @@ export class HYListy extends HTMLElement {
   get multiple(): boolean { return this.hasAttribute('multiple'); }
   set multiple(value: boolean) { this.toggleAttribute('multiple', value); }
   get selectedKeys(): readonly string[] { return [...this._keys].filter(key => this._indices.has(key)).slice(0, this.multiple ? undefined : 1); }
-  set selectedKeys(value: readonly string[]) { this._keys = new Set(value.slice(0, this.multiple ? undefined : 1)); this._sync(); }
+  set selectedKeys(value: readonly string[]) {
+    this._keys = new Set(value.slice(0, this.multiple ? undefined : 1));
+    this._pendingKeys = new Set([...this._keys].filter(key => !this._indices.has(key)));
+    this._sync();
+  }
   get rowHeight(): number { return Math.max(20, Math.min(160, finiteNumber(this.getAttribute('row-height'), 32))); }
   set rowHeight(value: number) { this.setAttribute('row-height', String(value)); }
   scrollToKey(key: string): boolean {
@@ -139,7 +148,7 @@ export class HYListy extends HTMLElement {
     this.dispatchEvent(new CustomEvent('item-click', { detail: { item: { ...item } }, bubbles: true, composed: true }));
     const current = this._items.find(option => option.key === item.key);
     if (!this.selection || !current || current.disabled) return;
-    if (!this.multiple) this._keys.clear();
+    if (!this.multiple) { this._keys.clear(); this._pendingKeys.clear(); }
     if (this._keys.has(item.key)) this._keys.delete(item.key); else this._keys.add(item.key);
     this._sync();
     this.dispatchEvent(new CustomEvent<HYListySelectionDetail>('selection-change', { detail: { keys: this.selectedKeys, item: { ...item } }, bubbles: true, composed: true }));

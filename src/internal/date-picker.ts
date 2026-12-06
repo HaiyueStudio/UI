@@ -178,6 +178,7 @@ export class HYDatePicker extends HTMLElement {
     if (name === 'value' || name === 'min' || name === 'max' || name === 'picker') { this._value = this._normalizeValue(this.getAttribute('value') ?? ''); this._reflectValue(); }
     if (name === 'open' || name === 'range' || name === 'picker') { this._rangeStart = ''; this._draft = []; }
     if (['open', 'range', 'picker', 'need-confirm', 'value', 'range-value', 'multiple-value', 'disabled'].includes(name)) this._pending = null;
+    if ((name === 'min' || name === 'max') && this._pending && !this._validPending(this._pending)) this._pending = null;
     if (this._rangeStart && (name === 'min' || name === 'max') && !this._isAllowed(this._rangeStart)) this._rangeStart = '';
     if (name === 'view-date' || this.open && (['open', 'picker', 'dual-panel', 'unlink-panels'].includes(name)
       || this.inlinePanel && ['value', 'range', 'range-value', 'multiple-value', 'min', 'max'].includes(name))) this._setViewFromValue();
@@ -616,8 +617,13 @@ export class HYDatePicker extends HTMLElement {
       input.type = this.picker === 'datetime' ? 'datetime-local' : 'text';
       input.disabled = this.disabled;
       input.placeholder = this.picker === 'year' ? 'YYYY' : this.picker === 'month' ? 'YYYY-MM' : this.picker === 'week' ? 'YYYY-Www' : this.picker === 'quarter' ? 'YYYY-Qn' : 'YYYY-MM-DD';
-      input.value = this._draft[index] ?? (this.range ? values?.[index] ?? '' : this.value);
-      input.addEventListener('input', () => { input.setCustomValidity(''); this._draft[index] = input.value; });
+      input.value = this._draft[index] ?? this._pending?.[index] ?? (this.range ? values?.[index] ?? '' : this.value);
+      input.addEventListener('input', () => {
+        input.setCustomValidity(''); this._draft[index] = input.value;
+        this._pending = null;
+        const confirm = this._panel.querySelector<HTMLButtonElement>('[part="confirm"]');
+        if (confirm) confirm.disabled = true;
+      });
       label.append(input); group.append(label);
       return input;
     });
@@ -783,15 +789,21 @@ export class HYDatePicker extends HTMLElement {
     this._renderPanel();
     return true;
   }
+  private _validPending(values: readonly string[]): boolean {
+    if (!values.length) return true;
+    if (this.range) return this._normalizeRange(values) !== null;
+    if (this._multiple) return this._normalizeMultiple(values).length === values.length;
+    return Boolean(this._normalizeValue(values[0]!));
+  }
   confirmSelection(): boolean {
     if (!this._pending || this.disabled) return false;
     const values = this._pending;
     this._pending = null;
+    if (!this._validPending(values)) { this._renderPanel(); return false; }
     this._confirming = true;
     try {
       if (this.range) {
         const range = this._normalizeRange(values);
-        if (values.length && !range) { this._renderPanel(); return false; }
         this._commitRange(range);
       } else if (this._multiple) {
         this.multipleValues = values;
@@ -799,7 +811,6 @@ export class HYDatePicker extends HTMLElement {
         this.focus();
         this.dispatchEvent(new CustomEvent<HYDatePickerMultipleChangeDetail>('value-change', { bubbles: true, composed: true, detail: { values: this.multipleValues } }));
       } else {
-        if (values[0] && !this._normalizeValue(values[0])) { this._renderPanel(); return false; }
         this._commit(values[0] ?? '');
         if (this.inlinePanel) this._focusPreferredDate();
       }

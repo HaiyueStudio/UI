@@ -4,7 +4,7 @@ import { hyText } from './internal/locale.js';
 
 export type HYTimeSelectDisabledTime = (time: string) => boolean;
 
-/** A form-associated list of discrete HH:mm values. */
+/** A form-associated list of discrete times with optional seconds. */
 export class HYTimeSelect extends HYEditableValue<string, HTMLSelectElement> {
   static get observedAttributes(): string[] { return [...HY_VALUE_ATTRIBUTES, 'start', 'end', 'step', 'min-time', 'max-time', 'placeholder']; }
   private _disabledTime: HYTimeSelectDisabledTime | null = null;
@@ -39,7 +39,7 @@ export class HYTimeSelect extends HYEditableValue<string, HTMLSelectElement> {
 
   protected decode(value: string): string {
     const parsed = parseTime(value);
-    return parsed ? formatTime(parsed, false) : '';
+    return parsed ? formatTime(parsed, parsed.second !== 0) : '';
   }
   protected encode(value: string): string { return this.decode(value); }
   protected renderValue(): void {
@@ -47,7 +47,7 @@ export class HYTimeSelect extends HYEditableValue<string, HTMLSelectElement> {
     const end = parseTime(this.end);
     const increment = parseTime(this.step);
     const numeric = Number(this.step);
-    const minutes = increment ? Math.floor(timeNumber(increment) / 60) : Number.isSafeInteger(numeric) ? numeric : 0;
+    const stepSeconds = increment ? timeNumber(increment) : Number.isSafeInteger(numeric) ? numeric * 60 : 0;
     const placeholder = this.getAttribute('placeholder') ?? hyText(this, 'Select time');
     const signature = JSON.stringify([this.start, this.end, this.step, this.minTime, this.maxTime, placeholder]);
     if (signature !== this._optionsSignature) {
@@ -55,15 +55,20 @@ export class HYTimeSelect extends HYEditableValue<string, HTMLSelectElement> {
       const minimum = parseTime(this.minTime);
       const maximum = parseTime(this.maxTime);
       const options = [new Option(placeholder, '')];
-      if (start && end && minutes > 0) {
-        for (let seconds = timeNumber(start); seconds <= timeNumber(end); seconds += minutes * 60) {
-          const value = formatTime({ hour: Math.floor(seconds / 3600), minute: Math.floor(seconds / 60) % 60, second: 0 }, false);
+      if (start && end && stepSeconds > 0) {
+        const last = timeNumber(end);
+        for (let seconds = timeNumber(start); seconds <= last; seconds += stepSeconds) {
+          const second = seconds % 60;
+          const value = formatTime({ hour: Math.floor(seconds / 3600), minute: Math.floor(seconds / 60) % 60, second }, second !== 0);
           const option = new Option(value, value);
           option.disabled = Boolean(minimum && seconds < timeNumber(minimum) || maximum && seconds > timeNumber(maximum) || this._disabledTime?.(value));
           options.push(option);
         }
       }
-      this.anchor.replaceChildren(...options);
+      this.anchor.replaceChildren();
+      const fragment = document.createDocumentFragment();
+      for (const option of options) fragment.append(option);
+      this.anchor.append(fragment);
     }
     const requested = this.value;
     const value = [...this.anchor.options].some(option => !option.disabled && option.value === requested) ? requested : '';
