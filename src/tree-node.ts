@@ -41,7 +41,10 @@ export class HYTreeNode extends HTMLElement {
     `;
     this._icon.className = 'icon';
     this._label.className = 'label';
-    root.append(style, this._icon, this._label);
+    const icon = document.createElement('slot'); icon.name = 'icon'; icon.append(this._icon);
+    const label = document.createElement('slot'); label.name = 'title'; label.append(this._label);
+    const content = document.createElement('slot'); content.append(icon, label);
+    root.append(style, content);
   }
 
   connectedCallback(): void {

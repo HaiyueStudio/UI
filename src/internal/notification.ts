@@ -61,7 +61,7 @@ function isType(value: unknown): value is HYNotificationType {
 const NOTIFICATION_STYLES = `
       :host {
         position: fixed;
-        z-index: var(--hy-notification-z-index, 1100);
+        z-index: var(--hy-notification-z-index, var(--hy-popup-z-index, 1100));
         inset: 0;
         display: block;
         pointer-events: none;

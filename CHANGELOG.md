@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- 修复 43 项能力审计发现的 48 个问题，覆盖表单值与异步提交、虚拟表格编辑、浮层生命周期、日期草稿、键盘焦点和小屏布局。旧 `HYFeedback` 和颜色格式类型可继续使用，扩展能力通过 `HYScopedFeedback` 和 `displayFormat` 暴露。
+
+- 补齐组件对照清单中的 43 项能力。新增 ColorPickerPanel、TimeSelect、Layout、PageHeader、Listy、Splitter、Typography、FloatButton、FloatButtonGroup 和 Backtop，覆盖表格双轴虚拟化与可测量行高、表单防抖与禁用、异步 Prompt、目录上传等场景。更新组件示例和浏览器回归测试。
+
 - Avatar Group 支持可调间距和分隔描边，示例页可实时查看并排、相接和重叠效果。
 
 - 新增 Avatar Group 按需入口和独立示例，支持统一设置组内默认尺寸及本地化溢出提示。

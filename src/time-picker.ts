@@ -1,3 +1,4 @@
+import { formatTime, pad, parseTime, timeNumber, type TimeParts } from './internal/time-value.js';
 import { hyText, watchLocale } from './internal/locale.js';
 import { HYValueField } from './internal/value-field.js';
 import { HYAnchoredPopup } from './internal/anchored-popup.js';
@@ -15,23 +16,6 @@ export interface HYTimePickerChangeDetail {
 export interface HYTimePickerOpenChangeDetail {
   readonly open: boolean;
 }
-
-interface TimeParts { hour: number; minute: number; second: number; }
-
-function parseTime(value: unknown): TimeParts | null {
-  const match = /^(\d{2}):(\d{2})(?::(\d{2}))?$/u.exec(String(value ?? ''));
-  if (!match) return null;
-  const hour = Number(match[1]); const minute = Number(match[2]); const second = Number(match[3] ?? 0);
-  return hour < 24 && minute < 60 && second < 60 ? { hour, minute, second } : null;
-}
-
-function pad(value: number): string { return String(value).padStart(2, '0'); }
-
-function formatTime(parts: TimeParts, showSeconds: boolean): string {
-  return `${pad(parts.hour)}:${pad(parts.minute)}${showSeconds ? `:${pad(parts.second)}` : ''}`;
-}
-
-function timeNumber(parts: TimeParts): number { return parts.hour * 3600 + parts.minute * 60 + parts.second; }
 
 function normalizeStep(value: unknown): number {
   const number = Math.floor(Number(value)); return Number.isFinite(number) && number > 0 && number < 60 ? number : 1;
@@ -82,7 +66,7 @@ export class HYTimePicker extends HTMLElement {
       .clear:hover { color: var(--hy-text-color, #eef3ff); } .clear[hidden], .panel[hidden] { display: none; }
       .trigger:focus-visible, .clear:focus-visible { outline: none; }
       :host([disabled]) { opacity: .52; } :host([disabled]) .trigger, :host([disabled]) .clear { cursor: not-allowed; }
-      .panel { position: fixed; inset: auto; margin: 0; max-height: calc(100dvh - 16px); overflow: auto; z-index: var(--hy-time-picker-z-index, 50); top: calc(100% + 6px); left: 0; width: max-content; min-width: min(230px, calc(100vw - 16px)); max-width: calc(100vw - 16px); box-sizing: border-box; border: 1px solid var(--hy-border-color, #3d4654); border-radius: var(--hy-time-picker-panel-radius, var(--hy-radius-lg, 8px)); background: var(--hy-menu-bg-color, var(--hy-surface-elevated-color, #171d27)); box-shadow: 0 12px 32px var(--hy-menu-shadow-color, rgba(0, 0, 0, .36)); }
+      .panel { position: fixed; inset: auto; margin: 0; max-height: calc(100dvh - 16px); overflow: auto; z-index: var(--hy-time-picker-z-index, var(--hy-popup-z-index, 50)); top: calc(100% + 6px); left: 0; width: max-content; min-width: min(230px, calc(100vw - 16px)); max-width: calc(100vw - 16px); box-sizing: border-box; border: 1px solid var(--hy-border-color, #3d4654); border-radius: var(--hy-time-picker-panel-radius, var(--hy-radius-lg, 8px)); background: var(--hy-menu-bg-color, var(--hy-surface-elevated-color, #171d27)); box-shadow: 0 12px 32px var(--hy-menu-shadow-color, rgba(0, 0, 0, .36)); }
       .columns { display: flex; height: var(--hy-time-picker-panel-height, 196px); overflow: hidden; }
       .column { width: var(--hy-time-picker-column-width, 58px); margin: 0; padding: var(--hy-space-2, 4px); overflow-y: auto; list-style: none; scrollbar-color: var(--hy-border-strong-color, #596779) transparent; scrollbar-width: thin; }
       .column + .column { border-left: 1px solid var(--hy-border-color, #3d4654); }

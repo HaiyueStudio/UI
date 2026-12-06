@@ -62,7 +62,7 @@ export class HYToast extends HTMLElement {
     const root = this.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
     style.textContent = `
-      :host { position: fixed; z-index: var(--hy-toast-z-index, 1200); inset: 0; display: block; pointer-events: none; }
+      :host { position: fixed; z-index: var(--hy-toast-z-index, var(--hy-popup-z-index, 1200)); inset: 0; display: block; pointer-events: none; }
       .container { position: fixed; left: 50%; display: flex; width: min(var(--hy-toast-width, 420px), calc(100vw - 32px)); flex-direction: column; align-items: center; gap: var(--hy-toast-gap, calc(var(--hy-space-4, 8px) + 1px)); pointer-events: none; transform: translateX(-50%); }
       .container[data-placement="top"] { top: var(--hy-toast-offset, 24px); }
       .container[data-placement="center"] { top: 50%; transform: translate(-50%, -50%); }

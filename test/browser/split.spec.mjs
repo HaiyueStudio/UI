@@ -80,6 +80,17 @@ test('fractional sizes and transformed pointer coordinates still snap to complet
   for(const direction of ['horizontal','vertical']){
     await page.locator('#split').evaluate((element,value)=>{element.direction=value;element.ratio=.5;},direction);
     await expect(bar(page)).toHaveAttribute('aria-orientation',direction==='vertical'?'horizontal':'vertical');
+    await expect.poll(() => page.locator('#split').evaluate(element => {
+      const first = element.shadowRoot.querySelector('.first');
+      const second = element.shadowRoot.querySelector('.second');
+      const handle = element.shadowRoot.querySelector('.bar');
+      const vertical = element.direction === 'vertical';
+      const size = vertical ? element.clientHeight : element.clientWidth;
+      const before = vertical ? first.clientHeight : first.clientWidth;
+      const after = vertical ? second.clientHeight : second.clientWidth;
+      const divider = vertical ? handle.offsetHeight : handle.offsetWidth;
+      return divider === 7 && before === Math.round((size - divider) / 2) && before + divider + after === size;
+    })).toBe(true);
     const bounds=await page.locator('#split').boundingBox(); await start(page);
     await page.mouse.move(bounds.x+bounds.width*(direction==='horizontal'?.7:.5),bounds.y+bounds.height*(direction==='vertical'?.7:.5)); await page.mouse.up();
     const sizes=await page.locator('#split').evaluate(element=>{

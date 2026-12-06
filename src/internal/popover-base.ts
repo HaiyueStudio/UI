@@ -1,3 +1,5 @@
+import { constrainPopup, parsePopupPlacements, placePopup, popupBounds, readPopupOffset, resolvePopupContainer } from './popup-position.js';
+
 export type HYPopoverPlacement = 'top' | 'top-start' | 'top-end' | 'bottom' | 'bottom-start' | 'bottom-end' | 'left' | 'left-start' | 'left-end' | 'right' | 'right-start' | 'right-end';
 export type HYPopoverTrigger = 'click' | 'hover' | 'focus' | 'manual';
 export type HYPopoverCloseReason = 'api' | 'trigger' | 'outside' | 'escape' | 'blur' | 'confirm' | 'cancel' | 'disabled';
@@ -58,13 +60,13 @@ export class HYPopoverBase extends HTMLElement {
   private _reason: HYPopoverCloseReason = 'api';
   private _triggerAttributes = new Map<HTMLElement, Map<string, string | null>>();
 
-  static get observedAttributes(): string[] { return ['open', 'disabled', 'trigger', 'placement', 'heading', 'content', 'description', 'aria-label', 'show-delay', 'hide-delay', 'confirm-loading', 'confirm-disabled', 'ok-text', 'cancel-text']; }
+  static get observedAttributes(): string[] { return ['open', 'disabled', 'trigger', 'placement', 'heading', 'content', 'description', 'aria-label', 'show-delay', 'hide-delay', 'confirm-loading', 'confirm-disabled', 'ok-text', 'cancel-text', 'offset', 'fallback-placements']; }
 
   protected constructor(private readonly _confirmation: boolean) {
     super(); const root = this.attachShadow({ mode: 'open' }); const style = document.createElement('style');
     style.textContent = `
       :host { display: inline-block; min-width: 0; color: var(--hy-text-color, #d8e2f2); font: var(--hy-font-size-sm, 12px)/1.5 var(--hy-font-family, system-ui, sans-serif); }
-      .panel { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: var(--hy-popover-width, 280px); max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; padding: var(--hy-space-6, 12px); border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-md, 6px); color: var(--hy-text-color, #d8e2f2); background: var(--hy-surface-elevated-color, #1b2230); box-shadow: var(--hy-popover-shadow, 0 8px 28px rgba(0,0,0,.25)); z-index: var(--hy-popover-z-index, 1050); }
+      .panel { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: var(--hy-popover-width, 280px); max-width: var(--_hy-popup-width, calc(100vw - 16px)); max-height: var(--_hy-popup-height, calc(100dvh - 16px)); overflow: auto; padding: var(--hy-space-6, 12px); border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-md, 6px); color: var(--hy-text-color, #d8e2f2); background: var(--hy-surface-elevated-color, #1b2230); box-shadow: var(--hy-popover-shadow, 0 8px 28px rgba(0,0,0,.25)); z-index: var(--hy-popover-z-index, var(--hy-popup-z-index, 1050)); }
       .panel:focus-visible { outline: 2px solid var(--hy-focus-border-color, #79a8ff); outline-offset: -2px; }
       .heading { display: block; margin-bottom: var(--hy-space-3, 6px); font-weight: 600; overflow-wrap: anywhere; }
       p { margin: 0 0 var(--hy-space-3, 6px); color: var(--hy-secondary-text-color, #aebbd0); overflow-wrap: anywhere; }
@@ -96,6 +98,8 @@ export class HYPopoverBase extends HTMLElement {
     this.ownerDocument.addEventListener('scroll', this._onScroll, { capture: true, signal });
     this.ownerDocument.defaultView?.addEventListener('resize', this._position, { signal });
     this._observer = new ResizeObserver(this._position); this._observer.observe(this._panel); this._observer.observe(this);
+    const scope = resolvePopupContainer(this);
+    if (scope) this._observer.observe(scope);
     this._sync(); this._syncTrigger();
   }
   disconnectedCallback(): void {
@@ -115,6 +119,10 @@ export class HYPopoverBase extends HTMLElement {
   set trigger(value: HYPopoverTrigger) { this.setAttribute('trigger', value); }
   get placement(): HYPopoverPlacement { const value = this.getAttribute('placement') ?? 'bottom'; return /^(top|bottom|left|right)(-start|-end)?$/u.test(value) ? value as HYPopoverPlacement : 'bottom'; }
   set placement(value: HYPopoverPlacement) { this.setAttribute('placement', value); }
+  get offset(): number { return readPopupOffset(this, 8); }
+  set offset(value: number) { this.setAttribute('offset', String(value)); }
+  get fallbackPlacements(): readonly HYPopoverPlacement[] { return parsePopupPlacements(this.getAttribute('fallback-placements')); }
+  set fallbackPlacements(value: readonly HYPopoverPlacement[]) { this.setAttribute('fallback-placements', value.join(',')); }
   get heading(): string { return this.getAttribute('heading') ?? ''; }
   set heading(value: string) { this.setAttribute('heading', value); }
   get content(): string { return this.getAttribute('content') ?? ''; }
@@ -219,15 +227,11 @@ export class HYPopoverBase extends HTMLElement {
     const anchor = this._triggerSlot.assignedElements({ flatten: true })[0]; const view = this.ownerDocument.defaultView; if (!anchor || !view) return;
     const rect = anchor.getBoundingClientRect();
     if (rect.bottom < 0 || rect.top > view.innerHeight || rect.right < 0 || rect.left > view.innerWidth) { this._setOpen(false, 'outside'); return; }
-    const panel = this._panel.getBoundingClientRect(); const [preferred, alignment] = this.placement.split('-'); let side = preferred;
-    if (side === 'top' && rect.top < panel.height + 16 && view.innerHeight - rect.bottom > rect.top) side = 'bottom';
-    else if (side === 'bottom' && view.innerHeight - rect.bottom < panel.height + 16 && rect.top > view.innerHeight - rect.bottom) side = 'top';
-    else if (side === 'left' && rect.left < panel.width + 16 && view.innerWidth - rect.right > rect.left) side = 'right';
-    else if (side === 'right' && view.innerWidth - rect.right < panel.width + 16 && rect.left > view.innerWidth - rect.right) side = 'left';
-    let left = rect.left + (rect.width - panel.width) / 2; let top = rect.top + (rect.height - panel.height) / 2;
-    if (side === 'top' || side === 'bottom') { top = side === 'top' ? rect.top - panel.height - 8 : rect.bottom + 8; if (alignment === 'start') left = rect.left; else if (alignment === 'end') left = rect.right - panel.width; }
-    else { left = side === 'left' ? rect.left - panel.width - 8 : rect.right + 8; if (alignment === 'start') top = rect.top; else if (alignment === 'end') top = rect.bottom - panel.height; }
-    this._panel.style.left = `${Math.max(8, Math.min(left, view.innerWidth - panel.width - 8))}px`;
-    this._panel.style.top = `${Math.max(8, Math.min(top, view.innerHeight - panel.height - 8))}px`;
+    const bounds = popupBounds(this);
+    constrainPopup(this._panel, bounds);
+    const { x, y } = placePopup(rect, this._panel.getBoundingClientRect(), bounds, this.placement, this.offset,
+      this.hasAttribute('fallback-placements') ? this.fallbackPlacements : undefined, view.getComputedStyle(anchor).direction === 'rtl');
+    this._panel.style.left = `${x}px`;
+    this._panel.style.top = `${y}px`;
   };
 }

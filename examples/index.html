@@ -110,8 +110,7 @@
     </div>
     <label class="component-search">
       <span class="sr-only">筛选组件</span>
-      <hy-input id="component-search" type="text" placeholder="筛选组件…" autocomplete="off" aria-label="筛选组件"><svg slot="prefix" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></hy-input>
-      <kbd>/</kbd>
+      <hy-input id="component-search" type="text" placeholder="筛选组件…" autocomplete="off" aria-label="筛选组件" allow-clear><svg slot="prefix" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></hy-input>
     </label>
     <nav id="component-nav">
       <p class="nav-label">设计</p>
@@ -195,8 +194,10 @@
       <a href="#business-controls" data-name="color picker transfer calendar input tag otp config provider 颜色 穿梭框 日历 标签 验证码"><span>业务组件</span></a>
       <a href="#advanced-controls" data-name="advanced controls 进阶 联动 多列排序 数字输入 上传 日期时间 本地化"><span>进阶用法</span></a>
       <a href="#workflow-controls" data-name="grid space statistic countdown scrollbar date picker panel layout workflow 布局 栅格 间距 统计 倒计时 滚动条 触底加载 独立日期面板"><span>业务能力扩展</span></a>
+      <a href="#comparison-medium" data-name="time select page header layout listy splitter pagination floating 时间选择 页面返回 布局 多面板 虚拟列表"><span>中优先级能力</span></a>
+      <a href="#comparison-low" data-name="typography float button backtop color picker panel carousel calendar transfer progress badge tour 排版 悬浮 回顶 渐变"><span>低优先级能力</span></a>
     </nav>
-    <div class="sidebar-foot"><hy-badge status="success" text="89 components"></hy-badge><span>·</span><span>v0.4.1</span></div>
+    <div class="sidebar-foot"><hy-badge status="success" text="99 components"></hy-badge><span>·</span><span>v0.4.1</span></div>
   </aside>
 
   <main id="content" slot="second">
@@ -205,7 +206,7 @@
       <h1>组件，<em>在真实状态里。</em></h1>
       <p>浏览 Haiyue UI 的公开组件，调整参数并观察事件。所有示例都直接运行当前构建产物。</p>
       <div class="hero-meta">
-        <span><b>89</b> components</span><span><b>0</b> runtime deps</span><span><b>⌘ K</b> quick search</span>
+        <span><b>99</b> components</span><span><b>0</b> runtime deps</span><span><b>⌘ K</b> quick search</span>
       </div>
     </header>
 
@@ -542,8 +543,8 @@ preview.addEventListener('preview-change', event =&gt; console.log(event.detail.
       <div class="section-heading"><div><span class="index">06</span><h2>Input</h2><code>&lt;hy-input&gt;</code></div><p>文本、数字、颜色与搜索输入；支持 prefix/suffix 属性和同名插槽，原生校验状态会映射到组件外观与事件详情。</p></div>
       <div class="demo-card two-column">
         <div class="preview form-preview">
-          <label class="field-label">Project name<hy-input id="input-text" type="text" value="Ocean scene" prefix="scene://" suffix=".hy" placeholder="Untitled project"></hy-input></label>
-          <label class="field-label">Search assets<hy-input id="input-search" type="search" prefix="⌕" placeholder="Search textures…" search-label="Search assets"></hy-input></label>
+          <label class="field-label">Project name<hy-input id="input-text" type="text" value="Ocean scene" prefix="scene://" suffix=".hy" placeholder="Untitled project" allow-clear></hy-input></label>
+          <label class="field-label">Search assets<hy-input id="input-search" type="search" prefix="⌕" placeholder="Search textures…" search-label="Search assets" allow-clear></hy-input></label>
           <label class="field-label">Exposure<hy-input id="input-number" type="number" value="1" min="0" max="4" step="0.1"></hy-input></label>
           <label class="field-label">Accent<hy-input id="input-color" type="color" value="#68a8ff"></hy-input></label>
         </div>
@@ -555,7 +556,7 @@ preview.addEventListener('preview-change', event =&gt; console.log(event.detail.
           <output id="input-event">修改后触发 value-change；搜索框回车或点击按钮触发 search</output>
         </div>
       </div>
-      <details class="code"><summary>查看搜索框用法 <span>HTML + JavaScript</span></summary><pre><code>&lt;hy-input type="search" prefix="⌕" suffix="assets" placeholder="Search…"&gt;&lt;/hy-input&gt;
+      <details class="code"><summary>查看搜索框用法 <span>HTML + JavaScript</span></summary><pre><code>&lt;hy-input type="search" prefix="⌕" suffix="assets" placeholder="Search…" allow-clear&gt;&lt;/hy-input&gt;
 
 &lt;hy-input placeholder="Amount"&gt;
   &lt;span slot="prefix"&gt;¥&lt;/span&gt;
@@ -563,7 +564,7 @@ preview.addEventListener('preview-change', event =&gt; console.log(event.detail.
 &lt;/hy-input&gt;
 
 searchInput.addEventListener('search', event =&gt; console.log(event.detail));</code></pre></details>
-      <div class="parameter-strip"><code>type</code><code>value</code><code>prefix</code><code>suffix</code><code>slot="prefix"</code><code>slot="suffix"</code><code>search-label</code><code>search()</code><code>min</code><code>max</code><code>step</code><code>placeholder</code><code>disabled</code><code>readonly</code><code>required</code><code>name</code><code>autocomplete</code></div>
+      <div class="parameter-strip"><code>type</code><code>value</code><code>prefix</code><code>suffix</code><code>slot="prefix"</code><code>slot="suffix"</code><code>allow-clear</code><code>search-label</code><code>search()</code><code>min</code><code>max</code><code>step</code><code>placeholder</code><code>disabled</code><code>readonly</code><code>required</code><code>name</code><code>autocomplete</code></div>
       <div class="capability-example">
         <h3>自动调整高度的文本框</h3>
         <hy-input type="textarea" rows="2" max-rows="5" autosize maxlength="160" show-count allow-clear placeholder="输入项目备注…" aria-label="项目备注"></hy-input>
@@ -1779,7 +1780,9 @@ list.scrollToIndex(50_000, 'center');</code></pre></details>
     <section class="component-section" id="business-controls" data-title="业务组件">
       <div class="section-heading"><h2>业务组件</h2></div>
       <div class="business-grid">
-        <article><h3>颜色选择器</h3><hy-color-picker id="business-color" value="#4f81cf99" alpha></hy-color-picker></article>
+        <article><h3>颜色选择器</h3><hy-color-picker id="business-color" value="#4f81cf99" alpha></hy-color-picker>
+          <hy-color-picker-panel id="comparison-color" value="#4f81cf99" alpha aria-label="内联颜色面板"></hy-color-picker-panel>
+        </article>
         <article><h3>标签输入</h3><hy-input-tag id="business-tag" max-count="6" aria-label="项目标签" placeholder="输入标签后按 Enter"></hy-input-tag></article>
         <article><h3>验证码输入</h3><hy-input-otp id="business-otp" length="6" mask aria-label="六位验证码"></hy-input-otp></article>
         <article><h3>全局配置</h3>
@@ -1849,6 +1852,35 @@ list.scrollToIndex(50_000, 'center');</code></pre></details>
     <section class="component-section" id="workflow-controls" data-title="业务能力扩展">
       <div class="section-heading"><h2>业务能力扩展</h2></div>
       <div class="business-grid">
+        <article class="business-wide">
+          <h3>宽表与可变行高</h3>
+          <hy-button id="comparison-table-jump">定位第 80 行</hy-button><hy-button id="comparison-table-columns">切换负责人列</hy-button>
+          <output id="comparison-table-result" aria-live="polite"></output>
+          <hy-table id="comparison-table" aria-label="宽表与可变行高" virtual virtual-columns estimated-row-height="36" sticky-header pagination="false" highlight-current-row></hy-table>
+        </article>
+        <article>
+          <h3>异步校验与表单禁用</h3>
+          <hy-button id="comparison-form-toggle" aria-pressed="false">切换表单禁用</hy-button>
+          <hy-button id="comparison-form-preserve">切换备注字段</hy-button>
+          <hy-form id="comparison-form" layout="horizontal" preserve label-width="88" label-align="end" required-mark="false">
+            <hy-form-item label="资源名称" name="asset" validate-trigger="change blur" validate-debounce="300" required>
+              <hy-input value="示例资源"></hy-input><span slot="help">输入「重复」可查看异步校验错误</span>
+            </hy-form-item>
+            <hy-form-item id="comparison-remark" label="备注"><input name="remark" aria-label="备注"></hy-form-item>
+          </hy-form>
+        </article>
+        <article>
+          <h3>树节点渲染、下拉增量加载</h3>
+          <hy-button id="comparison-tree-expand">展开全部</hy-button><hy-button id="comparison-tree-collapse">收起全部</hy-button>
+          <hy-tree id="comparison-tree" aria-label="自定义项目树"></hy-tree>
+          <hy-select id="comparison-select" searchable virtual aria-label="分页资源选择"></hy-select>
+          <output id="comparison-select-result" aria-live="polite"></output>
+        </article>
+        <article>
+          <h3>粘贴和目录选择</h3>
+          <hy-upload id="comparison-upload" pastable directory drag auto-upload="false" label="选择目录">聚焦按钮后可粘贴文件，也可以拖入目录</hy-upload>
+          <output id="comparison-upload-result" aria-live="polite"></output>
+        </article>
         <article class="business-wide">
           <h3>远程资源表格</h3>
           <hy-space wrap><hy-button id="workflow-scroll-row">定位本页末行</hy-button><hy-button id="workflow-reset-width">还原列宽</hy-button><output id="workflow-table-result" aria-live="polite"></output></hy-space>
@@ -1938,6 +1970,101 @@ list.scrollToIndex(50_000, 'center');</code></pre></details>
         </article>
       </div>
     </section>
+    <section class="component-section" id="comparison-medium" data-title="中优先级能力">
+      <div class="section-heading"><h2>中优先级能力</h2></div>
+      <div class="business-grid">
+        <article class="business-wide">
+          <h3>布局、页内返回与多面板</h3>
+          <hy-layout main-label="资源管理" aside-width="126px" class="comparison-layout">
+            <hy-page-header slot="header" id="comparison-page" heading="资源管理" subtitle="项目目录" back-label="返回项目">
+              <small slot="breadcrumb">工作区 / 资源</small><hy-button slot="extra" id="comparison-pane-restore">展开详情面板</hy-button>
+            </hy-page-header>
+            <nav slot="aside" aria-label="资源分类">素材 / 草稿 / 已发布</nav>
+            <hy-splitter id="comparison-splitter" style="height:130px">
+              <div min-size="72" size="120">文件夹</div><div min-size="110">预览</div><div min-size="76" size="120" collapsible>详情</div>
+            </hy-splitter>
+            <output slot="footer" id="comparison-layout-result" aria-live="polite">双击最后一个分隔条可折叠详情，也可聚焦分隔条后按回车。</output>
+          </hy-layout>
+        </article>
+        <article>
+          <h3>分组列表与虚拟目录</h3>
+          <hy-listy id="comparison-list" multiple style="--hy-listy-height:128px" aria-label="筛选资源">
+            <small slot="header">可多选文件</small><output slot="footer" id="comparison-list-result" aria-live="polite"></output><small slot="empty">目录为空</small>
+          </hy-listy>
+          <hy-tree-select id="comparison-directory" virtual searchable aria-label="搜索大型目录"></hy-tree-select>
+        </article>
+        <article>
+          <h3>日期确认与固定时段</h3>
+          <hy-date-picker id="comparison-date" need-confirm view-date="2026-12-01" aria-label="确认预约日期"></hy-date-picker>
+          <hy-time-select id="comparison-time" start="09:00" end="17:30" step="00:30" min-time="10:00" aria-label="选择预约时段"></hy-time-select>
+          <output id="comparison-date-result" aria-live="polite"></output>
+        </article>
+        <article>
+          <h3>作用域浮层、输入确认与可移动弹窗</h3>
+          <div id="comparison-popup-host" class="comparison-popup-host">
+            <hy-config-provider id="comparison-provider" locale="zh-CN" popup-z-index="1200">
+              <hy-space wrap>
+                <hy-button id="comparison-prompt">输入名称</hy-button><hy-button id="comparison-modal-open">移动弹窗</hy-button>
+                <hy-tooltip id="comparison-tooltip" controlled trigger="click" label="由外部状态控制" offset="16" fallback-placements="bottom,left"><hy-button>点击提示</hy-button></hy-tooltip>
+                <hy-popover trigger="click" offset="14" fallback-placements="right,top" heading="容器范围" content="浮层定位受当前面板约束"><hy-button slot="trigger">检查定位</hy-button></hy-popover>
+                <hy-dropdown id="comparison-dropdown" trigger="hover contextmenu"><hy-button slot="trigger">悬停或右键</hy-button></hy-dropdown>
+              </hy-space>
+            </hy-config-provider>
+            <output id="comparison-prompt-result" aria-live="polite"></output>
+          </div>
+          <hy-modal id="comparison-modal" draggable width="460" height="250" max-width="400" max-height="270" heading="可移动弹窗"><p>拖动标题栏，或聚焦标题栏后按方向键移动。</p></hy-modal>
+        </article>
+        <article>
+          <h3>菜单、分页与查看器</h3>
+          <hy-menu id="comparison-menu" theme="dark" collapsed submenu-trigger="hover" show-delay="200" popup-placement="right-start" offset="8" aria-label="资源菜单"></hy-menu>
+          <hy-pagination total="256" page="8" layout="sizes previous pages next total jumper" pager-count="5" hide-on-single-page></hy-pagination>
+          <hy-button id="comparison-preview-open">预览图片</hy-button>
+          <hy-image-preview id="comparison-preview" initial-zoom="1.25" zoom-step="0.25" loop="false" toolbar-position="bottom"></hy-image-preview>
+        </article>
+        <article class="business-wide">
+          <h3>面板元数据、纵向合并与倒计时</h3>
+          <hy-tabs id="comparison-tabs" style="height:102px" placement="bottom" aria-label="资料切换">
+            <small slot="bar-start">资源</small><hy-button slot="bar-end" id="comparison-reset-timer">重置计时</hy-button>
+            <div slot="detail">当前资源详情</div><div slot="logs">操作日志</div>
+          </hy-tabs>
+          <hy-descriptions id="comparison-descriptions" column="3" bordered responsive="false" heading="审核信息"></hy-descriptions>
+          <hy-countdown id="comparison-countdown" format="mm:ss" label="操作剩余时间"></hy-countdown>
+          <hy-button id="comparison-countdown-toggle">暂停 / 继续</hy-button>
+        </article>
+      </div>
+    </section>
+    <section class="component-section" id="comparison-low" data-title="低优先级能力">
+      <div class="section-heading"><h2>低优先级能力</h2></div>
+      <div class="business-grid">
+        <article>
+          <h3>渐变、HSV 和进度分段</h3>
+          <hy-color-picker-panel id="comparison-gradient" mode="gradient" alpha show-channels aria-label="渐变色面板"></hy-color-picker-panel>
+          <hy-progress id="comparison-progress" percent="68" success-percent="24" target="80" aria-label="审核进度"></hy-progress>
+          <hy-badge id="comparison-badge" count="1240"></hy-badge><hy-badge><span slot="badge">正在审核</span><hy-button>查看流程</hy-button></hy-badge>
+        </article>
+        <article>
+          <h3>周数与单向分页穿梭</h3>
+          <hy-calendar id="comparison-calendar" show-week view-date="2026-12-01" min="2026-11-15" max="2027-01-20" aria-label="有范围的日历"></hy-calendar>
+          <hy-transfer id="comparison-transfer" one-way page-size="4" searchable></hy-transfer>
+        </article>
+        <article>
+          <h3>排版、回到指定容器顶部</h3>
+          <div id="comparison-scroll" class="comparison-scroll" tabindex="0" aria-label="排版示例滚动区">
+            <hy-typography lines="2" copyable editable>这是一个可以编辑和复制的文本示例。调整窗口宽度、展开隐藏内容，或点击编辑后修改文本。内容会保存在当前示例状态中。</hy-typography>
+            <p>向下滚动时，回顶按钮会出现。它只控制当前示例容器。</p><p>资源条目与审核说明</p><p>操作记录与备注</p><p>已到示例末尾</p>
+          </div>
+          <hy-float-button-group inline><hy-float-button id="comparison-guide" inline label="启动分步引导">?</hy-float-button><hy-backtop inline target="#comparison-scroll" visibility-height="16" label="回到示例顶部"></hy-backtop></hy-float-button-group>
+          <hy-tour id="comparison-tour" show-step-markers></hy-tour>
+        </article>
+        <article>
+          <h3>淡入轮播与进度</h3>
+          <hy-carousel id="comparison-carousel" effect="fade" show-progress indicator-trigger="hover" interval="3500" aria-label="淡入轮播" style="--hy-carousel-height:140px">
+            <div class="comparison-slide">第一步 · 选择素材</div><div class="comparison-slide">第二步 · 提交审核</div><div class="comparison-slide">第三步 · 查看结果</div>
+          </hy-carousel>
+          <hy-button id="comparison-carousel-play">播放 / 暂停</hy-button>
+        </article>
+      </div>
+    </section>
     <footer class="page-footer"><span>Haiyue UI</span><p>Dependency-free interface primitives for creative tools.</p><a href="#content">回到顶部 ↑</a></footer>
   </main>
   </hy-split>
@@ -1959,7 +2086,7 @@ list.scrollToIndex(50_000, 'center');</code></pre></details>
     </div>
   </hy-modal>
 
-  <div class="command" id="command" hidden><div class="command-backdrop"></div><div class="command-panel" role="dialog" aria-modal="true" aria-label="快速跳转"><hy-input id="command-input" prefix="⌕" placeholder="输入组件名称…" autocomplete="off" aria-label="快速查找组件"></hy-input><div id="command-results"></div><small><kbd>↑↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Close</small></div></div>
+  <div class="command" id="command" hidden><div class="command-backdrop"></div><div class="command-panel" role="dialog" aria-modal="true" aria-label="快速跳转"><hy-input id="command-input" prefix="⌕" placeholder="输入组件名称…" autocomplete="off" aria-label="快速查找组件" allow-clear></hy-input><div id="command-results"></div><small><kbd>↑↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Close</small></div></div>
 
   <script type="module" src="./examples.js"></script>
 </body>

@@ -23,6 +23,12 @@ export interface HYSelectMultipleChangeDetail {
   options: HYSelectOption[];
 }
 export type HYSelectSearchProvider = (query: string, signal: AbortSignal) => Promise<readonly HYSelectOption[]>;
+export interface HYSelectEndReachedDetail {
+  readonly query: string;
+  readonly count: number;
+  readonly signal: AbortSignal;
+  retry(): void;
+}
 
 interface TokenBatch {
   controller: AbortController;
@@ -59,8 +65,11 @@ export class HYSelect extends HTMLElement {
   private _renderSelectedLabel: ((option: HYSelectOption) => string) | null = null;
   private _filterText = '';
   private _filterOption: ((query: string, option: HYSelectOption) => boolean) | null = null;
+  private _filterSort: ((left: HYSelectOption, right: HYSelectOption, query: string) => number) | null = null;
   private _searchProvider: HYSelectSearchProvider | null = null;
   private _request: AbortController | null = null;
+  private _endRequest: AbortController | null = null;
+  private _endCount = -1;
   private _tokenBatches: TokenBatch[] = [];
   private _draftRevision = 0;
   private _searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -81,7 +90,7 @@ export class HYSelect extends HTMLElement {
   });
 
   static get observedAttributes(): string[] {
-    return ['options', 'value', 'values', 'multiple', 'max-count', 'allow-clear', 'loading', 'remote', 'placeholder', 'disabled', 'searchable', 'aria-label', 'label', 'name', 'required', 'virtual', 'visible-tag-count', 'allow-create'];
+    return ['options', 'value', 'values', 'multiple', 'max-count', 'allow-clear', 'loading', 'remote', 'placeholder', 'disabled', 'searchable', 'aria-label', 'label', 'name', 'required', 'virtual', 'visible-tag-count', 'allow-create', 'search-value'];
   }
 
   constructor() {
@@ -215,7 +224,8 @@ export class HYSelect extends HTMLElement {
       this._search.focus(); this._setVirtualOpen(false);
     });
     this._popupShell.append(this._panel, this._footer);
-    this._panel.addEventListener('scroll', () => this._renderWindow(), { passive: true });
+    this._panel.addEventListener('scroll', () => { this._renderWindow(); this._checkEndReached(); }, { passive: true });
+    this._panel.addEventListener('wheel', event => { if (event.deltaY > 0) this._checkEndReached(); }, { passive: true });
     this._panel.addEventListener('pointerdown', event => { if (event.target instanceof Element && event.target.closest('[role="option"]')) event.preventDefault(); });
     this._search.addEventListener('click', () => this._setVirtualOpen(true));
     this._search.addEventListener('blur', event => { if (!footerContains(this._footer, event.relatedTarget)) this._setVirtualOpen(false); });
@@ -244,6 +254,7 @@ export class HYSelect extends HTMLElement {
     this._select.addEventListener('change', this._onChange);
     this._search.addEventListener('input', this._onSearchInput);
     this._syncFromAttributes();
+    if (this.hasAttribute('search-value')) this._applySearch(this.getAttribute('search-value') ?? '', false);
     this._render();
     this._formControl.connect();
   }
@@ -270,6 +281,7 @@ export class HYSelect extends HTMLElement {
     if (name === 'multiple' && !this.multiple) this._cancelTokenBatches();
     if (name === 'values' && this.multiple && !this.values.length) this._cancelTokenBatches();
     if (name === 'virtual' && !this.virtual) this._setVirtualOpen(false);
+    if (name === 'search-value') { this._applySearch(newValue ?? '', false); return; }
     if (name === 'aria-label' || name === 'label') this._syncAriaLabel();
     this._render();
   }
@@ -277,6 +289,14 @@ export class HYSelect extends HTMLElement {
   get options(): HYSelectOption[] {
     return this._options;
   }
+
+  get searchValue(): string { return this._filterText; }
+  set searchValue(value: string) {
+    if (this.getAttribute('search-value') !== value) this.setAttribute('search-value', value);
+    else if (this._filterText !== value) this._applySearch(value, false);
+  }
+  get filterSort(): typeof this._filterSort { return this._filterSort; }
+  set filterSort(value: typeof this._filterSort) { this._filterSort = value; this._render(); }
 
   set options(value: HYSelectOption[]) {
     this._options = Array.isArray(value) ? value : [];
@@ -427,6 +447,8 @@ export class HYSelect extends HTMLElement {
       ? this._options.filter(item => this._matchesFilter(item, this._filterText))
       : this._options;
     const available = this.multiple ? visibleOptions.filter(item => !selected.has(item.value)) : [...visibleOptions];
+    const compare = this._filterSort;
+    if (compare) available.sort((left, right) => compare({ ...left }, { ...right }, this._filterText));
     const current = !this.multiple && this.value
       ? this._selectedOptions.get(this.value) ?? (this.remote ? { value: this.value, label: this.value } : undefined)
       : undefined;
@@ -618,16 +640,19 @@ export class HYSelect extends HTMLElement {
     if (this._composing || this._search.disabled || this._search.readOnly) return;
     const tokens = this.multiple ? splitTokens(this._search.value, this.tokenSeparators) : [];
     if (tokens.length > 1) { this._selectTokens(tokens); return; }
+    this._applySearch(this._search.value, true);
+  };
+
+  private _applySearch(query: string, user: boolean): void {
     this._draftRevision++;
-    this._filterText = this._search.value;
-    if (this.virtual) { this._virtualOpen = true; this._active = -1; this._panel.scrollTop = 0; }
+    this._filterText = this._search.value = query;
+    if (this.virtual) { if (user) this._virtualOpen = true; this._active = -1; this._panel.scrollTop = 0; }
     this._cancelSearch();
-    const query = this._filterText;
-    this.dispatchEvent(new CustomEvent('search', { detail: { query }, bubbles: true, composed: true }));
+    if (user) this.dispatchEvent(new CustomEvent('search', { detail: { query }, bubbles: true, composed: true }));
     const provider = this._searchProvider;
     if (provider && query === this._filterText && this.isConnected && !this._search.disabled) this._scheduleSearch(query, provider);
     this._render();
-  };
+  }
 
   private _selectTokens(parts: readonly string[]): void {
     this._cancelSearch();
@@ -727,6 +752,7 @@ export class HYSelect extends HTMLElement {
   }
 
   private _cancelSearch(): void {
+    this._invalidateEndRequest();
     this._searchFailed = false;
     this._hasSearchFallback = false;
     clearTimeout(this._searchTimer);
@@ -737,13 +763,36 @@ export class HYSelect extends HTMLElement {
 
   private get _searchPending(): boolean { return this.loading || this._request !== null || this._searchTimer !== undefined; }
 
+  private _invalidateEndRequest(): void {
+    this._endRequest?.abort();
+    this._endRequest = null;
+    this._endCount = -1;
+  }
+
+  private _checkEndReached(): void {
+    const count = this._visibleOptions.length;
+    if (!this._virtualOpen || this._popupShell.hidden || this._searchPending || this._endCount === count || !count ||
+        this._panel.scrollTop + this._panel.clientHeight < this._panel.scrollHeight - 2) return;
+    this._invalidateEndRequest();
+    const request = new AbortController();
+    this._endRequest = request;
+    this._endCount = count;
+    this.dispatchEvent(new CustomEvent<HYSelectEndReachedDetail>('end-reached', {
+      bubbles: true, composed: true,
+      detail: { query: this._filterText, count, signal: request.signal, retry: () => {
+        if (this._endRequest === request) this._invalidateEndRequest();
+      } },
+    }));
+  }
+
   private _setVirtualOpen(open: boolean): void {
     if (open && (!this.virtual || this._search.disabled || this.multiple && this.values.length >= this.maxCount)) return;
     if (this._virtualOpen === open) return;
     this._virtualOpen = open;
+    if (!open) this._invalidateEndRequest();
     this._active = -1;
     this._panel.scrollTop = 0;
-    if (!open && !this.remote && this._filterText) {
+    if (!open && !this.remote && this._filterText && !this.hasAttribute('search-value')) {
       this._filterText = '';
       this._search.value = '';
       this._render();
@@ -754,6 +803,7 @@ export class HYSelect extends HTMLElement {
   }
   private _syncVirtual(): void {
     const open = this.virtual && this._virtualOpen && !this._search.disabled && (!this.multiple || this.values.length < this.maxCount);
+    if (this._virtualOpen && !open) { this._setVirtualOpen(false); return; }
     if (!this.virtual) {
       for (const name of ['role', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'aria-autocomplete', 'aria-activedescendant', 'aria-required']) this._search.removeAttribute(name);
       if (this._search.value !== this._filterText) this._search.value = this._filterText;
@@ -852,6 +902,7 @@ export class HYSelect extends HTMLElement {
     if (this._popupShell.hidden) return;
     const count = this._visibleOptions.length;
     const step = event.key === 'ArrowDown' ? 1 : -1;
+    if (step > 0 && this._active >= 0 && !this._visibleOptions.slice(this._active + 1).some(option => !option.disabled)) this._checkEndReached();
     let index = this._active < 0 && step < 0 ? 0 : this._active;
     for (let hops = 0; hops < count; hops++) {
       index = (index + step + count) % count;

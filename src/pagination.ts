@@ -1,11 +1,12 @@
 import { hyText, watchLocale } from './internal/locale.js';
-import { HYPaginationControls, HY_PAGINATION_STYLES } from './internal/pagination.js';
+import { HYPaginationControls, HY_PAGINATION_STYLES, HY_PAGINATION_LAYOUT, type HYPaginationRegion } from './internal/pagination.js';
+export type { HYPaginationRegion } from './internal/pagination.js';
 
 export interface HYPaginationChangeDetail { page: number; pageSize: number; total: number; source: 'page' | 'size' | 'jump'; }
 export class HYPagination extends HTMLElement {
   private readonly _controls = new HYPaginationControls((page, pageSize, source) => this._change(page, pageSize, source));
   private _reflecting = false;
-  static get observedAttributes(): string[] { return ['page', 'page-size', 'total', 'page-size-options', 'disabled', 'simple', 'show-size-changer', 'show-quick-jumper', 'show-total', 'hide-on-single-page', 'size', 'aria-label']; }
+  static get observedAttributes(): string[] { return ['page', 'page-size', 'total', 'page-size-options', 'disabled', 'simple', 'show-size-changer', 'show-quick-jumper', 'show-total', 'hide-on-single-page', 'size', 'aria-label', 'layout', 'pager-count']; }
   constructor() {
     super(); const root = this.attachShadow({ mode: 'open' }); const style = document.createElement('style');
     style.textContent = `
@@ -36,6 +37,17 @@ export class HYPagination extends HTMLElement {
   set showQuickJumper(value: boolean) { this.toggleAttribute('show-quick-jumper', value); }
   get pageSizeOptions(): number[] { const values = (this.getAttribute('page-size-options') ?? '10,20,50,100').replace(/[\[\]]/gu, '').split(',').map(Number).filter(value => Number.isSafeInteger(value) && value > 0); return [...new Set(values)].sort((a, b) => a - b); }
   set pageSizeOptions(value: number[]) { this.setAttribute('page-size-options', value.join(',')); }
+  get layout(): readonly HYPaginationRegion[] {
+    const raw = this.getAttribute('layout');
+    if (raw === null) return [...HY_PAGINATION_LAYOUT];
+    return [...new Set(raw.split(/[,\s]+/).map(token => token === 'prev' ? 'previous' : token === 'pager' ? 'pages' : token)
+      .filter((token): token is HYPaginationRegion => HY_PAGINATION_LAYOUT.includes(token as HYPaginationRegion)))];
+  }
+  set layout(regions: readonly HYPaginationRegion[]) { this.setAttribute('layout', regions.join(',')); }
+  get pagerCount(): number { return Math.min(21, integer(this.getAttribute('pager-count'), 7, 3)); }
+  set pagerCount(count: number) { this.setAttribute('pager-count', String(count)); }
+  get hideOnSinglePage(): boolean { return this.hasAttribute('hide-on-single-page'); }
+  set hideOnSinglePage(value: boolean) { this.toggleAttribute('hide-on-single-page', value); }
   private _sync(): void {
     const page = this.page; this._reflecting = true;
     if (this.hasAttribute('page')) this.setAttribute('page', String(page));
@@ -44,9 +56,11 @@ export class HYPagination extends HTMLElement {
     this._controls.update({
       page, pageSize: this.pageSize, total: this.total, pageSizeOptions: this.pageSizeOptions,
       label: this.getAttribute('aria-label') || hyText(this, 'Pagination'),
-      hidden: this.hasAttribute('hide-on-single-page') && this.pageCount === 1,
+      hidden: this.hideOnSinglePage && this.pageCount === 1 || this.layout.length === 0,
       disabled: this.disabled, simple: this.simple, showTotal: this.getAttribute('show-total') !== 'false',
-      showSizeChanger: this.showSizeChanger, showQuickJumper: this.showQuickJumper,
+      showSizeChanger: this.showSizeChanger || this.hasAttribute('layout') && this.layout.includes('sizes'),
+      showQuickJumper: this.showQuickJumper || this.hasAttribute('layout') && this.layout.includes('jumper'),
+      layout: this.layout, ...(this.hasAttribute('pager-count') ? { pagerCount: this.pagerCount } : {}),
     });
   }
   private _change(page: number, size: number, source: HYPaginationChangeDetail['source']): void {

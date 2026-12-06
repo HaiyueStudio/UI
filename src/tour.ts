@@ -11,6 +11,9 @@ export interface HYTourStep {
   readonly placement?: HYTourPlacement;
   readonly nextText?: string;
   readonly previousText?: string;
+  readonly nextDisabled?: boolean;
+  readonly previousDisabled?: boolean;
+  readonly marker?: string;
   readonly mask?: boolean;
 }
 
@@ -18,6 +21,8 @@ export interface HYTourChangeDetail { readonly current: number; readonly previou
 export interface HYTourCloseDetail { readonly current: number; readonly reason: HYTourCloseReason; }
 export interface HYTourOpenChangeDetail { readonly open: boolean; }
 export interface HYTourFinishDetail { readonly current: number; readonly step: HYTourStep; }
+export type HYTourIndicatorsRenderer = (current: number, total: number, step: HYTourStep) => Node | string | null;
+export type HYTourButtonRenderer = (action: 'previous' | 'next' | 'finish', label: string, step: HYTourStep) => Node | string | null;
 
 function normalizeSteps(value: unknown): HYTourStep[] {
   if (!Array.isArray(value)) return [];
@@ -32,6 +37,9 @@ function normalizeSteps(value: unknown): HYTourStep[] {
       ...(placement ? { placement } : {}),
       ...(record.nextText != null ? { nextText: String(record.nextText) } : {}),
       ...(record.previousText != null ? { previousText: String(record.previousText) } : {}),
+      ...(typeof record.nextDisabled === 'boolean' ? { nextDisabled: record.nextDisabled } : {}),
+      ...(typeof record.previousDisabled === 'boolean' ? { previousDisabled: record.previousDisabled } : {}),
+      ...(typeof record.marker === 'string' ? { marker: record.marker } : {}),
       ...(typeof record.mask === 'boolean' ? { mask: record.mask } : {}),
     }];
   });
@@ -45,6 +53,7 @@ export class HYTour extends HTMLElement {
   private readonly _title = document.createElement('h2');
   private readonly _description = document.createElement('div');
   private readonly _counter = document.createElement('span');
+  private readonly _markers = document.createElement('div');
   private readonly _previous = document.createElement('button');
   private readonly _next = document.createElement('button');
   private readonly _close = document.createElement('button');
@@ -57,8 +66,10 @@ export class HYTour extends HTMLElement {
   private _returnFocus: HTMLElement | null = null;
   private _scrolledStep = -1;
   private _frame = 0;
+  private _indicatorsRenderer: HYTourIndicatorsRenderer | null = null;
+  private _buttonRenderer: HYTourButtonRenderer | null = null;
 
-  static get observedAttributes(): string[] { return ['steps', 'open', 'current', 'placement', 'mask', 'close-on-mask', 'close-on-escape', 'scroll-into-view', 'gap', 'z-index']; }
+  static get observedAttributes(): string[] { return ['steps', 'open', 'current', 'placement', 'mask', 'close-on-mask', 'close-on-escape', 'scroll-into-view', 'gap', 'z-index', 'show-step-markers']; }
 
   constructor() {
     super();
@@ -76,6 +87,11 @@ export class HYTour extends HTMLElement {
       .close:hover { color: var(--hy-text-color, #eef3ff); background: var(--hy-hover-bg-color, #273241); }
       .description { margin-top: var(--hy-space-4, 8px); color: var(--hy-secondary-text-color, #aebbd0); }
       footer { display: flex; align-items: center; gap: var(--hy-space-4, 8px); margin-top: var(--hy-space-8, 16px); }
+      .popover { max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
+      [part="markers"] { display:flex; gap:var(--hy-space-2,4px); flex-wrap:wrap; max-height: 32dvh; overflow:auto; margin-top:var(--hy-space-4,8px); }
+      [part="step-marker"] { min-width: 32px; min-height: 28px; cursor: pointer; }
+      [part="markers"][hidden] { display:none; }
+      [part="step-marker"][aria-current="step"] { background:var(--hy-selected-bg-color,#554cc6); color:var(--hy-selected-text-color,#fff); }
       .counter { flex: 1; color: var(--hy-muted-color, #788697); font: var(--hy-font-size-xs, 10px)/var(--hy-line-height-tight, 1) var(--hy-font-family-mono, ui-monospace, monospace); }
       footer button { min-width: 58px; height: 29px; padding: 0 var(--hy-space-5, 10px); border: 1px solid var(--hy-border-color, #3d4654); border-radius: calc(var(--hy-radius-sm, 4px) + 1px); color: var(--hy-secondary-text-color, #aebbd0); background: transparent; cursor: pointer; font: inherit; }
       footer button:hover:not(:disabled) { color: var(--hy-text-color, #eef3ff); border-color: var(--hy-hover-border-color, #596779); background: var(--hy-hover-bg-color, #273241); }
@@ -88,8 +104,9 @@ export class HYTour extends HTMLElement {
     this._popover.className = 'popover'; this._popover.part.add('popover'); this._popover.tabIndex = -1; this._popover.setAttribute('role', 'dialog');
     this._title.part.add('title'); this._description.className = 'description'; this._description.part.add('description'); this._counter.className = 'counter'; this._counter.part.add('counter');
     this._close.type = 'button'; this._close.className = 'close'; this._close.part.add('close'); this._close.setAttribute('aria-label', 'Close tour'); this._close.textContent = '×'; this._close.addEventListener('click', () => this.close('close')); header.append(this._title, this._close);
+    this._markers.part.add('markers'); this._markers.setAttribute('role', 'group'); this._markers.setAttribute('aria-label', 'Tour steps');
     this._previous.type = this._next.type = 'button'; this._previous.className = 'previous'; this._previous.part.add('previous'); this._next.className = 'next'; this._next.part.add('next'); this._previous.addEventListener('click', () => this.previous()); this._next.addEventListener('click', () => this.next()); footer.append(this._counter, this._previous, this._next);
-    this._popover.append(header, this._description, footer); root.append(style, ...this._masks, this._highlight, this._popover);
+    this._popover.append(header, this._description, this._markers, footer); root.append(style, ...this._masks, this._highlight, this._popover);
   }
 
   connectedCallback(): void { if (!this._stepsAssigned && this.hasAttribute('steps')) this._readStepsAttribute(); this._current = Math.max(0, Number(this.getAttribute('current')) || 0); this._syncOpen(); }
@@ -119,12 +136,19 @@ export class HYTour extends HTMLElement {
   set gap(value: number) { const number = Number(value); this.setAttribute('gap', String(Number.isFinite(number) ? Math.min(80, Math.max(0, number)) : 8)); }
   get zIndex(): number { const number = finiteNumber(this.getAttribute('z-index'), 1000); return Number.isFinite(number) ? Math.round(number) : 1000; }
   set zIndex(value: number) { this.setAttribute('z-index', String(Math.round(finiteNumber(value, 1000)))); }
+  get showStepMarkers(): boolean { return this.hasAttribute('show-step-markers'); }
+  set showStepMarkers(value: boolean) { this.toggleAttribute('show-step-markers', value); }
+  get indicatorsRenderer(): HYTourIndicatorsRenderer | null { return this._indicatorsRenderer; }
+  set indicatorsRenderer(value: HYTourIndicatorsRenderer | null) { this._indicatorsRenderer = value; if (this.open) this._renderStep(); }
+  get buttonRenderer(): HYTourButtonRenderer | null { return this._buttonRenderer; }
+  set buttonRenderer(value: HYTourButtonRenderer | null) { this._buttonRenderer = value; if (this.open) this._renderStep(); }
 
   start(current = 0): void { if (!this._steps.length) return; this.current = current; this.open = true; }
   next(): void {
+    if (this._steps[this.current]?.nextDisabled) return;
     if (!this._steps.length) return; if (this.current >= this._steps.length - 1) { const step = this._steps[this.current]!; this.dispatchEvent(new CustomEvent<HYTourFinishDetail>('tour-finish', { bubbles: true, composed: true, detail: { current: this.current, step } })); this.close('finish'); return; } this._goTo(this.current + 1);
   }
-  previous(): void { if (this.current > 0) this._goTo(this.current - 1); }
+  previous(): void { if (this.current > 0 && !this._steps[this.current]?.previousDisabled) this._goTo(this.current - 1); }
   close(reason: HYTourCloseReason = 'programmatic'): void { if (!this.open) return; const current = this.current; this.open = false; this.dispatchEvent(new CustomEvent<HYTourCloseDetail>('tour-close', { bubbles: true, composed: true, detail: { current, reason } })); }
 
   private _readStepsAttribute(): void { try { this._steps = normalizeSteps(JSON.parse(this.getAttribute('steps') ?? '[]')); } catch { this._steps = []; } }
@@ -139,7 +163,23 @@ export class HYTour extends HTMLElement {
   }
   private _teardown(): void { this._documentAbort?.abort(); this._documentAbort = null; this._resizeObserver?.disconnect(); this._resizeObserver = null; cancelAnimationFrame(this._frame); this._frame = 0; this._target = null; this._scrolledStep = -1; }
   private _renderStep(): void {
-    const step = this._steps[this.current]; if (!step) { if (this.open) this.close('programmatic'); return; } this._title.textContent = step.title; this._description.textContent = step.description ?? ''; this._description.hidden = !step.description; this._counter.textContent = `${this.current + 1} / ${this._steps.length}`; this._previous.textContent = step.previousText ?? 'Previous'; this._previous.disabled = this.current === 0; this._next.textContent = step.nextText ?? (this.current === this._steps.length - 1 ? 'Finish' : 'Next'); this._popover.setAttribute('aria-label', step.title);
+    const step = this._steps[this.current]; if (!step) { if (this.open) this.close('programmatic'); return; } this._title.textContent = step.title; this._description.textContent = step.description ?? ''; this._description.hidden = !step.description;
+    const finish = this.current === this._steps.length - 1;
+    this._counter.replaceChildren(this._indicatorsRenderer?.(this.current, this._steps.length, step) ?? `${this.current + 1} / ${this._steps.length}`);
+    this._previous.disabled = this.current === 0 || Boolean(step.previousDisabled); this._next.disabled = Boolean(step.nextDisabled);
+    for (const [button, action, text] of [[this._previous, 'previous', step.previousText ?? 'Previous'], [this._next, finish ? 'finish' : 'next', step.nextText ?? (finish ? 'Finish' : 'Next')]] as const) {
+      button.setAttribute('aria-label', text);
+      button.replaceChildren(this._buttonRenderer?.(action, text, step) ?? text);
+    }
+    this._markers.hidden = !this.showStepMarkers;
+    this._markers.replaceChildren(...(this.showStepMarkers ? this._steps.map((item, index) => {
+      const marker = document.createElement('button'); marker.type = 'button'; marker.part.add('step-marker');
+      marker.textContent = item.marker ?? String(index + 1); marker.setAttribute('aria-label', `${index + 1}. ${item.title}`);
+      if (index === this.current) marker.setAttribute('aria-current', 'step');
+      marker.addEventListener('click', () => this._goTo(index));
+      return marker;
+    }) : []));
+    this._popover.setAttribute('aria-label', step.title);
     this.style.setProperty('--_hy-tour-z-index', String(this.zIndex));
     this._target = this._resolveTarget(step.target); if (this._target && this.autoScroll && this._scrolledStep !== this.current) { this._target.scrollIntoView({ block: 'center', inline: 'center' }); this._scrolledStep = this.current; }
     this._resizeObserver?.disconnect(); if (typeof ResizeObserver !== 'undefined') { this._resizeObserver = new ResizeObserver(() => this._schedulePosition()); this._resizeObserver.observe(this._popover); if (this._target instanceof Element) this._resizeObserver.observe(this._target); }

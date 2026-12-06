@@ -189,7 +189,6 @@ html[data-gallery-skin="custom"] .hero-meta b { color: var(--accent-strong); }
 }
 
 .component-search {
-  position: relative;
   display: flex;
   align-items: center;
   margin: 18px 16px 8px;
@@ -219,7 +218,6 @@ kbd {
   font: 10px/1.6 ui-monospace, monospace;
   text-align: center;
 }
-.component-search kbd { position: absolute; right: 8px; }
 
 #component-nav {
   flex: 1;
@@ -809,3 +807,13 @@ html[data-hy-theme="light"] .command-backdrop { background: rgba(70, 100, 120, 0
 .modal-form label { display: grid; gap: 7px; font-size: 12px; }
 .modal-form input, .modal-form textarea { box-sizing: border-box; width: 100%; border: 1px solid var(--hy-border-color); border-radius: 6px; padding: 9px 10px; background: var(--hy-input-bg-color); color: var(--hy-text-color); font: inherit; }
 .modal-form input:focus, .modal-form textarea:focus { outline: 1px solid var(--hy-focus-border-color); }
+.comparison-layout { gap: 8px; }
+.comparison-layout hy-splitter > div, .comparison-slide {
+  display: grid;
+  place-items: center;
+  background: var(--hy-surface-elevated-color);
+  min-block-size: 100%;
+}
+.comparison-popup-host { padding: 12px; min-block-size: 154px; border: 1px solid var(--hy-border-color); }
+.comparison-scroll { max-block-size: 108px; overflow: auto; padding-inline: 8px; }
+.comparison-scroll p { margin-block: 16px; }

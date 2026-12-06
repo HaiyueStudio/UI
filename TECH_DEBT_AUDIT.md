@@ -1,6 +1,151 @@
 # Haiyue UI 技术债审计
 
-审查日期 2026-12-05。范围为 `D:\HaiyueStudio\UI` 独立仓库，基线为 `44c9102`，包含工作区尚未提交的组件升级。
+本文件记录 `D:\HaiyueStudio\UI` 独立仓库历次技术债审查，最新轮次在前。
+
+## 第五轮审查 · 43 项组件能力
+
+审查日期 2026-12-06。基线 `d0ef1a5`，范围包括自该提交以来的已跟踪改动、新增组件、发布入口和 example，以及 [对照报告](docs/component-comparison.md#已核对的补充项) 的 8 项 P1、26 项 P2、9 项 P3 能力。下表的严重度按用户影响排序，独立于原能力的实施优先级。
+
+### 第五轮修复与回归覆盖
+
+| 严重度 | 已修复编号 | 回归覆盖 |
+| --- | --- | --- |
+| High | C43-01 | 横向滚动保留固定列编辑器、焦点、选区和草稿。 [数据回归](test/browser/comparison-audit-data.spec.mjs) |
+| High | C43-02 至 C43-05、C43-07、C43-08 | 保留同名提交项、卸载值和文件。统一重置、旧服务端错误恢复及异步校验快照。新日期范围作废旧确认。 [表单回归](test/browser/comparison-audit-forms.spec.mjs) |
+| High | C43-06 | 外置容器移除时结算 Prompt、取消异步校验，重新打开可重建桥接节点。 [浮层回归](test/browser/comparison-audit-overlays.spec.mjs) |
+| Medium | C43-09、C43-10 | 保留 `HYFeedback` 旧结构和 `HYColorFormat` 旧联合类型，验证 `HYScopedFeedback.prompt()` 与 `displayFormat`。 [TypeScript 消费者](test/fixtures/table-consumer.ts) |
+| Medium | C43-11 至 C43-20、C43-44、C43-45 | 覆盖 CSS 列宽、独立行高、预留列标记、大跨度占位、指针调宽、受控窗口和动态面板。 [数据回归](test/browser/comparison-audit-data.spec.mjs) |
+| Medium | C43-22 至 C43-28、C43-46 至 C43-48 | 覆盖校验异常、上传请求和混合目录、日期和颜色草稿、时段约束、日历和穿梭框焦点、原生表单事件及辅助描述。 [表单回归](test/browser/comparison-audit-forms.spec.mjs) |
+| Medium | C43-29 至 C43-36 | 覆盖作用域配置、窄边界、键盘、计时器、预览平移和 WebKit 滚轮行为。 [浮层回归](test/browser/comparison-audit-overlays.spec.mjs) |
+| Medium | C43-37 至 C43-40、C43-43 | 覆盖回顶目标换代、轮播重入、等价截止时间、文本换行及小屏引导。 [展示回归](test/browser/comparison-audit-display.spec.mjs) |
+| Low | C43-21、C43-41、C43-42 | 覆盖分页布局隐藏后的焦点、角标名称更新和窄容器标签栏操作。 [分页](test/browser/comparison-audit-data.spec.mjs) · [展示回归](test/browser/comparison-audit-display.spec.mjs) |
+
+发布包基准按实测的 493,071 B 压缩体积与 2,191,836 B 展开体积更新，采用原有的 3,000 B 与 12,000 B 增长余量。下方发现、源码行号和验证记录保留审查时的复现证据。
+
+最终验证中，39 个新增回归场景与原有 21 个组件对照用例在 Chromium 和 WebKit 各通过 60 项，共 120 项。Prompt 容器移除用例另在双引擎各连续通过 3 次。类型检查、构建、143 项 Node 测试、100 个 API 入口和发布制品检查通过。 [浏览器结果](.artifacts/fix43-verified-browser.log) · [发布检查](.artifacts/fix43-release.log)
+
+### 摘要
+
+- **48 项发现，8 项 High、37 项 Medium、3 项 Low。** 八个高严重度问题会丢失输入或提交项、提交过期数据或日期，或让调用方永远等不到 Prompt / Confirm 结果。
+- **表单风险集中在值的身份和提交时序。** 同名原生字段被全量删除，卸载快照会丢失最新值或无法恢复复选框和文件，取消 reset 也会清掉快照。替换校验中的 normalizer 可提交过期快照，两个新表单控件的提交事件无法清除旧服务端错误。见 C43-02 至 C43-05、C43-08。
+- **虚拟表格的显示与交互各有独立回归。** 横向滚动可以清掉固定列中正在输入的草稿，指针调宽只应用第一次位移且没有结束事件。字号相对列宽、重复记录的可测量行高和大范围跳滚也有实测偏差。见 C43-01、C43-11 至 C43-13、C43-44、C43-45。
+- **组件包类型检查通过，旧消费者仍有两处编译兼容问题。** `HYFeedback` 新增必需方法，ColorPicker 扩宽已有公开格式类型。用旧调用形态对当前声明文件运行 `tsc` 可复现。见 C43-09、C43-10。
+- **已有回归套件发现一次 WebKit Backtop 超时。** 两种浏览器还复现了多项套件之外的键盘焦点和生命周期错误。ImagePreview 禁用缩放后会在 WebKit 中滚动背景，Transfer 分页后的焦点落点也因引擎而异。见 C43-28、C43-36 及下方复跑记录。
+
+### 架构与范围
+
+Web 组件以原生 Custom Elements 和 Shadow DOM 为运行边界。组件子入口显式注册，根入口提供全量注册。无 DOM 的 Portable UI 内核与 Web 适配器有各自的测试和发布边界。Form 依靠真实 `HTMLFormElement`、ElementInternals 和组件事件组成提交、校验与重置链。Table、Tree、TreeSelect 和 Listy 在数据模型外维护可见窗口与活动项。弹出式控件以锚定浮层处理几何，ConfigProvider 为反馈组件建立独立宿主并同步令牌；锚点组件保留自己的 Shadow DOM。
+
+改动集中于 Table、Tree、Select、DatePicker、Form 和组件入口，源码阅读顺序按表单值、集合视窗、浮层宿主、展示和发布边界展开。核对范围如下，逐项能力以对照报告为准。
+
+| 优先级 | 审查的能力组 | 现有回归入口 |
+| --- | --- | --- |
+| P1（8） | Table 列/行虚拟化和四组钩子，Form 校验和禁用，Tree 节点渲染，Select 触底，Upload 粘贴和目录，ColorPickerPanel | [列、校验、节点和粘贴](test/browser/component-comparison.spec.mjs#L11) |
+| P2（26） | Table、Form、Tree、Select、TreeSelect、DatePicker、TimeSelect、Upload、Pagination、Menu、Dropdown、Tooltip / Popover、ConfigProvider、Modal、Prompt、ImagePreview、Descriptions、Tabs、Countdown、Listy、PageHeader、Layout、Splitter | [表格至分页](test/browser/component-comparison.spec.mjs#L129) · [浮层至 Listy](test/browser/component-comparison.spec.mjs#L253) · [模态和展示](test/browser/component-comparison.spec.mjs#L407) |
+| P3（9） | 渐变色、Calendar、Transfer、Carousel、Badge、Progress、Tour、Typography、FloatButton / Backtop | [颜色至角标](test/browser/component-comparison.spec.mjs#L333) · [进度与 example](test/browser/component-comparison.spec.mjs#L386) |
+
+### 发现与缺失的回归
+
+`C43` 为本轮新增发现。复现用到当前构建产物，表中的文件行号指向工作区源码。建议列包含修复后应保留的回归断言。
+
+| 编号 | 类别 | 文件位置 | 严重度 | 工作量 | 复现与影响 | 建议及回归断言 |
+| --- | --- | --- | --- | --- | --- | --- |
+| C43-01 | 数据完整性 | [table.ts:1222](src/table.ts#L1222) · [table.ts:1354](src/table.ts#L1354) | High | M | 在左固定列的自定义输入框编辑并横滚。该固定列仍在窗口内，整行已经重建。原输入断开、焦点消失，草稿回到原值。 | 横向窗口按列键增删单元格，保留仍在窗口内的节点。回归断言输入对象身份、焦点、选区和草稿。 |
+| C43-02 | 表单提交 | [form.ts:162](src/form.ts#L162) | High | M | 可规范化的 FormItem 和另一个原生输入共用 `name=tag`。原生数据是 `[a,b]`，变换后只剩 `[A]`。删除名字时丢掉了其他字段的值。 | 以字段的候选项为单位替换，保留同名项及其顺序。测试普通输入、重复值和文件混用。 |
+| C43-03 | 数据保留 | [form.ts:153](src/form.ts#L153) · [form.ts:663](src/form.ts#L663) · [form.ts:674](src/form.ts#L674) · [form.ts:405](src/form.ts#L405) | High | M | `input.value='latest'` 后在同一轮卸载，快照仍是旧值。复选框组的 `[a]` 在卸载期间存在，重挂后组内全空。Upload 的文件在挂载和卸载阶段存在，重挂后消失。声明 `preserve="false"` 后属性也无法打开保留。 | 按控件类型和同名组保存真实原始值及提交项，恢复成功后再释放。测试同步赋值后移除、复选框部分选中、文件重挂和属性切换。 |
+| C43-04 | 重置事务 | [form.ts:489](src/form.ts#L489) · [form.ts:500](src/form.ts#L500) · [form.ts:735](src/form.ts#L735) | High | S | 监听器取消宿主 reset 时，已卸载字段值仍被清掉。直接调用原生 `formElement.reset()` 成功后，同一快照反而还在。局部重置用点路径也无法清除等价括号路径的快照。 | 将全量清理并入已确认的共享重置完成路径，局部路径沿用同一规范化规则。测试取消、两种入口及等价嵌套路径。 |
+| C43-05 | 表单错误恢复 | [form-item.ts:74](src/form-item.ts#L74) · [form-control.ts:93](src/internal/form-control.ts#L93) · [time-select.ts:17](src/time-select.ts#L17) | High | S | ColorPickerPanel 选预设、TimeSelect 选新时段都已经提交新值，但旧的 `setServerError()` 仍阻止提交。TimeSelect 的原生 `input` 到达外层时还可读到旧值。 | 让两个组件走提交后的 `value-change` 路径，去重或抑制早发的内部事件。测试新值、错误清除、校验次数和提交成功。 |
+| C43-06 | 浮层生命周期 | [config-provider.ts:106](src/config-provider.ts#L106) · [config-provider.ts:186](src/config-provider.ts#L186) · [modal.ts:121](src/internal/modal.ts#L121) | High | M | Provider 留在文档中，移除其外置容器后，校验信号未取消且 Prompt Promise 一直等待。仅清空外置容器时桥接宿主留在缓存里，下一次 Confirm 无界面且一直等待。 | 在真正脱离宿主时结束会话、撤销校验并清理缓存。反馈调用前核实当前容器和桥接节点仍然有效。覆盖移除容器和只移除内部节点。 |
+| C43-07 | 日期提交 | [date-picker.ts:733](src/internal/date-picker.ts#L733) · [date-picker.ts:774](src/internal/date-picker.ts#L774) | High | S | 范围模式 `needConfirm` 先选 12 月 2–7 日，再点 10 日作为新起点。确认按钮仍可用并提交旧的 2–7 日。 | 开始新范围时废弃上一对待提交值，等待第二个端点。测试确认按钮状态、公开值和 FormData。 |
+| C43-08 | 异步提交 | [form-item.ts:128](src/form-item.ts#L128) · [form.ts:627](src/form.ts#L627) | High | M | 异步校验等待期间移除 `normalizeValue`，实时 FormData 已从 `BASE` 变为 `base`，旧的提交仍发出 `BASE`。 | normalizer 的替换、移除和安装推进校验版本，重新校验或终止旧提交。测试旧 Promise 先后完成时的提交事件和载荷。 |
+| C43-09 | TypeScript 兼容性 | [config-provider.ts:30](src/config-provider.ts#L30) · [config-provider.ts:61](src/config-provider.ts#L61) | Medium | S | `HYFeedback` 增加必需的 `prompt`。符合旧声明的结构型包装器或 mock 现在报 `TS2741`。 | 保持旧结构契约，由 Provider 和解析器声明扩展类型。增加编译型消费测试。 |
+| C43-10 | TypeScript 兼容性 | [color-picker.ts:2](src/color-picker.ts#L2) · [color-editor.ts:6](src/internal/color-editor.ts#L6) · [color-editor.ts:202](src/internal/color-editor.ts#L202) | Medium | M | 旧消费者的 `Record<HYColorFormat, ...>` 缺少新增键、直接将 `picker.format` 读取到 `'hex' \| 'rgb'` 联合类型也失败，分别报 `TS2741`、`TS2322`。 | 明确格式类型的版本契约，保留旧表面或以新类型/独立 API 暴露扩展格式；覆盖旧类型消费者和新格式设置。 |
+| C43-11 | 列宽兼容 | [table.ts:1920](src/table.ts#L1920) | Medium | S | 同表 `5rem` / `15rem` 普通渲染保留宽度差，虚拟列都退回 144px，可能改变冻结偏移与可见列。 | 测量并复用普通布局解析的宽度，或对无法求解的合法尺寸切换至完整布局。覆盖 `rem`、百分比和容器变化。 |
+| C43-12 | 行高测量 | [table.ts:1233](src/table.ts#L1233) · [table.ts:1263](src/table.ts#L1263) | Medium | M | 100 行复用同一条记录对象，奇偶行渲染约 41/150px，测量互相覆盖，整体滚动高度约 14,711px。 | 按唯一行身份或行出现位置保存测量，刷新数据时失效。测试重复对象、按位置渲染和深处滚动。 |
+| C43-13 | 渲染健壮性 | [table.ts:62](src/table.ts#L62) · [table.ts:816](src/table.ts#L816) · [table.ts:908](src/table.ts#L908) | Medium | S | `headerCellProps` 写入 `data-column-index=99`，随后 `sortBy()` 通过被覆盖的 DOM 元数据取列时抛错。 | 保留内部元数据或用独立映射，隔离调用方属性和组件行为。用冲突属性覆盖排序、焦点定位。 |
+| C43-14 | 渲染状态同步 | [tree.ts:624](src/tree.ts#L624) · [tree.ts:683](src/tree.ts#L683) · [tree.ts:725](src/tree.ts#L725) | Medium | S | 修改 `selectedId` 会更新 `aria-selected`，已有自定义 `renderNode` 收到的标记仍显示未选中。 | 对受影响节点刷新渲染上下文，复用焦点节点。覆盖选择、取消和切换。 |
+| C43-15 | 异步展开 | [tree.ts:485](src/tree.ts#L485) · [tree.ts:1147](src/tree.ts#L1147) | Medium | S | 存在 `defaultExpandedKeys` 时，点 `collapseAll()` 后仍在飞行的惰性加载完成会重新展开该节点。 | 默认展开只初始化或应用到新出现且未由用户操作的键。测试在加载完成前折叠、受控展开和重新加载。 |
+| C43-16 | 增量请求 | [select.ts:766](src/select.ts#L766) · [select.ts:818](src/select.ts#L818) | Medium | S | 触底开始加载后，用属性将已有选择推进到 `max-count`。菜单关闭，先前请求的 `signal.aborted` 仍为 `false`。 | 统一所有关窗路径的请求清理。测试用父级更新达到上限，然后解析旧请求并重新打开。 |
+| C43-17 | 虚拟定位 | [tree-select.ts:201](src/tree-select.ts#L201) · [tree-select.ts:393](src/tree-select.ts#L393) | Medium | S | 菜单关闭时 `reveal('k95')` 返回 `true`，随后打开仍在 `scrollTop=0`，对应行未挂载且没有 `aria-activedescendant`。 | 将定位延迟到可测量阶段，打开后同步窗口、滚动和 ARIA；覆盖闭合时调用及真正不可见键。 |
+| C43-18 | 列表状态 | [listy.ts:73](src/listy.ts#L73) · [listy.ts:135](src/listy.ts#L135) | Medium | S | 异步加载数据前设置 `selectedKeys`，按空数据过滤后再无机会恢复。点击监听器若同步移除所在行，随后仍发出已删除键为选中。 | 存储受控键与有效集合，派发后重新核实可选项。测试先设键后加载、监听器同步替换。 |
+| C43-19 | 布局可恢复性 | [splitter.ts:61](src/splitter.ts#L61) · [splitter.ts:86](src/splitter.ts#L86) | Medium | S | 三个面板折叠两个后移除唯一可见的面板，剩余两个皆为 0 尺寸且 inert。移除已折叠面板的 `collapsible` 也会令其困在折叠状态。 | 变更后重新建立至少一个可展开且有尺寸的面板，清理失效折叠位。测试删除、重排和属性变更。 |
+| C43-20 | 布局属性与 DOM 归属 | [splitter.ts:39](src/splitter.ts#L39) · [splitter.ts:86](src/splitter.ts#L86) | Medium | M | 观察了 `size`，面板挂载后修改该值却继续沿用旧权重。Splitter 断开后移到别处的子节点仍带自动写入的 `slot=panel-N`。 | 按面板身份同步声明权重和用户调整，释放组件生成的 slot。覆盖属性变更及面板迁移到普通 slot。 |
+| C43-21 | 键盘无障碍 | [pagination.ts:136](src/internal/pagination.ts#L136) | Low | S | 正聚焦 page size 控件时从布局中移除 `sizes`，焦点落到 `body`。 | 先选最近的可用分页动作再移除控件；测试动态布局与单页隐藏。 |
+| C43-22 | 校验一致性 | [form-item.ts:138](src/form-item.ts#L138) · [form-item.ts:156](src/form-item.ts#L156) · [form.ts:627](src/form.ts#L627) | Medium | S | normalizer 抛错，`item.validate()` 返回失败并显示原因，聚合提交却直接拒绝并且无 `form-invalid`。跨字段验证在字段和提交两条路径还分别收到原始与变换的兄弟字段值。 | 共用规范化快照与校验错误通道。测试字段触发和提交校验的一致结果，以及抛错时的事件。 |
+| C43-23 | 异步移除 | [upload.ts:124](src/upload.ts#L124) · [upload.ts:307](src/upload.ts#L307) · [upload.ts:389](src/upload.ts#L389) | Medium | S | `beforeRemove` 一直等待时替换同 uid 文件，信号已取消，新的移除按钮仍被旧请求状态禁用，直到旧 Promise 结算。 | 先同步撤销请求所有权再重绘，并限定旧请求的结算范围。测试旧 Promise 永不结算时的新按钮及请求。 |
+| C43-24 | 日期草稿与焦点 | [date-picker.ts:160](src/internal/date-picker.ts#L160) · [date-picker.ts:437](src/internal/date-picker.ts#L437) · [date-picker.ts:774](src/internal/date-picker.ts#L774) | Medium | M | 内嵌面板的 Escape 留下草稿和启用的确认按钮。确认单日后，焦点落在 Chromium 的 `body` 或 WebKit 的面板外壳。暂存 datetime 也未标记对应日格的 `aria-selected`，确认时却提交该日。 | 内嵌面板取消草稿后恢复日格焦点，提交后聚焦已选日。让日格使用与确认逻辑相同的草稿日期。覆盖内嵌、弹出、datetime 和继续键盘操作。 |
+| C43-25 | 控件值一致性 | [time-select.ts:39](src/time-select.ts#L39) · [time-select.ts:44](src/time-select.ts#L44) | Medium | S | 当前值被动态 `minTime` 排除后，API 读出 `09:00`，下拉框与 FormData 均为空且校验失败；放宽限制时旧值悄悄回来。 | 明确并统一 API、选中项、有效性和提交值，覆盖限制收紧和放宽。 |
+| C43-26 | 颜色输入 | [color-editor.ts:179](src/internal/color-editor.ts#L179) · [color-editor.ts:264](src/internal/color-editor.ts#L264) · [color-editor.ts:280](src/internal/color-editor.ts#L280) | Medium | M | 渐变模式逐字键入 `#aabbcc`，前缀 `#aab` 在输入中途触发规范化并替换内容，结果保存了错误颜色 `rgb(170, 170, 187)`，末尾多出 `bcc`。 | 编辑时独立持有草稿，确认或失焦再规范化，保留输入选择和 IME。测试逐键、粘贴、部分值和回退。 |
+| C43-27 | 日历键盘导航 | [calendar.ts:124](src/calendar.ts#L124) · [calendar.ts:138](src/calendar.ts#L138) | Medium | S | Year 网格聚焦 12 月后，将范围缩到 8–9 月，唯一 `tabindex=0` 仍在已禁用的 12 月，其余可选按钮均为 `-1`。 | 从允许的月份求新的 roving tab stop 并恢复焦点。测试范围动态收缩、跨年和无可选项。 |
+| C43-28 | 分页焦点兼容 | [transfer.ts:129](src/transfer.ts#L129) · [transfer.ts:182](src/transfer.ts#L182) · [transfer.ts:199](src/transfer.ts#L199) | Medium | S | 键盘从第一页切换到末页时，WebKit 丢焦到 `body`，Chromium 停在变为禁用的 Next page。 | 将焦点移动到可用分页控制或列表首选项。覆盖首尾页与筛选后页数收缩。 |
+| C43-29 | 作用域反馈配置 | [config-provider.ts:53](src/config-provider.ts#L53) · [config-provider.ts:121](src/config-provider.ts#L121) · [config-provider.ts:229](src/config-provider.ts#L229) | Medium | M | 语言变化清掉 Provider 上独立配置的 popup 层级令牌，外部桥接保留旧层级；移除显式层级和动态 `dir` 也会令外部桥接继续使用旧值。 | 明确用户令牌与桥接生成令牌的归属，设置与删除按同一快照处理，订阅方向变化。测试已打开反馈中的令牌、方向、语言更新。 |
+| C43-30 | 浮层定位 | [popup-position.ts:40](src/internal/popup-position.ts#L40) · [popover-base.ts:223](src/internal/popover-base.ts#L223) | Medium | M | 120×70 的配置容器内打开 280×86 Popover，只收敛浮层原点，内容同时超出两个边界。 | 共享定位算法输出尺寸上限，面板提供可访问的内部溢出。测试狭小容器、长文字、RTL 和滚动。 |
+| C43-31 | 下拉键盘语义 | [dropdown.ts:149](src/dropdown.ts#L149) · [dropdown.ts:258](src/dropdown.ts#L258) | Medium | S | 手动触发的 Dropdown 抢走插槽输入框的 ArrowDown，打开菜单并移动焦点。默认 Enter 打开后仍将 Tab 送出菜单的旧行为也在当前组合中可复现。 | 编辑控件保留键盘行为，手动模式等待公开打开请求。分别测默认按钮的打开聚焦和退出，以及手动输入触发器。 |
+| C43-32 | 下拉定时器 | [dropdown.ts:248](src/dropdown.ts#L248) · [dropdown.ts:278](src/dropdown.ts#L278) | Medium | S | `click hover` 下悬停后立刻点击、按 Escape，未撤销的显示定时器到期又打开菜单。 | 统一定时器和打开请求的生命周期。覆盖悬停 → 点击 → Escape → 定时器到期。 |
+| C43-33 | 提示定时器 | [tooltip.ts:120](src/tooltip.ts#L120) · [tooltip.ts:140](src/tooltip.ts#L140) · [tooltip.ts:206](src/tooltip.ts#L206) | Medium | S | 等待悬停显示时切换到 `manual`，旧请求仍会打开。非受控 hover 提示断开后，指针移开再挂载，旧 `open` 也会立刻生效。 | 触发方式变化时撤销旧计时，断开清理非受控的临时状态，显式受控值保持有效。测试两种转换。 |
+| C43-34 | 菜单定时器 | [menu.ts:116](src/menu.ts#L116) | Medium | S | 悬停 A 直到打开，短暂经过 B 就移出。B 的开启计时取消了 A 的关闭计时，A 在离开后仍持续显示。 | 对意图或现有浮层分开跟踪计时，离开全部触发区域时合并关闭。覆盖真实鼠标移动和反向路径。 |
+| C43-35 | 图片查看交互 | [image-viewer.ts:60](src/internal/image-viewer.ts#L60) · [image-viewer.ts:66](src/internal/image-viewer.ts#L66) | Medium | S | 放大并拖动图片后，实时将 `initialZoom` 改为 1，仍存在旧位移，此时拖动已经禁用，无法复位图像。 | 将位移约束和缩放变化统一，降为 1 时复位并终止手势。覆盖属性变更及已平移图片。 |
+| C43-36 | WebKit 滚轮兼容 | [image-viewer.ts:31](src/internal/image-viewer.ts#L31) · [image-viewer.ts:57](src/internal/image-viewer.ts#L57) | Medium | S | 查看器打开、`wheelZoom=false` 时在舞台滚轮，WebKit 的背景滚动约 380px，Chromium 保持 0。 | 打开期间消费舞台滚轮的页面默认行为，独立控制是否更改放大比例。两个引擎均用真实 wheel 验证。 |
+| C43-37 | 回顶目标生命周期 | [float-action.ts:64](src/internal/float-action.ts#L64) | Medium | S | 两个已连接滚动区仅交换 ID，目标选择器不变。回顶按钮滚动此前匹配的容器，当前匹配容器保持 90px。 | 纠正基于选择器的目标缓存与监听，执行前检查当前匹配。覆盖 ID/class 修改、目标换代和可见阈值。 |
+| C43-38 | 动画重入与渲染开销 | [carousel.ts:331](src/carousel.ts#L331) | Medium | S | 自定义进度回调首次调用 `pause(); play()` 后同一帧可回调两次。恒定字符串进度也在每帧替换子节点，170ms 记录到约 10 次替换。 | 以一代动画为单位管理回调重入；结果为相同文本时复用节点。验证新旧动画所有权与相同内容无反复 DOM 写入。 |
+| C43-39 | 倒计时事件兼容 | [countdown.ts:16](src/countdown.ts#L16) · [countdown.ts:60](src/countdown.ts#L60) | Medium | S | `deadline="001"` 结束后用属性设为数字 `1`，同一时间戳再次发出 `finish`。基线以数字值比较截止时间。 | 按解析后的有效时间变更判断何时重置。覆盖相同数值的不同属性格式、暂停与恢复。 |
+| C43-40 | 文本完整性 | [typography.ts:58](src/typography.ts#L58) · [typography.ts:70](src/typography.ts#L70) · [typography.ts:84](src/typography.ts#L84) | Medium | S | 插槽中 `Alpha<br>Beta` 显示两行，编辑草稿和剪贴板写入载荷都变成 `AlphaBeta`。 | 统一可显示文本提取，保留 `<br>` 和必要的块边界。测试编辑、复制和显式 `value` 优先。 |
+| C43-41 | 角标可访问名称 | [badge.ts:65](src/badge.ts#L65) · [badge.ts:250](src/badge.ts#L250) | Low | S | 已分配 `<strong slot=badge>` 的文本从 Three 变为 Five，视觉更新，角标 `aria-label` 仍为 Three。 | 在无显式标签时使用实时内容，或监听分配内容的变化。覆盖动态更新和通告名称。 |
+| C43-42 | 窄容器布局 | [tabs.ts:48](src/tabs.ts#L48) · [tabs.ts:125](src/tabs.ts#L125) · [tabs.ts:185](src/tabs.ts#L185) | Low | S | 180px 标签栏加 230px 前置操作后，末端操作右边界超出宿主约 22–27px，裁剪父容器会截断操作。 | 给插槽布局明确收缩或换行策略，测量时计入两端操作。覆盖窄容器、长文字与溢出菜单。 |
+| C43-43 | 引导可达性 | [tour.ts:89](src/tour.ts#L89) · [tour.ts:172](src/tour.ts#L172) · [tour.ts:189](src/tour.ts#L189) | Medium | M | 375×300 视口显示 36 个步骤标记时，浮层底部约 674px，下一步按钮从约 348px 开始，滚动区不可用。 | 使浮层适应可用高度，步骤标记可滚动且底部按钮保持可达。覆盖小屏鼠标和 Tab。 |
+| C43-44 | 大规模列虚拟化 | [table.ts:1283](src/table.ts#L1283) · [table.ts:1306](src/table.ts#L1306) | Medium | S | 1,300 列各 100px，快速滚到末端。浏览器将占位单元格 `colSpan` 截到 1,000，逻辑可见列落在视口左侧约 27,691px，视口空白。 | 将跳过区间拆成合法跨度的占位格。用真实滚动坐标断言第 1,290 列附近可见并可点击。 |
+| C43-45 | 表头指针捕获 | [table.ts:585](src/table.ts#L585) · [table.ts:1222](src/table.ts#L1222) · [table.ts:1954](src/table.ts#L1954) | Medium | M | 虚拟列用指针从 100px 拖宽，第一段移动使宽度变成 275px，第二段移动无效，松开时没有 `column-resize`。首个宽度更新替换持有指针捕获的表头。 | 拖动期间保留活动表头，或将指针捕获移到稳定节点。回归用多次 `pointermove` 断言最终宽度、单次结束事件和取消路径。 |
+| C43-46 | 原生表单事件 | [form.ts:162](src/form.ts#L162) · [form.ts:684](src/form.ts#L684) · [原单快照测试](test/browser/audit-regressions.spec.mjs#L44) | Medium | M | 上轮测试要求每次提交只发一次原生 `formdata`。仅启用 `preserve` 后，同一提交发两次，校验和提交都拿到监听器第二次附加的序号 `2`。 | 用同一提交快照提取字段保留数据，避免递归构建原生 FormData。将既有用例参数化，覆盖打开与关闭 `preserve`。 |
+| C43-47 | 表单辅助提示 | [form-item.ts:222](src/form-item.ts#L222) · [form-item.ts:235](src/form-item.ts#L235) | Medium | S | `help` 插槽文字可见，真实文本框的可访问描述中没有提示。现有用例只检查文字出现。 | 合并帮助和错误的描述关系，保留用户已有的 ARIA 信息。通过浏览器无障碍描述断言两类提示。 |
+| C43-48 | 目录拖放 | [upload.ts:198](src/upload.ts#L198) | Medium | S | 模拟文件条目能力部分可用的拖放，目录可读到 `folder/nested.txt`，同批普通文件 `separate.txt` 仅由 `DataTransfer.files` 提供。实际只入队目录内文件。 | 对缺少可遍历条目的文件局部回退并去重。测试混合目录、普通文件和全部回退，有可用设备时再跑系统文件管理器拖放。 |
+
+### 优先处理的五组问题
+
+1. **修正 Form 提交流程中的字段身份和快照。** 从现有 `_captureValidation()` 生成一份版本化的提交快照，逐字段替换提交项，关联字段校验也使用同一规范化视图。normalizer 变化时推进版本。先补同名值、异常、异步变更和原生 `formdata` 次数的失败断言。见 C43-02、C43-08、C43-22、C43-46。
+2. **让动态字段的卸载和重置可恢复。** 在现有 `_preservedValues` 中记录可恢复的原始值和提交项，统一已确认 reset 的清理时机。继续使用现有 FormItem 提交值事件路径接入两个新控件。先固定多值、文件、重挂载、取消 reset 和服务端错误清除。见 C43-03 至 C43-05。
+3. **让虚拟列增量更新保留交互节点。** 将固定单元格和正在编辑、拖动的单元格视为保留节点。宽度更新可先应用几何，手势结束再回收列窗口。回归同时断言键盘编辑、长距离滚动和多段指针拖动。见 C43-01、C43-44、C43-45。
+4. **将 Prompt 和 Confirm 的会话所有权绑定到有效的反馈宿主。** 宿主移除时取消校验并以既有取消结果结算。只有连接到当前容器的桥接才可复用。用两个非正常退出路径和重新打开验证。见 C43-06、C43-29。
+5. **将日期草稿建模为起点、完整范围及提交。** 开始新范围时清空旧范围，空的确认步骤不可触发。日期状态、可访问日格和焦点定位使用同一草稿。见 C43-07、C43-24。
+
+### 快速修复
+
+- [x] C43-05、C43-07 为已提交值的两个新控件接入错误清理，并在新范围起点使旧确认项失效。
+- [x] C43-09、C43-13 恢复旧 `HYFeedback` 类型可赋值性，保护 Table 内部的列索引。
+- [x] C43-15、C43-16、C43-23 将过期异步操作的清理纳入折叠、关窗和替换路径。
+- [x] C43-32 至 C43-34 覆盖 Dropdown、Tooltip 和 Menu 的计时撤销顺序。
+- [x] C43-36、C43-39、C43-44 在双引擎中验证背景滚轮、等价时间戳和超长占位跨度。
+
+### 回归测试边界
+
+- **并发和回调重入。** 现有用例覆盖更换查询时取消 Select、主动解决 Upload 旧 Promise、Prompt 输入变化后拒绝旧校验。追加非搜索关窗、永不结算的回调、宿主移除、监听器改写列表和用户回调重启帧循环。 [Select](test/browser/component-comparison.spec.mjs#L64) · [Upload / Prompt](test/browser/component-comparison.spec.mjs#L238)
+- **真实输入与键盘操作。** 现有 Table 用例检查固定列存在，当前交互状态和多次指针移动缺断言。校验 Carousel 和 Tooltip 定时器可用虚拟时钟。指针捕获、滚轮、Shadow DOM 焦点和输入中途规范化需要真实浏览器操作。 [Table](test/browser/component-comparison.spec.mjs#L11) · [Transfer](test/browser/component-comparison.spec.mjs#L347) · [ImagePreview](test/browser/component-comparison.spec.mjs#L407)
+- **旧调用方与组合场景。** API 清单验证入口如何导出，无法发现结构型接口加必填方法或枚举映射失去穷尽性。复用现有编译型 consumer 测试方式；将旧表单单快照用例和 `preserve` 组合。 [Table 类型消费者](test/table-consumer-types.test.mjs#L6) · [原生表单事件](test/browser/audit-regressions.spec.mjs#L44)
+- **Example 和布局。** 新增用例验证不同优先级示例初始化。Layout 区域插槽、RTL 和窄屏，与 Descriptions 跨列跨度、Tabs 两侧操作和 Tour 多步骤可分别固定布局断言。新增 PageHeader 和 Layout 公开注册已通过入口检查。 [Example 初始化](test/browser/component-comparison.spec.mjs#L386) · [展示组件](test/browser/component-comparison.spec.mjs#L435)
+
+### 看起来可疑但当前设计合理
+
+- 分组表头或合并单元格时 Table 回退全量列布局以保留跨度语义，能力对照报告也明确记录了这一限制。 [对照报告](docs/component-comparison.md#L29) · [table.ts:1291](src/table.ts#L1291)
+- 原生锚定浮层保留在组件 Shadow DOM，ConfigProvider 将作用域容器用作碰撞边界，只有反馈组件使用外置 DOM 宿主。这个职责划分符合组件对外说明。具体的尺寸溢出属于 C43-30。 [对照清单](review/component-comparison-map.mjs#L83) · [定位](src/internal/popup-position.ts#L40) · [反馈宿主](src/config-provider.ts#L106)
+- 禁止 ImagePreview 循环后，最后一张的 Next 会禁用，焦点会转到 Close。双引擎复现的实际行为保留了关闭路径。 [查看器](src/internal/image-viewer.ts#L31) · [预览用例](test/browser/component-comparison.spec.mjs#L407)
+- 受控 DatePicker 的 PageDown 会发出 `view-date-change`。在开启确认模式时，普通单日选择和确认之间也保持了提交隔离。 [日期用例](test/browser/component-comparison.spec.mjs#L212)
+
+### 与上一轮的关系
+
+- B03 的旧 InputTag / OTP 回归依然有既有覆盖。C43-05 记录同类错误发生在本轮新增的两个控件。现有单快照测试也仍保留，C43-46 记录打开本轮 `preserve` 后才出现的退化。 [提交值的老用例](test/browser/business-boundaries.spec.mjs#L83) · [旧 FormData 单快照用例](test/browser/audit-regressions.spec.mjs#L44)
+- Dropdown 打开后随滚动定位有旧实现遗留，默认键盘打开后的 Tab 路径在 C43-31 中作为组合测试缺口记录。按此次 43 项的边界统计，未对历史审查结果重新定级。 [Dropdown 实现](src/dropdown.ts#L192)
+
+### 待确认的公开契约
+
+- `hy-form.disabled` 通过宿主内 `fieldset` 起效。原生使用 `form` 属性关联内部表单的外部控件仍可输入并进入 FormData。需明确封装的公开约定是否包括这种外部关联，再决定是否扩展禁用语义。 [form.ts:162](src/form.ts#L162) · [form.ts:694](src/form.ts#L694)
+- TimeSelect 动态排除当前值时，公开 API 要保留可恢复的意图值还是清空值，需要明确契约。两种策略都应保证表单读数、校验和事件可解释。 [time-select.ts:39](src/time-select.ts#L39)
+- 对于公开格式联合类型的增量扩展，需要明确本项目的 TypeScript 源兼容策略。该变更不会被入口数量校验捕获。 [color-editor.ts:6](src/internal/color-editor.ts#L6)
+
+### 验证与范围限制
+
+- 新增 Playwright 文件的 21 个用例在 Chromium 和 WebKit 共执行 42 次，首次整组 41 通过。WebKit 的 Backtop 用例点击后等待 `scrollTop=0` 超时。单独重复同一用例 3 次均通过。该超时暂未定位为固定复现的产品问题，与可稳定复现的选择器重定位问题 C43-37 分别记录。 [超时断言](test/browser/component-comparison.spec.mjs#L383) · [单独复跑日志](.artifacts/audit43-backtop-confirm.log)
+- 浏览器复现使用本轮本地构建以及 Playwright 1.63.0 的 Chromium 153、WebKit 26.6，覆盖真实指针、滚轮与键盘，以及通过程序安排的 Promise 顺序。系统文件管理器拖放、真机触控、系统剪贴板权限和屏幕阅读器暂未验证。Playwright Firefox 可执行文件未安装。
+- `npm run verify:package` 通过，包含类型检查、构建、143 项 Node 测试、100 个 API 入口检查和 npm 制品验证。组件对照生成检查通过，`npm audit` 返回 0 个已知漏洞。对 157 份 TypeScript 源文件扫描相对运行时导入或导出，得到 332 条边、0 个循环和 0 个包外运行时依赖。扫描使用仓库 TypeScript 编译器，粒度为可解析的字面量模块路径。环境未安装 Knip、Madge、depcheck，未使用它们验证未使用导出。
+- C43-09、C43-10 通过针对发布声明的严格 TypeScript 消费者验证。独立复现脚本和日志在本地忽略目录，原测试和组件源码保留。 [数据与布局](.artifacts/audit43-data-probes.mjs) · [表单与日期](.artifacts/audit43-forms-probe.mjs) · [浮层](.artifacts/audit43-overlays.mjs) · [展示组件](.artifacts/audit43-display.mjs) · [首次整组浏览器日志](.artifacts/audit43-baseline.log)
 
 ## 第四轮审查 · 业务组件与进阶功能
 

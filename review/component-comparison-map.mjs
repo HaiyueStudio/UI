@@ -39,6 +39,68 @@ export const families = {
   typography: { status: '缺组件', note: '主题已有字体令牌，编辑、复制和折叠省略等交互待补。' },
 };
 
+export const implementedFamilies = {
+  backtop: { local: ['backtop', 'float-button'], status: '对应' },
+  'color-picker-panel': { local: ['color-picker-panel', 'color-picker'], status: '对应' },
+  container: { local: ['layout', 'header', 'grid', 'splitter'], status: '对应' },
+  'float-button': { local: ['float-button', 'backtop'], status: '对应' },
+  layout: { antd: { local: ['layout', 'header', 'grid', 'splitter'], status: '对应' }, elementPlus: { local: ['grid'], status: '对应' } },
+  listy: { local: ['listy', 'virtual-list'], status: '对应' },
+  'message-box': { local: ['config-provider', 'modal'], status: '对应', note: '作用域反馈提供 confirm 和 prompt。' },
+  'page-header': { local: ['page-header', 'breadcrumb'], status: '对应' },
+  splitter: { local: ['splitter', 'split'], status: '对应' },
+  'table-v2': { local: ['table'], status: '对应', note: '支持可测量行高和横向列窗口，分组表头或合并单元格使用完整列布局。' },
+  'time-select': { local: ['time-select', 'time-picker'], status: '对应' },
+  typography: { local: ['typography'], status: '对应' },
+};
+
+// Links and behavior verified for the implementation of the original priority list.
+export const implemented = {
+  '横向列虚拟化与可测量行高': ['table', 'virtualColumns', 'virtualColumns 与 estimatedRowHeight 可组合，固定列保持可见。分组表头、合并单元格或非像素列宽使用完整列布局。'],
+  '表头和行样式及事件钩子': ['table', 'rowProps', 'rowProps、headerRowProps、headerCellProps 和 cellProps 支持样式、属性及事件。行双击与上下文菜单各有独立事件。'],
+  '响应式列与隐藏列': ['table', 'visibleColumns', '列可指定最小显示宽度或永久隐藏，hiddenColumnKeys 可以动态设置，列宽状态按键保留。'],
+  '高亮当前行': ['table', 'currentRowKey', 'highlightCurrentRow 更新 currentRowKey，与多选状态独立。'],
+  '字段触发方式与异步校验防抖': ['form-item', 'validateDebounce', 'validateTriggers 支持多个触发方式，validateFirst 可停止在首条错误，直接校验跳过防抖。'],
+  '表单级禁用': ['form', 'disabled', '使用原生 fieldset 禁用并排除表单控件，恢复每个字段独立的禁用状态。'],
+  '值保留与变换': ['form-item', 'normalizeValue', 'preserve 保留卸载字段，normalizeValue 为校验和提交提供值变换。'],
+  '标签网格、对齐与辅助提示': ['form', 'labelWidth', 'labelWidth、labelAlign 和 requiredMark 配置标签网格，字段支持 label-hint 和 help 插槽。'],
+  '公开的树节点渲染': ['tree', 'renderNode', 'renderNode、renderTitle 和 renderIcon 保留树节点的选择与键盘语义。'],
+  '批量受控展开': ['tree', 'expandedKeys', 'expandedKeys、defaultExpandedKeys、expandAll 和 collapseAll，用户变更触发 expand-change。'],
+  '菜单触底增量加载': ['select', 'end-reached', '虚拟菜单触底发出 end-reached，事件携带查询、页内条数和可取消信号，重试允许重新触发。'],
+  '受控搜索文本与候选排序': ['select', 'searchValue', '用 searchValue 设置搜索词，filterSort 按当前查询比较候选项。'],
+  '树形候选展开与键盘定位': ['tree-select', 'reveal', 'virtual 在滚动时挂载可见行，reveal 定位已加载节点，搜索结果仍支持键盘选择。'],
+  '确认式提交与受控面板日期': ['date-picker', 'needConfirm', 'needConfirm 将选择暂存至确认，viewDate 设置视图并可监听 view-date-change。'],
+  '日期单元格渲染': ['date-picker', 'renderCell', '渲染日、月、年等单元格，同时保留外层按钮的无障碍名称和交互。'],
+  '离散时段选择': ['time-select', 'step', '独立时段控件支持起止、步长、范围和自定义禁用规则。当前值被新规则排除时清空。'],
+  '粘贴和目录上传': ['upload', 'directory', 'paste、目录选择和目录拖放共用文件队列，条目及上传请求提供 relativePath。'],
+  '异步移除确认': ['upload', 'requestRemoveFile', '界面及 requestRemoveFile 运行可取消的 beforeRemove，removeFile 保留同步接口。'],
+  '独立取色面板': ['color-picker-panel', 'presets', '独立内联面板与弹出取色器共享表单行为、颜色值和主题。'],
+  '渐变色和数值通道': ['color-picker-panel', 'gradientStops', '支持带角度及位置的线性渐变、HSV 数值和透明度。通过 displayFormat 读取和设置扩展颜色格式。'],
+  '分页布局和可见页数': ['pagination', 'layout', '可调整区域顺序、可见页码数和单页隐藏。'],
+  '主题和收起子菜单定位': ['menu', 'popupPlacement', '支持主题、悬停触发、开关延迟、弹出位置和偏移。'],
+  '触发和键盘相关的可配项': ['dropdown', 'triggers', '点击、悬停和右键可组合，菜单支持方向键，条目可保持打开。'],
+  '受控浮层和定位参数': ['tooltip', 'fallbackPlacements', 'Tooltip 提供受控开关和多种触发，Tooltip 和 Popover 均支持偏移及备选位置。'],
+  '作用域浮层容器及统一层级': ['config-provider', 'popupContainer', '反馈可挂载到指定容器，锚定浮层使用同一容器的定位边界，popupZIndex 提供作用域层级令牌。'],
+  '可拖动和可配置尺寸': ['modal', 'draggable', '鼠标和方向键可以移动标题栏，并受视口和最大尺寸约束。'],
+  '带输入校验的 Prompt': ['config-provider', 'prompt', 'feedback.prompt 支持初始值、异步校验、取消，以及带接受状态的结果。'],
+  '查看器布局与交互开关': ['image-preview', 'initialZoom', '可调整初始缩放、步长、循环、滚轮、遮罩和工具栏位置。'],
+  '周数和可见范围': ['calendar', 'validRange', '支持 ISO 周数，以及月和年视图可导航的日期范围。'],
+  '长列表分页及单向模式': ['transfer', 'pageSize', '候选和目标分页，选中键可跨页保留。单向模式可批量移入并逐项移除。'],
+  '项目语义属性与纵向跨度': ['descriptions', 'rowSpan', '每项可配置行列跨度、语义标签与值的类名、对齐和样式。'],
+  '带图标和禁用的面板元数据': ['tabs', 'icon', '选项支持图标与禁用，标签栏支持首尾操作插槽及位置配置。'],
+  '手动触发、轮播进度和切换效果': ['carousel', 'effect', '支持滑动、淡入和无动效，指示器触发可配置，并支持自定义自动轮播进度。'],
+  '自定义角标内容': ['badge', 'formatCount', 'badge 插槽呈现富内容，formatCount 定制数字与溢出文案。'],
+  '多段进度及目标线': ['progress', 'segments', '为线形和圆形进度显示成功子段、彩色区段及目标标记。'],
+  '自定义进度指示和步骤标记': ['tour', 'indicatorsRenderer', '自定义进度和按钮内容，支持步骤标记及每步禁用按钮。'],
+  '可暂停和恢复的倒计时': ['countdown', 'pause', '暂停冻结剩余时长，恢复时用冻结时长重设墙钟截止时间。'],
+  '结构化和可交互的数据列表': ['listy', 'items', '虚拟列表支持分组、头尾、空态、单选或多选及滚动边界事件。'],
+  '页面级返回与标题组合': ['page-header', 'heading', '页面级标题、副标题、面包屑和操作插槽，并发出 back 事件。'],
+  '应用布局容器': ['layout', 'asidePosition', '独立布局提供页眉、主区、侧栏和页脚语义，可配置侧栏方向和宽度。'],
+  '原生多面板和可折叠面板': ['splitter', 'sizes', '多面板可独立约束尺寸，支持指针与键盘调整、折叠和恢复。'],
+  '编辑、复制、截断和展开': ['typography', 'copy', '提供文本编辑、系统剪贴板复制、按行截断和展开。'],
+  '悬浮操作与指定容器回顶': ['backtop', 'scrollToTop', '悬浮操作支持分组，独立 Backtop 支持指定容器、显示阈值和滚动方式。'],
+};
+
 // Evidence is [upstream id, catalog slug, exact documented API or demo id].
 // Local entries and members are verified against the current TypeScript export surface.
 export const reviewed = [

@@ -1,11 +1,25 @@
 import type { HYDatePickerDisabledDate, HYTableChangeDetail, HYTableChangeDetailWithFilterValues, HYTableRowClickDetail } from '../../dist/index.js';
 import type { HYTableDataProvider } from '@haiyue/ui/table';
-import type { HYFeedback } from '@haiyue/ui/config-provider';
+import type { HYFeedback, HYScopedFeedback } from '@haiyue/ui/config-provider';
+import type { HYColorFormat, HYColorDisplayFormat, HYColorPicker } from '@haiyue/ui/color-picker';
 import type { HYDatePickerPanel } from '@haiyue/ui/date-picker-panel';
 import type { HYGridSpans } from '@haiyue/ui/grid';
 import type { HYScrollbarLoadMore } from '@haiyue/ui/scrollbar';
 
 type Row = { id: number };
+
+// C43-09 and C43-10 keep older structural feedback and format consumers compiling.
+const withLegacyFeedback = (toast: HYFeedback['toast'], notification: HYFeedback['notification']): HYFeedback => ({
+  toast, notification, confirm: async () => true,
+});
+const promptConsumer = (feedback: HYScopedFeedback) => feedback.prompt({ initialValue: 'Draft' });
+const formatNames: Record<HYColorFormat, string> = { hex: 'Hex', rgb: 'RGB' };
+const colorFormats = (picker: HYColorPicker, extended: HYColorDisplayFormat) => {
+  const legacy: 'hex' | 'rgb' = picker.format;
+  picker.displayFormat = extended;
+  return [formatNames[legacy], picker.displayFormat];
+};
+void [withLegacyFeedback, promptConsumer, colorFormats];
 
 const legacy: HYTableChangeDetail<Row> = {
   reason: 'filter',

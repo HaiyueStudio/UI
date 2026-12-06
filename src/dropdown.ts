@@ -1,10 +1,12 @@
 import { GE_MENU_ITEM_STYLES, createMenuItemButton, createMenuSeparator } from './menu-shared.js';
+import { constrainPopup, placePopup, popupBounds } from './internal/popup-position.js';
 
 export interface HYDropdownItem {
   label?: string;
   value?: string;
   disabled?: boolean;
   separator?: boolean;
+  keepOpen?: boolean;
 }
 
 export interface HYDropdownSelectDetail {
@@ -13,6 +15,7 @@ export interface HYDropdownSelectDetail {
 }
 
 export type HYDropdownPlacement = 'bottom-start' | 'bottom-end' | 'top-start' | 'top-end';
+export type HYDropdownTrigger = 'click' | 'hover' | 'contextmenu' | 'manual';
 
 export class HYDropdown extends HTMLElement {
   private readonly _root: ShadowRoot;
@@ -21,9 +24,12 @@ export class HYDropdown extends HTMLElement {
   private readonly _menu = document.createElement('div');
   private _items: HYDropdownItem[] = [];
   private _documentListenerAbort: AbortController | null = null;
+  private _triggerListeners: AbortController | null = null;
+  private _hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  private _point: { x: number; y: number } | null = null;
 
   static get observedAttributes(): string[] {
-    return ['items', 'open', 'disabled', 'placement'];
+    return ['items', 'open', 'disabled', 'placement', 'trigger'];
   }
 
   constructor() {
@@ -43,10 +49,11 @@ export class HYDropdown extends HTMLElement {
       }
       .menu {
         position: fixed;
-        z-index: 10000;
+        z-index: var(--hy-popup-z-index, 10000);
         box-sizing: border-box;
         min-width: 148px;
-        max-height: min(320px, calc(100vh - 12px));
+        max-width: var(--_hy-popup-width, calc(100vw - 16px));
+        max-height: min(320px, var(--_hy-popup-height, calc(100vh - 16px)));
         overflow: auto;
         display: none;
         padding: var(--hy-space-2, 4px);
@@ -63,17 +70,31 @@ ${GE_MENU_ITEM_STYLES}
     `;
     this._triggerSlot.name = 'trigger';
     this._menu.className = 'menu';
+    this._menu.setAttribute('role', 'menu');
     this._root.append(this._style, this._triggerSlot, this._menu);
   }
 
   connectedCallback(): void {
     this._render();
-    this.addEventListener('click', this._onHostClick);
+    this._triggerListeners?.abort(); this._triggerListeners = new AbortController(); const { signal } = this._triggerListeners;
+    this.addEventListener('click', this._onHostClick, { signal });
+    this.addEventListener('contextmenu', event => {
+      if (!this.triggers.includes('contextmenu') || event.composedPath().includes(this._menu) || this.disabled) return;
+      event.preventDefault();
+      this._point = { x: event.clientX, y: event.clientY };
+      this.show();
+    }, { signal });
+    this.addEventListener('pointerenter', () => this._hover(true), { signal });
+    this.addEventListener('pointerleave', () => this._hover(false), { signal });
+    this._menu.addEventListener('pointerenter', () => this._hover(true), { signal });
+    this._menu.addEventListener('pointerleave', () => this._hover(false), { signal });
+    this.addEventListener('keydown', this._onKeyDown, { signal });
     this._syncDocumentListeners();
   }
 
   disconnectedCallback(): void {
-    this.removeEventListener('click', this._onHostClick);
+    this._triggerListeners?.abort(); this._triggerListeners = null;
+    clearTimeout(this._hoverTimer);
     this._detachDocumentListeners();
   }
 
@@ -83,9 +104,13 @@ ${GE_MENU_ITEM_STYLES}
       this._render();
     }
     if (name === 'open') {
+      clearTimeout(this._hoverTimer);
       this._syncDocumentListeners();
       if (newValue !== null) this._syncPosition();
+      else this._point = null;
     }
+    if (name === 'disabled' && this.disabled) this.close();
+    if (name === 'trigger') clearTimeout(this._hoverTimer);
     if (name === 'placement' && this.open) this._syncPosition();
   }
 
@@ -103,8 +128,8 @@ ${GE_MENU_ITEM_STYLES}
   }
 
   set open(value: boolean) {
-    if (value) this.setAttribute('open', '');
-    else this.removeAttribute('open');
+    clearTimeout(this._hoverTimer);
+    this.toggleAttribute('open', value);
   }
 
   get disabled(): boolean {
@@ -123,6 +148,10 @@ ${GE_MENU_ITEM_STYLES}
   set placement(value: HYDropdownPlacement) {
     this.setAttribute('placement', value);
   }
+  get triggers(): readonly HYDropdownTrigger[] {
+    return (this.getAttribute('trigger') ?? 'click').split(/[,\s]+/).filter((value): value is HYDropdownTrigger => ['click', 'hover', 'contextmenu', 'manual'].includes(value));
+  }
+  set triggers(value: readonly HYDropdownTrigger[]) { this.setAttribute('trigger', value.join(' ')); }
 
   show(): void {
     if (this.disabled) return;
@@ -155,6 +184,7 @@ ${GE_MENU_ITEM_STYLES}
             }),
             disabled: Boolean(item.disabled),
             separator: Boolean(item.separator),
+            ...(item.keepOpen ? { keepOpen: true } : {}),
           }))
         : [];
     } catch (error) {
@@ -170,15 +200,16 @@ ${GE_MENU_ITEM_STYLES}
         continue;
       }
       const button = createMenuItemButton(item);
+      button.setAttribute('role', 'menuitem'); button.tabIndex = -1;
       button.addEventListener('click', (event) => {
         event.stopPropagation();
         if (!item.value || item.disabled) return;
-        this.dispatchEvent(new CustomEvent<HYDropdownSelectDetail>('item-select', {
+        const accepted = this.dispatchEvent(new CustomEvent<HYDropdownSelectDetail>('item-select', {
           detail: { value: item.value, item },
           bubbles: true,
-          composed: true,
+          composed: true, cancelable: true,
         }));
-        this.close();
+        if (accepted && !item.keepOpen) { this.close(); if (event.detail === 0) this._focusTrigger(); }
       });
       this._menu.append(button);
     }
@@ -190,14 +221,14 @@ ${GE_MENU_ITEM_STYLES}
     const hostRect = this.getBoundingClientRect();
     this._menu.style.left = '0px';
     this._menu.style.top = '0px';
-    this._menu.style.minWidth = `${Math.max(148, hostRect.width)}px`;
+    const bounds = popupBounds(this);
+    constrainPopup(this._menu, bounds);
+    this._menu.style.minWidth = `${Math.min(Math.max(148, hostRect.width), Math.max(1, bounds.width - 16))}px`;
     const menuRect = this._menu.getBoundingClientRect();
-    const placement = this.placement;
-    const left = placement.endsWith('end') ? hostRect.right - menuRect.width : hostRect.left;
-    const top = placement.startsWith('top') ? hostRect.top - menuRect.height - 4 : hostRect.bottom + 4;
-    const viewport = getVisualViewportRect();
-    this._menu.style.left = `${Math.max(viewport.left + 4, Math.min(left, viewport.left + viewport.width - menuRect.width - 4))}px`;
-    this._menu.style.top = `${Math.max(viewport.top + 4, Math.min(top, viewport.top + viewport.height - menuRect.height - 4))}px`;
+    const anchor = this._point ? new DOMRect(this._point.x, this._point.y, 0, 0) : hostRect;
+    const { x, y } = placePopup(anchor, menuRect, bounds, this.placement, 4, undefined, getComputedStyle(this).direction === 'rtl');
+    this._menu.style.left = `${x}px`;
+    this._menu.style.top = `${y}px`;
   }
 
   private _syncDocumentListeners(): void {
@@ -219,8 +250,35 @@ ${GE_MENU_ITEM_STYLES}
   }
 
   private _onHostClick = (event: MouseEvent): void => {
-    if (event.composedPath().includes(this._menu)) return;
+    if (event.defaultPrevented || !this.triggers.includes('click') || event.composedPath().includes(this._menu)) return;
     this.toggle();
+    if (event.detail === 0 && this.open) this._menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  };
+  private _hover(open: boolean): void {
+    if (!this.triggers.includes('hover')) return;
+    clearTimeout(this._hoverTimer);
+    this._hoverTimer = setTimeout(() => { if (open) this.show(); else if (!this._menu.contains(this.shadowRoot?.activeElement ?? null)) this.close(); }, open ? 100 : 160);
+  }
+  private _focusTrigger(): void { this._triggerSlot.assignedElements().find((element): element is HTMLElement => element instanceof HTMLElement)?.focus(); }
+  private _onKeyDown = (event: KeyboardEvent): void => {
+    if (this.disabled || event.defaultPrevented) return;
+    const menuKey = event.composedPath().includes(this._menu);
+    if (!menuKey && event.composedPath().some(node => node instanceof HTMLElement && (node.isContentEditable || node.matches('input:not([type="button"]),textarea,select,[role="textbox"]')))) return;
+    if (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10') {
+      if (!this.triggers.includes('contextmenu')) return;
+      event.preventDefault(); this.show();
+      this._menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus(); return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    if (!this.open && !this.triggers.some(trigger => trigger !== 'manual')) return;
+    if (!this.open && !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    event.preventDefault(); this.show();
+    const items = [...this._menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+    if (!items.length) return;
+    const index = items.indexOf(this.shadowRoot?.activeElement as HTMLButtonElement);
+    const target = event.key === 'Home' || index < 0 && event.key === 'ArrowDown' ? 0 : event.key === 'End' || index < 0 ? items.length - 1
+      : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[target]?.focus();
   };
 
   private _onDocumentPointerDown = (event: PointerEvent): void => {
@@ -230,15 +288,13 @@ ${GE_MENU_ITEM_STYLES}
   };
 
   private _onDocumentKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') this.close();
+    if (!this.open) return;
+    const focused = this._menu.contains(this.shadowRoot?.activeElement ?? null);
+    if (event.key === 'Escape' || event.key === 'Tab' && focused) {
+      this.close();
+      if (focused) this._focusTrigger();
+    }
   };
-}
-
-function getVisualViewportRect(): { left: number; top: number; width: number; height: number } {
-  const viewport = window.visualViewport;
-  return viewport
-    ? { left: viewport.offsetLeft, top: viewport.offsetTop, width: viewport.width, height: viewport.height }
-    : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
 }
 
 export function defineDropdownComponents(): void {

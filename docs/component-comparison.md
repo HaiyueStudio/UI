@@ -12,7 +12,7 @@
 | --- | --- | --- | --- | --- |
 | Ant Design 6.7.2 | 73 份目录条目 | 2266 | 1148 | 0 |
 | Element Plus 2.14.9 | 82 份目录条目 | 2344 | 601 | 0 |
-| @haiyue/ui 0.4.1 | 87 个 Web 组件子入口 | 见本地清单 | — | — |
+| @haiyue/ui 0.4.1 | 96 个 Web 组件子入口 | 见本地清单 | — | — |
 
 官方目录 [Ant Design](https://ant.design/components/overview/) · [Element Plus](https://element-plus.org/en-US/component/overview.html)
 
@@ -20,77 +20,79 @@
 
 ## 已核对的补充项
 
-### P1 优先补齐
+原优先级清单共 43 项。本次基线有 43 项关联到实现。
 
-| 组件 | 能力 | 判断与建议 | 依据 |
-| --- | --- | --- | --- |
-| Table | 横向列虚拟化与可测量行高 | 现有虚拟表按固定 virtualRowHeight 计算纵向窗口。建议先支持可测量行高，再独立增加列窗口。 | [Element Plus Virtualized Table · estimated-row-height](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/table-v2.md#L303) · [table.virtualRowHeight](../src/table.ts#L590) |
-| Table | 表头和行样式及事件钩子 | 补每行、表头和单元格的 class/props 回调，以及行双击和上下文菜单。 | [Element Plus Table · row-class-name](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/table.md#L274) · [table.columns](../src/table.ts#L458) |
-| Form | 字段触发方式与异步校验防抖 | validateTrigger 已有；补可配置防抖和首条错误策略。 | [Ant Design Form · validateDebounce](https://github.com/ant-design/ant-design/blob/6.7.2/components/form/index.en-US.md#L157) · [form-item.validateTrigger](../src/form-item.ts#L101) |
-| Form | 表单级禁用 | 协调原生控件与表单关联自定义控件的禁用和恢复，继续保留单字段配置。 | [Element Plus Form · disabled](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/form.md#L145) · [form.formElement](../src/form.ts#L130) |
-| Tree | 公开的树节点渲染 | 补节点标题、图标和行内容渲染接口，保留键盘和虚拟化行为。 | [Ant Design Tree · titleRender](https://github.com/ant-design/ant-design/blob/6.7.2/components/tree/index.en-US.md#L78) · [tree.data](../src/tree.ts#L265) |
-| Select | 菜单触底增量加载 | 复用搜索取消语义，在下拉窗口触底时公开加载更多的事件。 | [Element Plus Select · end-reached](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/select.md#L321) · [select.searchProvider](../src/select.ts#L338) |
-| Upload | 粘贴和目录上传 | 补可选粘贴入口及目录相对路径，接入现有队列、校验和取消逻辑。 | [Ant Design Upload · pastable](https://github.com/ant-design/ant-design/blob/6.7.2/components/upload/index.en-US.md#L74) · [upload.selectFiles](../src/upload.ts#L177) |
-| ColorPicker | 独立取色面板 | 把现有取色能力抽为可内联的面板，保留颜色值和主题兼容。 | [Element Plus ColorPickerPanel](https://element-plus.org/en-US/component/color-picker-panel.html) · [color-picker.open](../src/color-picker.ts#L106) |
+### P1 高优先级
 
-### P2 常用扩展
+| 组件 | 能力 | 状态 | 说明 | 依据 |
+| --- | --- | --- | --- | --- |
+| Table | 横向列虚拟化与可测量行高 | 已支持 | virtualColumns 与 estimatedRowHeight 可组合，固定列保持可见。分组表头、合并单元格或非像素列宽使用完整列布局。 | [Element Plus Virtualized Table · estimated-row-height](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/table-v2.md#L303) · [table.virtualColumns](../src/table.ts#L683) |
+| Table | 表头和行样式及事件钩子 | 已支持 | rowProps、headerRowProps、headerCellProps 和 cellProps 支持样式、属性及事件。行双击与上下文菜单各有独立事件。 | [Element Plus Table · row-class-name](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/table.md#L274) · [table.rowProps](../src/table.ts#L510) |
+| Form | 字段触发方式与异步校验防抖 | 已支持 | validateTriggers 支持多个触发方式，validateFirst 可停止在首条错误，直接校验跳过防抖。 | [Ant Design Form · validateDebounce](https://github.com/ant-design/ant-design/blob/6.7.2/components/form/index.en-US.md#L157) · [form-item.validateDebounce](../src/form-item.ts#L121) |
+| Form | 表单级禁用 | 已支持 | 使用原生 fieldset 禁用并排除表单控件，恢复每个字段独立的禁用状态。 | [Element Plus Form · disabled](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/form.md#L145) · [form.disabled](../src/form.ts#L158) |
+| Tree | 公开的树节点渲染 | 已支持 | renderNode、renderTitle 和 renderIcon 保留树节点的选择与键盘语义。 | [Ant Design Tree · titleRender](https://github.com/ant-design/ant-design/blob/6.7.2/components/tree/index.en-US.md#L78) · [tree.renderNode](../src/tree.ts#L289) |
+| Select | 菜单触底增量加载 | 已支持 | 虚拟菜单触底发出 end-reached，事件携带查询、页内条数和可取消信号，重试允许重新触发。 | [Element Plus Select · end-reached](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/select.md#L321) · [select.end-reached](../src/select.ts#L780) |
+| Upload | 粘贴和目录上传 | 已支持 | paste、目录选择和目录拖放共用文件队列，条目及上传请求提供 relativePath。 | [Ant Design Upload · pastable](https://github.com/ant-design/ant-design/blob/6.7.2/components/upload/index.en-US.md#L74) · [upload.directory](../src/upload.ts#L148) |
+| ColorPicker | 独立取色面板 | 已支持 | 独立内联面板与弹出取色器共享表单行为、颜色值和主题。 | [Element Plus ColorPickerPanel](https://element-plus.org/en-US/component/color-picker-panel.html) · [color-picker-panel.presets](../src/internal/color-editor.ts#L237) |
 
-| 组件 | 能力 | 判断与建议 | 依据 |
-| --- | --- | --- | --- |
-| Table | 响应式列与隐藏列 | 新增响应式显隐和显示列配置，保留现有列宽持久化方式。 | [Ant Design Table · responsive](https://github.com/ant-design/ant-design/blob/6.7.2/components/table/index.en-US.md#L216) · [table.columnWidths](../src/table.ts#L497) |
-| Table | 高亮当前行 | 单独提供当前行键和高亮状态，适用于主从视图，独立于多选。 | [Element Plus Table · highlight-current-row](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/table.md#L272) · [table.selectedRowKeys](../src/table.ts#L550) |
-| Form | 值保留与变换 | 补条件卸载后的值保留策略，以及按字段的值归一化。 | [Ant Design Form · preserve](https://github.com/ant-design/ant-design/blob/6.7.2/components/form/index.en-US.md#L84) · [form.createFieldList](../src/form.ts#L169) |
-| Form | 标签网格、对齐与辅助提示 | 补标签宽度、对齐、必填标记和提示插槽。 | [Ant Design Form · labelCol](https://github.com/ant-design/ant-design/blob/6.7.2/components/form/index.en-US.md#L81) · [form.layout](../src/form.ts#L128) |
-| Tree | 批量受控展开 | 补公开 expandedKeys、默认展开和批量展收；现有展开操作以单节点为主。 | [Ant Design Tree · expandedKeys](https://github.com/ant-design/ant-design/blob/6.7.2/components/tree/index.en-US.md#L61) · [tree.expand](../src/tree.ts#L352) |
-| Select | 受控搜索文本与候选排序 | 补 searchValue 和自定义候选排序；现有过滤和远程搜索可复用。 | [Ant Design Select · filterSort](https://github.com/ant-design/ant-design/blob/6.7.2/components/select/index.en-US.md#L83) · [select.filterOption](../src/select.ts#L339) |
-| TreeSelect | 树形候选展开与键盘定位 | 为大数据目录补虚拟窗口和搜索后定位，评估虚拟化与懒加载的组合。 | [Ant Design TreeSelect · virtual](https://github.com/ant-design/ant-design/blob/6.7.2/components/tree-select/index.en-US.md#L99) · [tree-select.loadChildren](../src/tree-select.ts#L162) |
-| DatePicker | 确认式提交与受控面板日期 | 补需要确认的选择流程和当前视图日期的受控属性，用于复杂筛选和预约。 | [Ant Design DatePicker · needConfirm](https://github.com/ant-design/ant-design/blob/6.7.2/components/date-picker/index.en-US.md#L118) · [date-picker.open](../src/internal/date-picker.ts#L223) |
-| DatePicker | 日期单元格渲染 | 支持工作日、节假日和状态提示的可访问自定义单元格。 | [Ant Design DatePicker · cellRender](https://github.com/ant-design/ant-design/blob/6.7.2/components/date-picker/index.en-US.md#L102) · [date-picker.picker](../src/internal/date-picker.ts#L174) |
-| TimeSelect | 离散时段选择 | 复用 Select 与时间规则，提供起止时段、步长和禁用时段。 | [Element Plus TimeSelect · step](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/time-select.md#L69) · [time-picker.minuteStep](../src/time-picker.ts#L183) |
-| Upload | 异步移除确认 | 现有 file-remove 可同步阻止，补 Promise 型 beforeRemove。 | [Element Plus Upload · before-remove](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/upload.md#L127) · [upload.removeFile](../src/upload.ts#L250) |
-| Pagination | 分页布局和可见页数 | 支持自定义分页区域的顺序、页码按钮数量和隐藏单页。 | [Element Plus Pagination · pager-count](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/pagination.md#L76) · [pagination.showSizeChanger](../src/pagination.ts#L33) |
-| Menu | 主题和收起子菜单定位 | 补子菜单触发、打开延迟、折叠后的浮层定位配置。 | [Element Plus Menu · show-timeout](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/menu.md#L91) · [menu.collapsed](../src/menu.ts#L55) |
-| Dropdown | 触发和键盘相关的可配项 | 给现有触发菜单增加 hover、上下文触发和按项保留菜单。 | [Ant Design Dropdown · trigger](https://github.com/ant-design/ant-design/blob/6.7.2/components/dropdown/index.en-US.md#L63) · [dropdown.items](../src/dropdown.ts#L92) |
-| Tooltip / Popover | 受控浮层和定位参数 | 补 Tooltip 受控开关、触发方式及通用偏移和备选位置。 | [Element Plus Tooltip · offset](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/tooltip.md#L173) · [tooltip.placement](../src/tooltip.ts#L153) |
-| ConfigProvider | 作用域浮层容器及统一层级 | 为局部工作区补统一浮层挂载策略和层级配置，保留原有主题和作用域反馈。 | [Ant Design ConfigProvider · getPopupContainer](https://github.com/ant-design/ant-design/blob/6.7.2/components/config-provider/index.en-US.md#L60) · [config-provider.feedback](../src/config-provider.ts#L41) |
-| Modal | 可拖动和可配置尺寸 | 补可选的标题栏拖动及视口约束，继续保留现有确认与键盘焦点管理。 | [Element Plus Dialog · draggable](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/dialog.md#L192) · [modal.width](../src/internal/modal.ts#L132) |
-| Message Box | 带输入校验的 Prompt | 复用反馈服务和 Form，提供输入值、异步校验、取消与确定结果。 | [Element Plus Message · showInput](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/message-box.md#L202) · [config-provider.feedback](../src/config-provider.ts#L41) |
-| ImagePreview | 查看器布局与交互开关 | 补初始缩放、缩放步长及是否循环的配置。 | [Element Plus Image · zoom-rate](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/image.md#L111) · [image-preview.current](../src/image-preview.ts#L18) |
-| Descriptions | 项目语义属性与纵向跨度 | 补每项样式、行跨度等可选能力，继续支持现有列跨度。 | [Element Plus Descriptions · rowspan](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/descriptions.md#L80) · [descriptions.items](../src/descriptions.ts#L65) |
-| Tabs | 带图标和禁用的面板元数据 | 复核项配置的图标及禁用能力；可增加左右区域操作插槽和位置参数。 | [Ant Design Tabs · tabBarExtraContent](https://github.com/ant-design/ant-design/blob/6.7.2/components/tabs/index.en-US.md#L66) · [tabs.options](../src/tabs.ts#L145) |
-| Statistic / Countdown | 可暂停和恢复的倒计时 | 在已有截止时间和结束事件的基础上，按业务需要增加暂停与恢复，并明确墙钟与剩余时长语义。 | [Element Plus Statistic · statistic/countdown](https://element-plus.org/en-US/component/statistic.html) · [countdown.deadline](../src/countdown.ts#L19) |
-| Listy | 结构化和可交互的数据列表 | 复用虚拟列表引擎，补分组、头尾、空状态和选择接口。 | [Ant Design Listy](https://ant.design/components/listy/) · [virtual-list.renderItem](../src/virtual-list.ts#L162) |
-| Page Header | 页面级返回与标题组合 | 复用 Header 与 Breadcrumb，加入返回事件、标题及附加内容的约定。 | [Element Plus Page](https://element-plus.org/en-US/component/page-header.html) · [header.navigationLabel](../src/header.ts#L67) |
-| Layout / Container | 应用布局容器 | 补规范化的主区、侧栏和底部区域，复用 Header、Grid 和 Split。 | [Ant Design Layout](https://ant.design/components/layout/) · [header.sticky](../src/header.ts#L63) |
-| Splitter | 原生多面板和可折叠面板 | 考虑多面板约束、折叠与尺寸恢复。现有 Split 提供二分。 | [Ant Design Splitter · collapsible](https://github.com/ant-design/ant-design/blob/6.7.2/components/splitter/index.en-US.md#L47) · [split.ratio](../src/split.ts#L155) |
+### P2 中优先级
 
-### P3 按需补齐
+| 组件 | 能力 | 状态 | 说明 | 依据 |
+| --- | --- | --- | --- | --- |
+| Table | 响应式列与隐藏列 | 已支持 | 列可指定最小显示宽度或永久隐藏，hiddenColumnKeys 可以动态设置，列宽状态按键保留。 | [Ant Design Table · responsive](https://github.com/ant-design/ant-design/blob/6.7.2/components/table/index.en-US.md#L216) · [table.visibleColumns](../src/table.ts#L529) |
+| Table | 高亮当前行 | 已支持 | highlightCurrentRow 更新 currentRowKey，与多选状态独立。 | [Element Plus Table · highlight-current-row](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/table.md#L272) · [table.currentRowKey](../src/table.ts#L537) |
+| Form | 值保留与变换 | 已支持 | preserve 保留卸载字段，normalizeValue 为校验和提交提供值变换。 | [Ant Design Form · preserve](https://github.com/ant-design/ant-design/blob/6.7.2/components/form/index.en-US.md#L84) · [form-item.normalizeValue](../src/form-item.ts#L128) |
+| Form | 标签网格、对齐与辅助提示 | 已支持 | labelWidth、labelAlign 和 requiredMark 配置标签网格，字段支持 label-hint 和 help 插槽。 | [Ant Design Form · labelCol](https://github.com/ant-design/ant-design/blob/6.7.2/components/form/index.en-US.md#L81) · [form.labelWidth](../src/form.ts#L164) |
+| Tree | 批量受控展开 | 已支持 | expandedKeys、defaultExpandedKeys、expandAll 和 collapseAll，用户变更触发 expand-change。 | [Ant Design Tree · expandedKeys](https://github.com/ant-design/ant-design/blob/6.7.2/components/tree/index.en-US.md#L61) · [tree.expandedKeys](../src/tree.ts#L297) |
+| Select | 受控搜索文本与候选排序 | 已支持 | 用 searchValue 设置搜索词，filterSort 按当前查询比较候选项。 | [Ant Design Select · filterSort](https://github.com/ant-design/ant-design/blob/6.7.2/components/select/index.en-US.md#L83) · [select.searchValue](../src/select.ts#L293) |
+| TreeSelect | 树形候选展开与键盘定位 | 已支持 | virtual 在滚动时挂载可见行，reveal 定位已加载节点，搜索结果仍支持键盘选择。 | [Ant Design TreeSelect · virtual](https://github.com/ant-design/ant-design/blob/6.7.2/components/tree-select/index.en-US.md#L99) · [tree-select.reveal](../src/tree-select.ts#L202) |
+| DatePicker | 确认式提交与受控面板日期 | 已支持 | needConfirm 将选择暂存至确认，viewDate 设置视图并可监听 view-date-change。 | [Ant Design DatePicker · needConfirm](https://github.com/ant-design/ant-design/blob/6.7.2/components/date-picker/index.en-US.md#L118) · [date-picker.needConfirm](../src/internal/date-picker.ts#L199) |
+| DatePicker | 日期单元格渲染 | 已支持 | 渲染日、月、年等单元格，同时保留外层按钮的无障碍名称和交互。 | [Ant Design DatePicker · cellRender](https://github.com/ant-design/ant-design/blob/6.7.2/components/date-picker/index.en-US.md#L102) · [date-picker.renderCell](../src/internal/date-picker.ts#L203) |
+| TimeSelect | 离散时段选择 | 已支持 | 独立时段控件支持起止、步长、范围和自定义禁用规则。当前值被新规则排除时清空。 | [Element Plus TimeSelect · step](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/time-select.md#L69) · [time-select.step](../src/time-select.ts#L31) |
+| Upload | 异步移除确认 | 已支持 | 界面及 requestRemoveFile 运行可取消的 beforeRemove，removeFile 保留同步接口。 | [Element Plus Upload · before-remove](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/upload.md#L127) · [upload.requestRemoveFile](../src/upload.ts#L323) |
+| Pagination | 分页布局和可见页数 | 已支持 | 可调整区域顺序、可见页码数和单页隐藏。 | [Element Plus Pagination · pager-count](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/pagination.md#L76) · [pagination.layout](../src/pagination.ts#L40) |
+| Menu | 主题和收起子菜单定位 | 已支持 | 支持主题、悬停触发、开关延迟、弹出位置和偏移。 | [Element Plus Menu · show-timeout](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/menu.md#L91) · [menu.popupPlacement](../src/menu.ts#L69) |
+| Dropdown | 触发和键盘相关的可配项 | 已支持 | 点击、悬停和右键可组合，菜单支持方向键，条目可保持打开。 | [Ant Design Dropdown · trigger](https://github.com/ant-design/ant-design/blob/6.7.2/components/dropdown/index.en-US.md#L63) · [dropdown.triggers](../src/dropdown.ts#L151) |
+| Tooltip / Popover | 受控浮层和定位参数 | 已支持 | Tooltip 提供受控开关和多种触发，Tooltip 和 Popover 均支持偏移及备选位置。 | [Element Plus Tooltip · offset](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/tooltip.md#L173) · [tooltip.fallbackPlacements](../src/tooltip.ts#L183) |
+| ConfigProvider | 作用域浮层容器及统一层级 | 已支持 | 反馈可挂载到指定容器，锚定浮层使用同一容器的定位边界，popupZIndex 提供作用域层级令牌。 | [Ant Design ConfigProvider · getPopupContainer](https://github.com/ant-design/ant-design/blob/6.7.2/components/config-provider/index.en-US.md#L60) · [config-provider.popupContainer](../src/config-provider.ts#L252) |
+| Modal | 可拖动和可配置尺寸 | 已支持 | 鼠标和方向键可以移动标题栏，并受视口和最大尺寸约束。 | [Element Plus Dialog · draggable](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/dialog.md#L192) · [modal.draggable](../src/internal/modal.ts#L161) |
+| Message Box | 带输入校验的 Prompt | 已支持 | feedback.prompt 支持初始值、异步校验、取消，以及带接受状态的结果。 | [Element Plus Message · showInput](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/message-box.md#L202) · [config-provider.prompt](../src/config-provider.ts#L36) |
+| ImagePreview | 查看器布局与交互开关 | 已支持 | 可调整初始缩放、步长、循环、滚轮、遮罩和工具栏位置。 | [Element Plus Image · zoom-rate](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/image.md#L111) · [image-preview.initialZoom](../src/image-preview.ts#L23) |
+| Descriptions | 项目语义属性与纵向跨度 | 已支持 | 每项可配置行列跨度、语义标签与值的类名、对齐和样式。 | [Element Plus Descriptions · rowspan](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/descriptions.md#L80) · [descriptions.rowSpan](../src/descriptions.ts#L11) |
+| Tabs | 带图标和禁用的面板元数据 | 已支持 | 选项支持图标与禁用，标签栏支持首尾操作插槽及位置配置。 | [Ant Design Tabs · tabBarExtraContent](https://github.com/ant-design/ant-design/blob/6.7.2/components/tabs/index.en-US.md#L66) · [tabs.icon](../src/tabs.ts#L5) |
+| Statistic / Countdown | 可暂停和恢复的倒计时 | 已支持 | 暂停冻结剩余时长，恢复时用冻结时长重设墙钟截止时间。 | [Element Plus Statistic · statistic/countdown](https://element-plus.org/en-US/component/statistic.html) · [countdown.pause](../src/countdown.ts#L28) |
+| Listy | 结构化和可交互的数据列表 | 已支持 | 虚拟列表支持分组、头尾、空态、单选或多选及滚动边界事件。 | [Ant Design Listy](https://ant.design/components/listy/) · [listy.items](../src/listy.ts#L57) |
+| Page Header | 页面级返回与标题组合 | 已支持 | 页面级标题、副标题、面包屑和操作插槽，并发出 back 事件。 | [Element Plus Page](https://element-plus.org/en-US/component/page-header.html) · [page-header.heading](../src/page-header.ts#L46) |
+| Layout / Container | 应用布局容器 | 已支持 | 独立布局提供页眉、主区、侧栏和页脚语义，可配置侧栏方向和宽度。 | [Ant Design Layout](https://ant.design/components/layout/) · [layout.asidePosition](../src/layout.ts#L37) |
+| Splitter | 原生多面板和可折叠面板 | 已支持 | 多面板可独立约束尺寸，支持指针与键盘调整、折叠和恢复。 | [Ant Design Splitter · collapsible](https://github.com/ant-design/ant-design/blob/6.7.2/components/splitter/index.en-US.md#L47) · [splitter.sizes](../src/splitter.ts#L52) |
 
-| 组件 | 能力 | 判断与建议 | 依据 |
-| --- | --- | --- | --- |
-| ColorPicker | 渐变色和数值通道 | 参考 Ant Design 渐变模式，按业务需要再加入 HSV/HSB。 | [Ant Design ColorPicker · mode](https://github.com/ant-design/ant-design/blob/6.7.2/components/color-picker/index.en-US.md#L58) · [color-picker.format](../src/color-picker.ts#L102) |
-| Calendar | 周数和可见范围 | 补可选周数列及可导航范围，已支持年月视图和自定义头部。 | [Ant Design Calendar · showWeek](https://github.com/ant-design/ant-design/blob/6.7.2/components/calendar/index.en-US.md#L52) · [calendar.mode](../src/calendar.ts#L65) |
-| Transfer | 长列表分页及单向模式 | 考虑单向模式和分页；已有受控勾选、过滤、排序和页脚。 | [Ant Design Transfer · oneWay](https://github.com/ant-design/ant-design/blob/6.7.2/components/transfer/index.en-US.md#L55) · [transfer.checkedKeys](../src/transfer.ts#L80) |
-| Carousel | 手动触发、轮播进度和切换效果 | 补切换动效策略和自定义活动进度；拖拽、循环和自定义指示器已有。 | [Ant Design Carousel · effect](https://github.com/ant-design/ant-design/blob/6.7.2/components/carousel/index.en-US.md#L47) · [carousel.indicatorRenderer](../src/carousel.ts#L178) |
-| Badge | 自定义角标内容 | 考虑公开 rich badge 插槽和可复用计数格式。 | [Ant Design Badge · count](https://github.com/ant-design/ant-design/blob/6.7.2/components/badge/index.en-US.md#L46) · [badge.count](../src/badge.ts#L83) |
-| Progress | 多段进度及目标线 | 补成功子段与多段表现，现有进度支持线形、圆形和不确定状态。 | [Ant Design Progress · success](https://github.com/ant-design/ant-design/blob/6.7.2/components/progress/index.en-US.md#L56) · [progress.percent](../src/progress.ts#L44) |
-| Tour | 自定义进度指示和步骤标记 | 已有遮罩和滚动定位；可补指示器渲染及步骤按钮定制。 | [Ant Design Tour · indicatorsRender](https://github.com/ant-design/ant-design/blob/6.7.2/components/tour/index.en-US.md#L53) · [tour.steps](../src/tour.ts#L102) |
-| Typography | 编辑、复制、截断和展开 | 主题字体与 Portable Text 已存在，Web 可先独立补截断和复制。 | [Ant Design Typography · ellipsis](https://github.com/ant-design/ant-design/blob/6.7.2/components/typography/index.en-US.md#L49) |
-| FloatButton / Backtop | 悬浮操作与指定容器回顶 | 按产品需要增加轻量组件，复用按钮、滚动容器和 Affix。 | [Element Plus Backtop · target](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/backtop.md#L36) · [scrollbar.scrollTo](../src/scrollbar.ts#L99) |
+### P3 低优先级
 
-### 当前已有的关键能力
+| 组件 | 能力 | 状态 | 说明 | 依据 |
+| --- | --- | --- | --- | --- |
+| ColorPicker | 渐变色和数值通道 | 已支持 | 支持带角度及位置的线性渐变、HSV 数值和透明度。通过 displayFormat 读取和设置扩展颜色格式。 | [Ant Design ColorPicker · mode](https://github.com/ant-design/ant-design/blob/6.7.2/components/color-picker/index.en-US.md#L58) · [color-picker-panel.gradientStops](../src/internal/color-editor.ts#L227) |
+| Calendar | 周数和可见范围 | 已支持 | 支持 ISO 周数，以及月和年视图可导航的日期范围。 | [Ant Design Calendar · showWeek](https://github.com/ant-design/ant-design/blob/6.7.2/components/calendar/index.en-US.md#L52) · [calendar.validRange](../src/calendar.ts#L78) |
+| Transfer | 长列表分页及单向模式 | 已支持 | 候选和目标分页，选中键可跨页保留。单向模式可批量移入并逐项移除。 | [Ant Design Transfer · oneWay](https://github.com/ant-design/ant-design/blob/6.7.2/components/transfer/index.en-US.md#L55) · [transfer.pageSize](../src/transfer.ts#L96) |
+| Carousel | 手动触发、轮播进度和切换效果 | 已支持 | 支持滑动、淡入和无动效，指示器触发可配置，并支持自定义自动轮播进度。 | [Ant Design Carousel · effect](https://github.com/ant-design/ant-design/blob/6.7.2/components/carousel/index.en-US.md#L47) · [carousel.effect](../src/carousel.ts#L196) |
+| Badge | 自定义角标内容 | 已支持 | badge 插槽呈现富内容，formatCount 定制数字与溢出文案。 | [Ant Design Badge · count](https://github.com/ant-design/ant-design/blob/6.7.2/components/badge/index.en-US.md#L46) · [badge.formatCount](../src/badge.ts#L102) |
+| Progress | 多段进度及目标线 | 已支持 | 为线形和圆形进度显示成功子段、彩色区段及目标标记。 | [Ant Design Progress · success](https://github.com/ant-design/ant-design/blob/6.7.2/components/progress/index.en-US.md#L56) · [progress.segments](../src/progress.ts#L69) |
+| Tour | 自定义进度指示和步骤标记 | 已支持 | 自定义进度和按钮内容，支持步骤标记及每步禁用按钮。 | [Ant Design Tour · indicatorsRender](https://github.com/ant-design/ant-design/blob/6.7.2/components/tour/index.en-US.md#L53) · [tour.indicatorsRenderer](../src/tour.ts#L141) |
+| Typography | 编辑、复制、截断和展开 | 已支持 | 提供文本编辑、系统剪贴板复制、按行截断和展开。 | [Ant Design Typography · ellipsis](https://github.com/ant-design/ant-design/blob/6.7.2/components/typography/index.en-US.md#L49) · [typography.copy](../src/typography.ts#L107) |
+| FloatButton / Backtop | 悬浮操作与指定容器回顶 | 已支持 | 悬浮操作支持分组，独立 Backtop 支持指定容器、显示阈值和滚动方式。 | [Element Plus Backtop · target](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/backtop.md#L36) · [backtop.scrollToTop](../src/internal/float-action.ts#L53) |
 
-| 组件 | 能力 | 判断与建议 | 依据 |
-| --- | --- | --- | --- |
-| Table | 滚动定位及渲染控制 | 已有按键定位、列宽调整、溢出提示、树形数据、合并单元格和虚拟行。 | [Element Plus Virtualized Table · scrollToRow](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/table-v2.md#L364) · [table.scrollToRow](../src/table.ts#L633) |
-| Table | 取消旧查询及原子提交 | 已有 dataProvider、AbortSignal、乱序保护、行和总数一起提交及 reload。 | [table.dataProvider](../src/table.ts#L481) |
-| Form | 字段级重置和范围校验 | 已有 resetFields、递归和静默校验、仅校验已修改字段及首错滚动。 | [Element Plus Form · resetFields](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/form.md#L167) · [form.resetFields](../src/form.ts#L450) |
-| Tree | 拖拽与懒加载 | 已有编辑拖拽、过滤、懒加载、勾选和节点定位。 | [Ant Design Tree · draggable](https://github.com/ant-design/ant-design/blob/6.7.2/components/tree/index.en-US.md#L60) · [tree.allowDrag](../src/tree.ts#L304) |
-| Select / TreeSelect | 搜索防抖、重试和下拉页脚 | 已有 searchDebounce、searchProvider、retrySearch 和 popup-footer。 | [Element Plus Select · debounce](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/select.md#L227) · [select.searchDebounce](../src/select.ts#L341) |
-| DatePicker | 独立面板与动态日期限制 | 已有 DatePickerPanel、范围动态限制及日期时间禁用规则。 | [Element Plus DatePickerPanel](https://element-plus.org/en-US/component/date-picker-panel.html) · [date-picker.disabledDate](../src/internal/date-picker.ts#L207) |
-| Upload | 手动上传、取消与并发 | 已有手动上传、进度、并发限制、取消、预览及重试。 | [Element Plus Upload · auto-upload](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/upload.md#L130) · [upload.maxConcurrent](../src/upload.ts#L144) |
-| Avatar Group | 受控直显数量、间距和分隔 | 已有分组尺寸、+N、正负间距和分隔描边。 | [Ant Design Avatar · max](https://github.com/ant-design/ant-design/blob/6.7.2/components/avatar/index.en-US.md#L53) · [avatar-group.gap](../src/internal/avatar.ts#L195) |
-| Scrollbar | 滚动定位与触底加载 | 已有 scrollTo、scrollToEnd、loadMore、重试及结束状态。 | [Element Plus Scrollbar · end-reached](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/scrollbar.md#L132) · [scrollbar.loadMore](../src/scrollbar.ts#L89) |
+### 原有的关键能力
+
+| 组件 | 能力 | 状态 | 说明 | 依据 |
+| --- | --- | --- | --- | --- |
+| Table | 滚动定位及渲染控制 | 已支持 | 已有按键定位、列宽调整、溢出提示、树形数据、合并单元格和虚拟行。 | [Element Plus Virtualized Table · scrollToRow](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/table-v2.md#L364) · [table.scrollToRow](../src/table.ts#L726) |
+| Table | 取消旧查询及原子提交 | 已支持 | 已有 dataProvider、AbortSignal、乱序保护、行和总数一起提交及 reload。 | [table.dataProvider](../src/table.ts#L569) |
+| Form | 字段级重置和范围校验 | 已支持 | 已有 resetFields、递归和静默校验、仅校验已修改字段及首错滚动。 | [Element Plus Form · resetFields](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/form.md#L167) · [form.resetFields](../src/form.ts#L492) |
+| Tree | 拖拽与懒加载 | 已支持 | 已有编辑拖拽、过滤、懒加载、勾选和节点定位。 | [Ant Design Tree · draggable](https://github.com/ant-design/ant-design/blob/6.7.2/components/tree/index.en-US.md#L60) · [tree.allowDrag](../src/tree.ts#L368) |
+| Select / TreeSelect | 搜索防抖、重试和下拉页脚 | 已支持 | 已有 searchDebounce、searchProvider、retrySearch 和 popup-footer。 | [Element Plus Select · debounce](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/select.md#L227) · [select.searchDebounce](../src/select.ts#L361) |
+| DatePicker | 独立面板与动态日期限制 | 已支持 | 已有 DatePickerPanel、范围动态限制及日期时间禁用规则。 | [Element Plus DatePickerPanel](https://element-plus.org/en-US/component/date-picker-panel.html) · [date-picker.disabledDate](../src/internal/date-picker.ts#L228) |
+| Upload | 手动上传、取消与并发 | 已支持 | 已有手动上传、进度、并发限制、取消、预览及重试。 | [Element Plus Upload · auto-upload](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/upload.md#L130) · [upload.maxConcurrent](../src/upload.ts#L158) |
+| Avatar Group | 受控直显数量、间距和分隔 | 已支持 | 已有分组尺寸、+N、正负间距和分隔描边。 | [Ant Design Avatar · max](https://github.com/ant-design/ant-design/blob/6.7.2/components/avatar/index.en-US.md#L53) · [avatar-group.gap](../src/internal/avatar.ts#L195) |
+| Scrollbar | 滚动定位与触底加载 | 已支持 | 已有 scrollTo、scrollToEnd、loadMore、重试及结束状态。 | [Element Plus Scrollbar · end-reached](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/scrollbar.md#L132) · [scrollbar.loadMore](../src/scrollbar.ts#L89) |
 
 ## 逐组件目录
 
@@ -126,16 +128,16 @@
 | [Dropdown](https://ant.design/components/dropdown/) | `hy-dropdown` | 对应 | 17 / 22 | — |
 | [Empty](https://ant.design/components/empty/) | `hy-empty` | 对应 | 5 / 7 | — |
 | [Flex](https://ant.design/components/flex/) | `hy-space` | 部分 | 8 / 6 | Space 可组合常用 Flex 排列，子项 grow/shrink/basis 目前使用 CSS。 |
-| [FloatButton](https://ant.design/components/float-button/) | — | 缺组件 | 26 / 18 | 悬浮操作、分组及回到顶部。 |
+| [FloatButton](https://ant.design/components/float-button/) | `hy-float-button`、`hy-backtop` | 对应 | 26 / 18 | — |
 | [Form](https://ant.design/components/form/) | `hy-form`、`hy-form-item` | 对应 | 91 / 45 | — |
 | [Grid](https://ant.design/components/grid/) | `hy-grid` | 对应 | 17 / 13 | — |
 | [Icon](https://ant.design/components/icon/) | `hy-button`、`hy-input` | 组合 | 16 / 5 | Web 组件通过插槽使用 SVG，Portable UI 提供矢量图标语义。 |
 | [Image](https://ant.design/components/image/) | `hy-image`、`hy-image-preview` | 对应 | 65 / 18 | — |
 | [Input](https://ant.design/components/input/) | `hy-input`、`hy-input-otp` | 对应 | 61 / 31 | — |
 | [InputNumber](https://ant.design/components/input-number/) | `hy-input-number` | 对应 | 37 / 23 | — |
-| [Layout](https://ant.design/components/layout/) | `hy-header`、`hy-grid`、`hy-split` | 组合 | 15 / 13 | 待补完整容器集合。 |
+| [Layout](https://ant.design/components/layout/) | `hy-layout`、`hy-header`、`hy-grid`、`hy-splitter` | 对应 | 15 / 13 | — |
 | [List](https://ant.design/components/list/) | `hy-virtual-list` | 参考 | 32 / 17 | Ant Design 已弃用 List。 |
-| [Listy](https://ant.design/components/listy/) | `hy-virtual-list` | 部分 | 19 / 11 | 已有虚拟列表，分组、滚动边界、可选列表等逐项对照。 |
+| [Listy](https://ant.design/components/listy/) | `hy-listy`、`hy-virtual-list` | 对应 | 19 / 11 | — |
 | [Masonry](https://ant.design/components/masonry/) | `hy-masonry` | 对应 | 13 / 7 | — |
 | [Mentions](https://ant.design/components/mentions/) | `hy-mentions` | 对应 | 39 / 17 | — |
 | [Menu](https://ant.design/components/menu/) | `hy-menu` | 对应 | 45 / 19 | — |
@@ -156,7 +158,7 @@
 | [Slider](https://ant.design/components/slider/) | `hy-range` | 对应 | 35 / 16 | — |
 | [Space](https://ant.design/components/space/) | `hy-space` | 对应 | 16 / 16 | — |
 | [Spin](https://ant.design/components/spin/) | `hy-spin` | 对应 | 11 / 11 | — |
-| [Splitter](https://ant.design/components/splitter/) | `hy-split` | 部分 | 22 / 15 | 现有二分栏，多个面板可嵌套，内建多面板待补。 |
+| [Splitter](https://ant.design/components/splitter/) | `hy-splitter`、`hy-split` | 对应 | 22 / 15 | — |
 | [Statistic](https://ant.design/components/statistic/) | `hy-statistic`、`hy-countdown` | 对应 | 29 / 8 | — |
 | [Steps](https://ant.design/components/steps/) | `hy-steps` | 对应 | 26 / 22 | — |
 | [Switch](https://ant.design/components/switch/) | `hy-switch` | 对应 | 15 / 8 | — |
@@ -170,7 +172,7 @@
 | [Transfer](https://ant.design/components/transfer/) | `hy-transfer` | 对应 | 32 / 14 | — |
 | [Tree](https://ant.design/components/tree/) | `hy-tree` | 对应 | 56 / 20 | — |
 | [TreeSelect](https://ant.design/components/tree-select/) | `hy-tree-select` | 对应 | 85 / 15 | — |
-| [Typography](https://ant.design/components/typography/) | — | 缺组件 | 79 / 16 | 主题已有字体令牌，编辑、复制和折叠省略等交互待补。 |
+| [Typography](https://ant.design/components/typography/) | `hy-typography` | 对应 | 79 / 16 | — |
 | [Upload](https://ant.design/components/upload/) | `hy-upload` | 对应 | 53 / 25 | — |
 | [Watermark](https://ant.design/components/watermark/) | `hy-watermark` | 对应 | 19 / 6 | — |
 
@@ -183,7 +185,7 @@
 | [Anchor](https://element-plus.org/en-US/component/anchor.html) | `hy-anchor` | 对应 | 16 / 6 | — |
 | [Autocomplete](https://element-plus.org/en-US/component/autocomplete.html) | `hy-auto-complete` | 对应 | 51 / 5 | — |
 | [Avatar](https://element-plus.org/en-US/component/avatar.html) | `hy-avatar`、`hy-avatar-group` | 对应 | 20 / 5 | — |
-| [Backtop](https://element-plus.org/en-US/component/backtop.html) | `hy-affix` | 组合 | 6 / 2 | Affix + 原生滚动，可封装专用入口。 |
+| [Backtop](https://element-plus.org/en-US/component/backtop.html) | `hy-backtop`、`hy-float-button` | 对应 | 6 / 2 | — |
 | [Badge](https://element-plus.org/en-US/component/badge.html) | `hy-badge` | 对应 | 12 / 5 | — |
 | [Border](https://element-plus.org/en-US/component/border.html) | — | 样式 | 0 / 3 | 边框、圆角和阴影由主题 CSS 变量承担。 |
 | [Breadcrumb](https://element-plus.org/en-US/component/breadcrumb.html) | `hy-breadcrumb` | 对应 | 6 / 2 | — |
@@ -196,9 +198,9 @@
 | [Collapse](https://element-plus.org/en-US/component/collapse.html) | `hy-collapse` | 对应 | 16 / 6 | — |
 | [Color](https://element-plus.org/en-US/component/color.html) | — | 样式 | 0 / 0 | 主题色板与语义变量。 |
 | [ColorPicker](https://element-plus.org/en-US/component/color-picker.html) | `hy-color-picker` | 对应 | 29 / 4 | — |
-| [ColorPickerPanel](https://element-plus.org/en-US/component/color-picker-panel.html) | `hy-color-picker` | 部分 | 13 / 5 | 已有弹出取色器，内联面板待补。 |
+| [ColorPickerPanel](https://element-plus.org/en-US/component/color-picker-panel.html) | `hy-color-picker-panel`、`hy-color-picker` | 对应 | 13 / 5 | — |
 | [Config Provider](https://element-plus.org/en-US/component/config-provider.html) | `hy-config-provider` | 对应 | 37 / 8 | — |
-| [Container](https://element-plus.org/en-US/component/container.html) | `hy-header`、`hy-grid`、`hy-split` | 组合 | 9 / 8 | 已有页头、栅格和分栏，布局容器集合待补。 |
+| [Container](https://element-plus.org/en-US/component/container.html) | `hy-layout`、`hy-header`、`hy-grid`、`hy-splitter` | 对应 | 9 / 8 | — |
 | [DatePicker](https://element-plus.org/en-US/component/date-picker.html) | `hy-date-picker`、`hy-date-picker-panel` | 对应 | 54 / 13 | — |
 | [DatePickerPanel](https://element-plus.org/en-US/component/date-picker-panel.html) | `hy-date-picker-panel` | 对应 | 27 / 4 | — |
 | [DateTimePicker](https://element-plus.org/en-US/component/datetime-picker.html) | `hy-date-picker` | 对应 | 57 / 7 | 使用 picker="datetime"。 |
@@ -222,9 +224,9 @@
 | [Mention](https://element-plus.org/en-US/component/mention.html) | `hy-mentions` | 对应 | 28 / 8 | — |
 | [Menu](https://element-plus.org/en-US/component/menu.html) | `hy-menu` | 对应 | 52 / 5 | — |
 | [Message](https://element-plus.org/en-US/component/message.html) | `hy-toast` | 对应 | 15 / 7 | — |
-| [Message](https://element-plus.org/en-US/component/message-box.html) | `hy-config-provider`、`hy-modal` | 部分 | 42 / 11 | 已有作用域确认，输入型 Prompt 待补。 |
+| [Message](https://element-plus.org/en-US/component/message-box.html) | `hy-config-provider`、`hy-modal` | 对应 | 42 / 11 | 作用域反馈提供 confirm 和 prompt。 |
 | [Notification](https://element-plus.org/en-US/component/notification.html) | `hy-notification` | 对应 | 18 / 8 | — |
-| [Page](https://element-plus.org/en-US/component/page-header.html) | `hy-header`、`hy-breadcrumb` | 部分 | 10 / 7 | 已有站点页头，页内返回区模板待补。 |
+| [Page](https://element-plus.org/en-US/component/page-header.html) | `hy-page-header`、`hy-breadcrumb` | 对应 | 10 / 7 | — |
 | [Pagination](https://element-plus.org/en-US/component/pagination.html) | `hy-pagination` | 对应 | 28 / 6 | — |
 | [Popconfirm](https://element-plus.org/en-US/component/popconfirm.html) | `hy-popconfirm` | 对应 | 20 / 4 | — |
 | [Popover](https://element-plus.org/en-US/component/popover.html) | `hy-popover` | 对应 | 34 / 6 | — |
@@ -239,17 +241,17 @@
 | [Skeleton](https://element-plus.org/en-US/component/skeleton.html) | `hy-skeleton` | 对应 | 8 / 9 | — |
 | [Slider](https://element-plus.org/en-US/component/slider.html) | `hy-range` | 对应 | 27 / 9 | — |
 | [Space](https://element-plus.org/en-US/component/space.html) | `hy-space` | 对应 | 11 / 10 | — |
-| [Splitter](https://element-plus.org/en-US/component/splitter.html) | `hy-split` | 部分 | 16 / 6 | 现有二分栏，多个面板可嵌套，内建多面板待补。 |
+| [Splitter](https://element-plus.org/en-US/component/splitter.html) | `hy-splitter`、`hy-split` | 对应 | 16 / 6 | — |
 | [Statistic](https://element-plus.org/en-US/component/statistic.html) | `hy-statistic`、`hy-countdown` | 对应 | 25 / 3 | — |
 | [Steps](https://element-plus.org/en-US/component/steps.html) | `hy-steps` | 对应 | 16 / 7 | — |
 | [Switch](https://element-plus.org/en-US/component/switch.html) | `hy-switch` | 对应 | 30 / 10 | — |
 | [Table](https://element-plus.org/en-US/component/table.html) | `hy-table` | 对应 | 116 / 25 | — |
-| [Virtualized Table](https://element-plus.org/en-US/component/table-v2.html) | `hy-table` | 部分 | 65 / 23 | 已有固定行高虚拟化，动态行高与横向窗口化待补。 |
+| [Virtualized Table](https://element-plus.org/en-US/component/table-v2.html) | `hy-table` | 对应 | 65 / 23 | 支持可测量行高和横向列窗口，分组表头或合并单元格使用完整列布局。 |
 | [Tabs](https://element-plus.org/en-US/component/tabs.html) | `hy-tabs` | 对应 | 33 / 9 | — |
 | [Tag](https://element-plus.org/en-US/component/tag.html) | `hy-tag` | 对应 | 16 / 7 | — |
 | [Text](https://element-plus.org/en-US/component/text.html) | — | 组合 | 7 / 5 | 原生文本元素与主题 CSS，Portable UI 有独立 Text 语义。 |
 | [TimePicker](https://element-plus.org/en-US/component/time-picker.html) | `hy-time-picker` | 对应 | 43 / 3 | — |
-| [TimeSelect](https://element-plus.org/en-US/component/time-select.html) | `hy-time-picker`、`hy-select` | 部分 | 27 / 3 | 可组合固定选项，专用时段选择待补。 |
+| [TimeSelect](https://element-plus.org/en-US/component/time-select.html) | `hy-time-select`、`hy-time-picker` | 对应 | 27 / 3 | — |
 | [Timeline](https://element-plus.org/en-US/component/timeline.html) | `hy-timeline` | 对应 | 14 / 6 | — |
 | [Tooltip](https://element-plus.org/en-US/component/tooltip.html) | `hy-tooltip` | 对应 | 40 / 10 | — |
 | [Tour](https://element-plus.org/en-US/component/tour.html) | `hy-tour` | 对应 | 36 / 6 | — |
@@ -257,7 +259,7 @@
 | [Tree](https://element-plus.org/en-US/component/tree.html) | `hy-tree` | 对应 | 64 / 12 | — |
 | [TreeSelect](https://element-plus.org/en-US/component/tree-select.html) | `hy-tree-select` | 对应 | 26 / 8 | — |
 | [Virtualized Tree](https://element-plus.org/en-US/component/tree-v2.html) | `hy-tree` | 对应 | 50 / 8 | 已有树节点虚拟化。 |
-| [Typography](https://element-plus.org/en-US/component/typography.html) | — | 缺组件 | 0 / 3 | 主题已有字体令牌，编辑、复制和折叠省略等交互待补。 |
+| [Typography](https://element-plus.org/en-US/component/typography.html) | `hy-typography` | 对应 | 0 / 3 | — |
 | [Upload](https://element-plus.org/en-US/component/upload.html) | `hy-upload` | 对应 | 36 / 10 | — |
 | [Watermark](https://element-plus.org/en-US/component/watermark.html) | `hy-watermark` | 对应 | 18 / 4 | — |
 
@@ -398,11 +400,11 @@
 
 #### Calendar · calendar
 
-[官方文档](https://ant.design/components/calendar/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/calendar/index.en-US.md) · 同名项 3
+[官方文档](https://ant.design/components/calendar/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/calendar/index.en-US.md) · 同名项 5
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API | 属性 | `cellRender`、`classNames`、~~`dateFullCellRender`~~、`fullCellRender`、`defaultValue`、**`disabledDate`**、`fullscreen`、`showWeek`、`styles`、`headerRender`、`locale`、**`mode`**、`validRange`、**`value`** |
+| API | 属性 | `cellRender`、`classNames`、~~`dateFullCellRender`~~、`fullCellRender`、`defaultValue`、**`disabledDate`**、`fullscreen`、**`showWeek`**、`styles`、`headerRender`、`locale`、**`mode`**、**`validRange`**、**`value`** |
 | API | 事件 | `onChange`、`onPanelChange`、`onSelect` |
 
 示例 `basic`、`notice-calendar`、`event-range`、`card`、`select`、`lunar`、`week`、`customize-header`、`style-class`、`component-token`、`_semantic`
@@ -422,11 +424,11 @@
 
 #### Carousel · carousel
 
-[官方文档](https://ant.design/components/carousel/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/carousel/index.en-US.md) · 同名项 3
+[官方文档](https://ant.design/components/carousel/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/carousel/index.en-US.md) · 同名项 4
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API | 属性 | `arrows`、**`autoplay`**、`autoplaySpeed`、`adaptiveHeight`、`dotPlacement`、~~`dotPosition`~~、`dots`、**`draggable`**、`fade`、`infinite`、`speed`、`easing`、`effect`、`afterChange`、`beforeChange`、`waitForAnimate` |
+| API | 属性 | `arrows`、**`autoplay`**、`autoplaySpeed`、`adaptiveHeight`、`dotPlacement`、~~`dotPosition`~~、`dots`、**`draggable`**、`fade`、`infinite`、`speed`、`easing`、**`effect`**、`afterChange`、`beforeChange`、`waitForAnimate` |
 | Methods | 方法 | `goTo(slideNumber, dontAnimate)`、**`next()`**、`prev()` |
 
 示例 `basic`、`placement`、`autoplay`、`fade`、`arrows`、`dot-duration`、`component-token`
@@ -475,11 +477,11 @@
 
 #### ColorPicker · color-picker
 
-[官方文档](https://ant.design/components/color-picker/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/color-picker/index.en-US.md) · 同名项 6
+[官方文档](https://ant.design/components/color-picker/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/color-picker/index.en-US.md) · 同名项 7
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API | 属性 | `allowClear`、`arrow`、`children`、`classNames`、`defaultValue`、`defaultFormat`、**`disabled`**、`disabledAlpha`、`disabledFormat`、~~`destroyTooltipOnHide`~~、`destroyOnHidden`、**`format`**、`mode`、**`open`**、**`presets`**、`placement`、`panelRender`、`showText`、`size`、`styles`、**`trigger`**、**`value`** |
+| API | 属性 | `allowClear`、`arrow`、`children`、`classNames`、`defaultValue`、`defaultFormat`、**`disabled`**、`disabledAlpha`、`disabledFormat`、~~`destroyTooltipOnHide`~~、`destroyOnHidden`、**`format`**、**`mode`**、**`open`**、**`presets`**、`placement`、`panelRender`、`showText`、`size`、`styles`、**`trigger`**、**`value`** |
 | API | 事件 | `onChange`、`onChangeComplete`、`onFormatChange`、`onOpenChange`、`onClear` |
 | API / Color | 属性 | `toCssString`、`toHex`、`toHexString`、`toHsb`、`toHsbString`、`toRgb`、`toRgbString` |
 
@@ -499,11 +501,11 @@
 
 #### DatePicker · date-picker
 
-[官方文档](https://ant.design/components/date-picker/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/date-picker/index.en-US.md) · 同名项 25
+[官方文档](https://ant.design/components/date-picker/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/date-picker/index.en-US.md) · 同名项 26
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Common API | 属性 | `allowClear`、~~`bordered`~~、`className`、`classNames`、`dateRender`、`cellRender`、`components`、`defaultOpen`、**`disabled`**、**`disabledDate`**、~~`dropdownClassName`~~、`format`、`order`、~~`popupClassName`~~、`preserveInvalidOnBlur`、`getPopupContainer`、`inputReadOnly`、**`locale`**、`minDate`、`maxDate`、`mode`、`needConfirm`、`nextIcon`、**`open`**、`panelRender`、**`picker`**、**`placeholder`**、`placement`、~~`popupStyle`~~、`prefix`、**`presets`**、`prevIcon`、`previewValue`、`size`、`status`、`style`、`styles`、`suffix`、~~`suffixIcon`~~、`superNextIcon`、`superPrevIcon`、`clearIcon`、`variant` |
+| API / Common API | 属性 | `allowClear`、~~`bordered`~~、`className`、`classNames`、`dateRender`、`cellRender`、`components`、`defaultOpen`、**`disabled`**、**`disabledDate`**、~~`dropdownClassName`~~、`format`、`order`、~~`popupClassName`~~、`preserveInvalidOnBlur`、`getPopupContainer`、`inputReadOnly`、**`locale`**、`minDate`、`maxDate`、`mode`、**`needConfirm`**、`nextIcon`、**`open`**、`panelRender`、**`picker`**、**`placeholder`**、`placement`、~~`popupStyle`~~、`prefix`、**`presets`**、`prevIcon`、`previewValue`、`size`、`status`、`style`、`styles`、`suffix`、~~`suffixIcon`~~、`superNextIcon`、`superPrevIcon`、`clearIcon`、`variant` |
 | API / Common API | 事件 | `onClear`、`onOpenChange`、`onPanelChange`、~~`onSelect`~~ |
 | API / Components | 属性 | `nowButton`、`okButton` |
 | API / AllowClearConfig | 属性 | `clearIcon`、**`disabled`**、**`label`**、`tabIndex` |
@@ -525,12 +527,12 @@
 
 #### Descriptions · descriptions
 
-[官方文档](https://ant.design/components/descriptions/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/descriptions/index.en-US.md) · 同名项 8
+[官方文档](https://ant.design/components/descriptions/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/descriptions/index.en-US.md) · 同名项 10
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Descriptions | 属性 | **`bordered`**、`classNames`、`colon`、**`column`**、~~`contentStyle`~~、**`extra`**、**`items`**、~~`labelStyle`~~、**`layout`**、**`size`**、`styles`、`title` |
-| API / DescriptionItem | 属性 | ~~`contentStyle`~~、**`label`**、~~`labelStyle`~~、**`span`** |
+| API / Descriptions | 属性 | **`bordered`**、`classNames`、`colon`、**`column`**、~~`contentStyle`~~、**`extra`**、**`items`**、**~~`labelStyle`~~**、**`layout`**、**`size`**、`styles`、`title` |
+| API / DescriptionItem | 属性 | ~~`contentStyle`~~、**`label`**、**~~`labelStyle`~~**、**`span`** |
 
 示例 `basic`、`border`、`text`、`padding`、`size`、`responsive`、`vertical`、`vertical-border`、`style`、`style-class`、`jsx`、`component-token`、`block`、`_semantic`
 
@@ -589,35 +591,35 @@
 
 #### FloatButton · float-button
 
-[官方文档](https://ant.design/components/float-button/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/float-button/index.en-US.md) · 同名项 0
+[官方文档](https://ant.design/components/float-button/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/float-button/index.en-US.md) · 同名项 4
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / common API | 属性 | `icon`、`classNames`、`content`、~~`description`~~、`tooltip`、`type`、`shape`、`styles`、`href`、`target`、`htmlType`、`badge`、`disabled` |
+| API / common API | 属性 | `icon`、`classNames`、`content`、~~`description`~~、`tooltip`、`type`、`shape`、`styles`、`href`、**`target`**、`htmlType`、`badge`、**`disabled`** |
 | API / common API | 事件 | `onClick` |
 | API / FloatButton.Group | 属性 | `open`、`closeIcon`、`placement`、`shape`、`trigger` |
 | API / FloatButton.Group | 事件 | `onOpenChange`、`onClick` |
-| API / FloatButton.BackTop | 属性 | `duration`、`showProgress`、`target`、`visibilityHeight` |
+| API / FloatButton.BackTop | 属性 | `duration`、`showProgress`、**`target`**、**`visibilityHeight`** |
 | API / FloatButton.BackTop | 事件 | `onClick` |
 
 示例 `basic`、`type`、`shape`、`content`、`tooltip`、`group`、`group-menu`、`controlled`、`placement`、`draggable`、`back-top`、`progress-ring`、`badge`、`badge-debug`、`style-class`、`render-panel`、`_semantic`、`_semantic_group`
 
 #### Form · form
 
-[官方文档](https://ant.design/components/form/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/form/index.en-US.md) · 同名项 30
+[官方文档](https://ant.design/components/form/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/form/index.en-US.md) · 同名项 39
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Form | 属性 | `classNames`、`colon`、`disabled`、`component`、`fields`、`form`、`feedbackIcons`、**`initialValues`**、`labelAlign`、`labelWrap`、`labelCol`、**`layout`**、**`name`**、`preserve`、`requiredMark`、**`scrollToFirstError`**、`size`、`styles`、`tooltip`、`validateMessages`、**`validateTrigger`**、`variant`、`wrapperCol`、`clearOnDestroy` |
+| API / Form | 属性 | `classNames`、`colon`、**`disabled`**、`component`、`fields`、`form`、`feedbackIcons`、**`initialValues`**、**`labelAlign`**、`labelWrap`、`labelCol`、**`layout`**、**`name`**、**`preserve`**、**`requiredMark`**、**`scrollToFirstError`**、`size`、`styles`、`tooltip`、`validateMessages`、**`validateTrigger`**、`variant`、`wrapperCol`、`clearOnDestroy` |
 | API / Form | 事件 | `onFieldsChange`、`onFinish`、`onFinishFailed`、`onValuesChange` |
-| Form.Item | 属性 | `colon`、**`dependencies`**、`extra`、`getValueFromEvent`、`getValueProps`、`hasFeedback`、**`help`**、`hidden`、`htmlFor`、`initialValue`、**`label`**、`labelAlign`、`labelCol`、`messageVariables`、**`name`**、`normalize`、`noStyle`、`preserve`、**`required`**、**`rules`**、`shouldUpdate`、`tooltip`、`trigger`、`validateDebounce`、`validateFirst`、`validateStatus`、**`validateTrigger`**、`valuePropName`、`wrapperCol`、**`layout`** |
+| Form.Item | 属性 | `colon`、**`dependencies`**、`extra`、`getValueFromEvent`、`getValueProps`、`hasFeedback`、**`help`**、`hidden`、`htmlFor`、`initialValue`、**`label`**、**`labelAlign`**、`labelCol`、`messageVariables`、**`name`**、`normalize`、`noStyle`、**`preserve`**、**`required`**、**`rules`**、`shouldUpdate`、`tooltip`、`trigger`、**`validateDebounce`**、**`validateFirst`**、`validateStatus`、**`validateTrigger`**、`valuePropName`、`wrapperCol`、**`layout`** |
 | Form.List | 属性 | `children`、`initialValue`、**`name`**、**`rules`** |
 | operation | 属性 | **`add`**、**`move`**、**`remove`** |
 | Form.ErrorList | 属性 | **`errors`** |
 | Form.Provider | 事件 | `onFormChange`、`onFormFinish` |
 | Interface / FieldData | 属性 | **`errors`**、`warnings`、**`name`**、**`touched`**、`validating`、**`value`** |
 | Interface / Rule | 属性 | `defaultField`、`enum`、`fields`、`len`、**`max`**、**`message`**、**`min`**、**`pattern`**、**`required`**、`transform`、`type`、**`validateTrigger`**、**`validator`**、`warningOnly`、`whitespace` |
-| Interface / WatchOptions | 属性 | `form`、`preserve` |
+| Interface / WatchOptions | 属性 | `form`、**`preserve`** |
 
 示例 `basic`、`control-hooks`、`layout`、`layout-multiple`、`disabled`、`variant`、`required-mark`、`size`、`layout-can-wrap`、`warning-only`、`useWatch`、`validate-trigger`、`validate-only`、`form-item-path`、`dynamic-form-item`、`dynamic-form-items`、`dynamic-form-items-drag-sorting`、`dynamic-form-items-no-style`、`dynamic-form-items-complex`、`nest-messages`、`complex-form-control`、`customized-form-controls`、`global-state`、`form-context`、`inline-login`、`login`、`register`、`advanced-search`、`form-in-modal`、`time-related-controls`、`without-form-create`、`validate-static`、`dynamic-rule`、`form-dependencies`、`getValueProps-normalize`、`validate-scroll-to-field`、`validate-other`、`style-class`、`disabled-input-debug`、`label-debug`、`col-24-debug`、`ref-item`、`custom-feedback-icons`、`component-token`、`_semantic`
 
@@ -724,13 +726,13 @@
 
 #### Listy · listy
 
-[官方文档](https://ant.design/components/listy/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/listy/index.en-US.md) · 同名项 2
+[官方文档](https://ant.design/components/listy/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/listy/index.en-US.md) · 同名项 4
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API | 属性 | `classNames`、`group`、**`height`**、`itemRender`、**`items`**、`rowHoverable`、`rowKey`、`scrollWidth`、`sticky`、`styles`、`virtual` |
+| API | 属性 | `classNames`、**`group`**、**`height`**、`itemRender`、**`items`**、`rowHoverable`、`rowKey`、`scrollWidth`、`sticky`、`styles`、`virtual` |
 | API | 事件 | `onScroll` |
-| API / Group | 属性 | `key`、`title` |
+| API / Group | 属性 | **`key`**、`title` |
 | API / Ref | 方法 | `scrollTo`、`number`、`{ top?, left? }`、`{ key, align?, offset? }`、`{ groupKey, align?, offset? }` |
 
 示例 `basic`、`row-hoverable-debug`、`virtual`、`horizontal`、`group`、`rich`、`drag-sorting`、`infinite`、`style-class`、`scroll-to`、`_semantic`
@@ -763,14 +765,14 @@
 
 #### Menu · menu
 
-[官方文档](https://ant.design/components/menu/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/menu/index.en-US.md) · 同名项 16
+[官方文档](https://ant.design/components/menu/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/menu/index.en-US.md) · 同名项 18
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Menu | 属性 | `classNames`、`defaultOpenKeys`、`defaultSelectedKeys`、`expandIcon`、`forceSubMenuRender`、`inlineCollapsed`、`inlineIndent`、**`items`**、**`mode`**、**`multiple`**、**`openKeys`**、`overflowedIndicator`、`selectable`、**`selectedKeys`**、`styles`、`subMenuCloseDelay`、`subMenuOpenDelay`、`tooltip`、`theme`、`triggerSubMenuAction`、`popupRender` |
+| API / Menu | 属性 | `classNames`、`defaultOpenKeys`、`defaultSelectedKeys`、`expandIcon`、`forceSubMenuRender`、`inlineCollapsed`、`inlineIndent`、**`items`**、**`mode`**、**`multiple`**、**`openKeys`**、`overflowedIndicator`、`selectable`、**`selectedKeys`**、`styles`、`subMenuCloseDelay`、`subMenuOpenDelay`、`tooltip`、**`theme`**、`triggerSubMenuAction`、`popupRender` |
 | API / Menu | 事件 | `onClick`、`onDeselect`、`onOpenChange`、`onSelect` |
 | API / ItemType / MenuItemType | 属性 | `danger`、**`disabled`**、`extra`、**`icon`**、**`key`**、**`label`**、`title` |
-| API / ItemType / SubMenuType | 属性 | **`children`**、**`disabled`**、**`icon`**、**`key`**、**`label`**、`popupClassName`、`popupOffset`、`theme`、`popupRender` |
+| API / ItemType / SubMenuType | 属性 | **`children`**、**`disabled`**、**`icon`**、**`key`**、**`label`**、`popupClassName`、`popupOffset`、**`theme`**、`popupRender` |
 | API / ItemType / SubMenuType | 事件 | `onTitleClick` |
 | API / ItemType / MenuItemGroupType | 属性 | **`children`**、**`label`** |
 | API / ItemType / MenuDividerType | 属性 | `dashed` |
@@ -923,14 +925,14 @@
 
 #### Select · select
 
-[官方文档](https://ant.design/components/select/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/select/index.en-US.md) · 同名项 18
+[官方文档](https://ant.design/components/select/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/select/index.en-US.md) · 同名项 22
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Select props | 属性 | **`allowClear`**、~~`autoClearSearchValue`~~、`autoComplete`、~~`bordered`~~、`classNames`、`defaultActiveFirstOption`、`defaultOpen`、`defaultValue`、**`disabled`**、~~`dropdownClassName`~~、~~`dropdownMatchSelectWidth`~~、~~`popupClassName`~~、`popupMatchSelectWidth`、~~`dropdownRender`~~、`popupRender`、~~`dropdownStyle`~~、`fieldNames`、**~~`filterOption`~~**、~~`filterSort`~~、`getPopupContainer`、`labelInValue`、`listHeight`、**`loading`**、`loadingIcon`、**`maxCount`**、`maxTagCount`、`maxTagPlaceholder`、`maxTagTextLength`、`menuItemSelectedIcon`、`mode`、`notFoundContent`、`open`、~~`optionFilterProp`~~、`optionLabelProp`、**`options`**、`optionRender`、**`placeholder`**、`placement`、`prefix`、`removeIcon`、~~`searchValue`~~、~~`showArrow`~~、`showSearch`、`size`、**`status`**、`styles`、`suffix`、~~`suffixIcon`~~、`tagRender`、`labelRender`、**`tokenSeparators`**、**`value`**、`variant`、**`virtual`** |
+| API / Select props | 属性 | **`allowClear`**、~~`autoClearSearchValue`~~、`autoComplete`、~~`bordered`~~、`classNames`、`defaultActiveFirstOption`、`defaultOpen`、`defaultValue`、**`disabled`**、~~`dropdownClassName`~~、~~`dropdownMatchSelectWidth`~~、~~`popupClassName`~~、`popupMatchSelectWidth`、~~`dropdownRender`~~、`popupRender`、~~`dropdownStyle`~~、`fieldNames`、**~~`filterOption`~~**、**~~`filterSort`~~**、`getPopupContainer`、`labelInValue`、`listHeight`、**`loading`**、`loadingIcon`、**`maxCount`**、`maxTagCount`、`maxTagPlaceholder`、`maxTagTextLength`、`menuItemSelectedIcon`、`mode`、`notFoundContent`、`open`、~~`optionFilterProp`~~、`optionLabelProp`、**`options`**、`optionRender`、**`placeholder`**、`placement`、`prefix`、`removeIcon`、**~~`searchValue`~~**、~~`showArrow`~~、`showSearch`、`size`、**`status`**、`styles`、`suffix`、~~`suffixIcon`~~、`tagRender`、`labelRender`、**`tokenSeparators`**、**`value`**、`variant`、**`virtual`** |
 | API / Select props | 事件 | `onActive`、`onBlur`、`onChange`、`onClear`、`onDeselect`、~~`onDropdownVisibleChange`~~、`onOpenChange`、`onFocus`、`onInputKeyDown`、`onPopupScroll`、~~`onSearch`~~、`onSelect` |
 | API / AllowClearConfig | 属性 | `clearIcon`、**`disabled`**、**`label`**、`tabIndex` |
-| API / showSearch | 属性 | `autoClearSearchValue`、**`filterOption`**、`filterSort`、`optionFilterProp`、`searchValue`、`searchIcon` |
+| API / showSearch | 属性 | `autoClearSearchValue`、**`filterOption`**、**`filterSort`**、`optionFilterProp`、**`searchValue`**、`searchIcon` |
 | API / showSearch | 事件 | `onSearch` |
 | API / Select Methods | 方法 | `blur()`、**`focus()`** |
 | API / Option props | 属性 | `className`、**`disabled`**、`title`、**`value`** |
@@ -991,11 +993,11 @@
 
 #### Splitter · splitter
 
-[官方文档](https://ant.design/components/splitter/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/splitter/index.en-US.md) · 同名项 0
+[官方文档](https://ant.design/components/splitter/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/splitter/index.en-US.md) · 同名项 2
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Splitter | 属性 | `classNames`、`collapsible`、~~`collapsibleIcon`~~、`destroyOnHidden`、`draggerIcon`、~~`layout`~~、`lazy`、`orientation`、`styles`、`vertical` |
+| API / Splitter | 属性 | `classNames`、`collapsible`、~~`collapsibleIcon`~~、`destroyOnHidden`、`draggerIcon`、**~~`layout`~~**、`lazy`、`orientation`、`styles`、**`vertical`** |
 | API / Splitter | 事件 | `onCollapse`、`onDraggerDoubleClick`、`onResize`、`onResizeEnd`、`onResizeStart` |
 | API / Panel | 属性 | `collapsible`、`defaultSize`、`destroyOnHidden`、`max`、`min`、`resizable`、`size` |
 
@@ -1041,14 +1043,14 @@
 
 #### Table · table
 
-[官方文档](https://ant.design/components/table/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/table/index.en-US.md) · 同名项 29
+[官方文档](https://ant.design/components/table/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/table/index.en-US.md) · 同名项 32
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
 | API / Table | 属性 | `bordered`、`classNames`、**`column`**、**`columns`**、`components`、**`dataSource`**、`expandable`、`footer`、`getPopupContainer`、**`loading`**、`locale`、**`pagination`**、`rowClassName`、**`rowKey`**、`rowSelection`、`rowHoverable`、`scroll`、`showHeader`、`showSorterTooltip`、`size`、`sortDirections`、`sticky`、`styles`、**`summary`**、`tableLayout`、**`title`**、**`virtual`** |
 | API / Table | 事件 | `onChange`、`onHeaderRow`、`onRow`、`onScroll` |
 | API / Table ref | 方法 | `nativeElement`、`scrollTo` |
-| API / Column | 属性 | **`align`**、`className`、**`colSpan`**、**`dataIndex`**、`defaultFilteredValue`、`filterResetToDefaultFilteredValue`、`defaultSortOrder`、`ellipsis`、`filterDropdown`、`filtered`、`filteredValue`、`filterIcon`、`filterOnClose`、**`filterMultiple`**、`filterMode`、`filterSearch`、**`filters`**、`filterDropdownProps`、**`fixed`**、**`key`**、**`render`**、`responsive`、`rowScope`、`shouldCellUpdate`、`showSorterTooltip`、`sortDirections`、**`sorter`**、`sortOrder`、`sortIcon`、**`title`**、**`width`**、**`minWidth`**、`hidden` |
+| API / Column | 属性 | **`align`**、**`className`**、**`colSpan`**、**`dataIndex`**、`defaultFilteredValue`、`filterResetToDefaultFilteredValue`、`defaultSortOrder`、`ellipsis`、`filterDropdown`、`filtered`、`filteredValue`、`filterIcon`、`filterOnClose`、**`filterMultiple`**、`filterMode`、`filterSearch`、**`filters`**、`filterDropdownProps`、**`fixed`**、**`key`**、**`render`**、**`responsive`**、`rowScope`、`shouldCellUpdate`、`showSorterTooltip`、`sortDirections`、**`sorter`**、`sortOrder`、`sortIcon`、**`title`**、**`width`**、**`minWidth`**、**`hidden`** |
 | API / Column | 事件 | `onCell`、`onFilter`、`onHeaderCell` |
 | API / ColumnGroup | 属性 | **`title`** |
 | API / pagination | 属性 | `placement`、~~`position`~~ |
@@ -1064,14 +1066,14 @@
 
 #### Tabs · tabs
 
-[官方文档](https://ant.design/components/tabs/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/tabs/index.en-US.md) · 同名项 3
+[官方文档](https://ant.design/components/tabs/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/tabs/index.en-US.md) · 同名项 5
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
 | API / Tabs | 属性 | `activeKey`、`addIcon`、`animated`、`centered`、`classNames`、`defaultActiveKey`、`hideAdd`、`indicator`、`items`、`more`、`removeIcon`、~~`popupClassName`~~、`renderTabBar`、`size`、`styles`、`tabBarExtraContent`、`tabBarGutter`、`tabBarStyle`、`tabPlacement`、~~`tabPosition`~~、~~`destroyInactiveTabPane`~~、`destroyOnHidden`、`type` |
 | API / Tabs | 事件 | `onChange`、`onEdit`、`onTabClick`、`onTabScroll` |
-| API / TabItemType | 属性 | `closeIcon`、~~`destroyInactiveTabPane`~~、`destroyOnHidden`、**`disabled`**、`forceRender`、`key`、**`label`**、`icon`、`children`、**`closable`** |
-| API / MoreProps | 属性 | `icon`、`popupRender`、~~`visible`~~、`[DropdownProps](/components/dropdown#api)` |
+| API / TabItemType | 属性 | `closeIcon`、~~`destroyInactiveTabPane`~~、`destroyOnHidden`、**`disabled`**、`forceRender`、`key`、**`label`**、**`icon`**、`children`、**`closable`** |
+| API / MoreProps | 属性 | **`icon`**、`popupRender`、~~`visible`~~、`[DropdownProps](/components/dropdown#api)` |
 | API / MoreProps | 事件 | ~~`onVisibleChange`~~ |
 
 示例 `basic`、`disabled`、`centered`、`icon`、`custom-indicator`、`slide`、`extra`、`size`、`placement`、`popupRender-Search`、`card`、`editable-card`、`card-top`、`custom-add-trigger`、`custom-tab-bar`、`custom-tab-bar-node`、`style-class`、`animated`、`nest`、`component-token`、`_semantic`
@@ -1141,11 +1143,11 @@
 
 #### Transfer · transfer
 
-[官方文档](https://ant.design/components/transfer/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/transfer/index.en-US.md) · 同名项 4
+[官方文档](https://ant.design/components/transfer/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/transfer/index.en-US.md) · 同名项 6
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Transfer | 属性 | `actions`、`classNames`、`dataSource`、**`disabled`**、`selectionsIcon`、`filterOption`、**`footer`**、~~`listStyle`~~、`locale`、`oneWay`、~~`operations`~~、~~`operationStyle`~~、`pagination`、`render`、`selectAllLabels`、`selectedKeys`、`showSearch`、`showSelectAll`、**`status`**、`styles`、`targetKeys`、`titles` |
+| API / Transfer | 属性 | `actions`、`classNames`、`dataSource`、**`disabled`**、`selectionsIcon`、`filterOption`、**`footer`**、~~`listStyle`~~、`locale`、**`oneWay`**、~~`operations`~~、~~`operationStyle`~~、**`pagination`**、`render`、`selectAllLabels`、`selectedKeys`、`showSearch`、`showSelectAll`、**`status`**、`styles`、`targetKeys`、`titles` |
 | API / Transfer | 事件 | `onChange`、`onScroll`、`onSearch`、`onSelectChange` |
 | API / Render Props | 属性 | `direction`、**`disabled`**、`filteredItems`、`selectedKeys` |
 | API / Render Props | 事件 | `onItemSelect`、`onItemSelectAll` |
@@ -1154,13 +1156,13 @@
 
 #### Tree · tree
 
-[官方文档](https://ant.design/components/tree/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/tree/index.en-US.md) · 同名项 7
+[官方文档](https://ant.design/components/tree/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/tree/index.en-US.md) · 同名项 10
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Tree props | 属性 | `allowDrop`、`autoExpandParent`、`blockNode`、**`checkable`**、**`checkedKeys`**、`checkStrictly`、`classNames`、`defaultCheckedKeys`、`defaultExpandAll`、`defaultExpandedKeys`、`defaultExpandParent`、`defaultSelectedKeys`、**`disabled`**、`draggable`、`expandedKeys`、`fieldNames`、`filterTreeNode`、`height`、**`icon`**、`loadData`、`loadedKeys`、`motion`、`multiple`、~~`rootStyle`~~、`selectable`、`selectedKeys`、`showIcon`、`showLine`、`styles`、`switcherIcon`、`switcherLoadingIcon`、`titleRender`、`treeData`、`virtual` |
+| API / Tree props | 属性 | `allowDrop`、`autoExpandParent`、`blockNode`、**`checkable`**、**`checkedKeys`**、`checkStrictly`、`classNames`、`defaultCheckedKeys`、`defaultExpandAll`、**`defaultExpandedKeys`**、`defaultExpandParent`、`defaultSelectedKeys`、**`disabled`**、`draggable`、**`expandedKeys`**、`fieldNames`、`filterTreeNode`、`height`、**`icon`**、`loadData`、`loadedKeys`、`motion`、`multiple`、~~`rootStyle`~~、`selectable`、`selectedKeys`、`showIcon`、`showLine`、`styles`、`switcherIcon`、`switcherLoadingIcon`、`titleRender`、`treeData`、`virtual` |
 | API / Tree props | 事件 | `onCheck`、`onDoubleClick`、`onDragEnd`、`onDragEnter`、`onDragLeave`、`onDragOver`、`onDragStart`、`onDrop`、`onExpand`、`onLoad`、`onRightClick`、`onSelect` |
-| API / TreeNode props | 属性 | **`checkable`**、`disableCheckbox`、**`disabled`**、**`icon`**、`isLeaf`、`key`、`selectable`、`title` |
+| API / TreeNode props | 属性 | **`checkable`**、`disableCheckbox`、**`disabled`**、**`icon`**、`isLeaf`、`key`、`selectable`、**`title`** |
 | API / DirectoryTree props | 属性 | `expandAction` |
 | Note / Tree Methods | 方法 | `scrollTo({ key: string &#124; number; align?: 'top' &#124; 'bottom' &#124; 'auto'; offset?: number; autoExpand?: boolean })` |
 
@@ -1168,11 +1170,11 @@
 
 #### TreeSelect · tree-select
 
-[官方文档](https://ant.design/components/tree-select/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/tree-select/index.en-US.md) · 同名项 14
+[官方文档](https://ant.design/components/tree-select/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/tree-select/index.en-US.md) · 同名项 15
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Tree props | 属性 | `allowClear`、~~`autoClearSearchValue`~~、~~`bordered`~~、`classNames`、`defaultOpen`、`defaultValue`、**`disabled`**、~~`dropdownClassName`~~、~~`dropdownMatchSelectWidth`~~、~~`popupClassName`~~、`popupMatchSelectWidth`、~~`dropdownRender`~~、`popupRender`、~~`dropdownStyle`~~、`fieldNames`、~~`filterTreeNode`~~、`getPopupContainer`、`labelInValue`、`listHeight`、`loadData`、`maxCount`、`maxTagCount`、`maxTagPlaceholder`、`maxTagTextLength`、**`multiple`**、**`notFoundContent`**、**`open`**、**`placeholder`**、`placement`、`prefix`、~~`searchValue`~~、~~`showArrow`~~、`showCheckedStrategy`、`showSearch`、`size`、**`status`**、`styles`、`suffix`、~~`suffixIcon`~~、`switcherIcon`、`tagRender`、`treeCheckable`、`treeCheckStrictly`、`treeData`、`treeDataSimpleMode`、`treeDefaultExpandAll`、`treeDefaultExpandedKeys`、`treeExpandAction`、`treeExpandedKeys`、`treeIcon`、`treeLine`、`treeLoadedKeys`、~~`treeNodeFilterProp`~~、`treeNodeLabelProp`、`treeTitleRender`、**`value`**、`variant`、`virtual` |
+| API / Tree props | 属性 | `allowClear`、~~`autoClearSearchValue`~~、~~`bordered`~~、`classNames`、`defaultOpen`、`defaultValue`、**`disabled`**、~~`dropdownClassName`~~、~~`dropdownMatchSelectWidth`~~、~~`popupClassName`~~、`popupMatchSelectWidth`、~~`dropdownRender`~~、`popupRender`、~~`dropdownStyle`~~、`fieldNames`、~~`filterTreeNode`~~、`getPopupContainer`、`labelInValue`、`listHeight`、`loadData`、`maxCount`、`maxTagCount`、`maxTagPlaceholder`、`maxTagTextLength`、**`multiple`**、**`notFoundContent`**、**`open`**、**`placeholder`**、`placement`、`prefix`、~~`searchValue`~~、~~`showArrow`~~、`showCheckedStrategy`、`showSearch`、`size`、**`status`**、`styles`、`suffix`、~~`suffixIcon`~~、`switcherIcon`、`tagRender`、`treeCheckable`、`treeCheckStrictly`、`treeData`、`treeDataSimpleMode`、`treeDefaultExpandAll`、`treeDefaultExpandedKeys`、`treeExpandAction`、`treeExpandedKeys`、`treeIcon`、`treeLine`、`treeLoadedKeys`、~~`treeNodeFilterProp`~~、`treeNodeLabelProp`、`treeTitleRender`、**`value`**、`variant`、**`virtual`** |
 | API / Tree props | 事件 | `onChange`、`onClear`、~~`onDropdownVisibleChange`~~、`onOpenChange`、`onPopupScroll`、~~`onSearch`~~、`onSelect`、`onTreeExpand` |
 | API / AllowClearConfig | 属性 | `clearIcon`、**`disabled`**、**`label`**、`tabIndex` |
 | API / showSearch | 属性 | `autoClearSearchValue`、`filterTreeNode`、`searchValue`、`treeNodeFilterProp` |
@@ -1184,22 +1186,22 @@
 
 #### Typography · typography
 
-[官方文档](https://ant.design/components/typography/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/typography/index.en-US.md) · 同名项 0
+[官方文档](https://ant.design/components/typography/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/typography/index.en-US.md) · 同名项 12
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Typography.Text | 属性 | `actions`、`classNames`、`code`、`copyable`、`delete`、`disabled`、`editable`、`ellipsis`、`italic`、`keyboard`、`mark`、`shimmer`、`strong`、`styles`、`type`、`underline` |
+| API / Typography.Text | 属性 | **`actions`**、`classNames`、`code`、**`copyable`**、`delete`、`disabled`、**`editable`**、`ellipsis`、`italic`、`keyboard`、`mark`、`shimmer`、`strong`、`styles`、`type`、`underline` |
 | API / Typography.Text | 事件 | `onClick` |
-| API / Typography.Title | 属性 | `actions`、`classNames`、`code`、`copyable`、`delete`、`disabled`、`editable`、`ellipsis`、`italic`、`level`、`mark`、`shimmer`、`styles`、`type`、`underline` |
+| API / Typography.Title | 属性 | **`actions`**、`classNames`、`code`、**`copyable`**、`delete`、`disabled`、**`editable`**、`ellipsis`、`italic`、`level`、`mark`、`shimmer`、`styles`、`type`、`underline` |
 | API / Typography.Title | 事件 | `onClick` |
-| API / Typography.Paragraph | 属性 | `actions`、`classNames`、`code`、`copyable`、`delete`、`disabled`、`editable`、`ellipsis`、`italic`、`mark`、`shimmer`、`strong`、`styles`、`type`、`underline` |
+| API / Typography.Paragraph | 属性 | **`actions`**、`classNames`、`code`、**`copyable`**、`delete`、`disabled`、**`editable`**、`ellipsis`、`italic`、`mark`、`shimmer`、`strong`、`styles`、`type`、`underline` |
 | API / Typography.Paragraph | 事件 | `onClick` |
 | API / actions | 属性 | `placement` |
-| API / copyable | 属性 | `format`、`icon`、`tabIndex`、`text`、`tooltips` |
+| API / copyable | 属性 | `format`、`icon`、`tabIndex`、**`text`**、`tooltips` |
 | API / copyable | 事件 | `onCopy` |
-| API / editable | 属性 | `autoSize`、`editing`、`enterIcon`、`icon`、`maxLength`、`tabIndex`、`text`、`tooltip`、`triggerType` |
+| API / editable | 属性 | `autoSize`、`editing`、`enterIcon`、`icon`、`maxLength`、`tabIndex`、**`text`**、`tooltip`、`triggerType` |
 | API / editable | 事件 | `onCancel`、`onChange`、`onEnd`、`onStart` |
-| API / ellipsis | 属性 | `defaultExpanded`、`expandable`、`expanded`、`rows`、`suffix`、`symbol`、`tooltip` |
+| API / ellipsis | 属性 | `defaultExpanded`、`expandable`、**`expanded`**、`rows`、`suffix`、`symbol`、`tooltip` |
 | API / ellipsis | 事件 | `onEllipsis`、`onExpand` |
 | API / shimmer | 属性 | `duration` |
 
@@ -1207,11 +1209,11 @@
 
 #### Upload · upload
 
-[官方文档](https://ant.design/components/upload/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/upload/index.en-US.md) · 同名项 19
+[官方文档](https://ant.design/components/upload/) · [版本固定的来源](https://github.com/ant-design/ant-design/blob/6.7.2/components/upload/index.en-US.md) · 同名项 21
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API | 属性 | **`accept`**、`action`、**`beforeUpload`**、`customRequest`、`classNames`、`data`、`defaultFileList`、`directory`、**`disabled`**、**`fileList`**、`headers`、`iconRender`、`isImageUrl`、`itemRender`、**`listType`**、**`maxCount`**、`method`、**`multiple`**、**`name`**、`openFileDialogOnClick`、`pastable`、**`previewFile`**、**`progress`**、`showUploadList`、`styles`、`withCredentials` |
+| API | 属性 | **`accept`**、`action`、**`beforeUpload`**、`customRequest`、`classNames`、`data`、`defaultFileList`、**`directory`**、**`disabled`**、**`fileList`**、`headers`、`iconRender`、`isImageUrl`、`itemRender`、**`listType`**、**`maxCount`**、`method`、**`multiple`**、**`name`**、`openFileDialogOnClick`、**`pastable`**、**`previewFile`**、**`progress`**、`showUploadList`、`styles`、`withCredentials` |
 | API | 事件 | `onChange`、`onDrop`、`onDownload`、`onFocus`、`onPreview`、`onRemove` |
 | Interface / RcFile | 属性 | **`uid`**、`lastModifiedDate` |
 | Interface / UploadFile | 属性 | `crossOrigin`、**`name`**、**`percent`**、**`status`**、`thumbUrl`、**`uid`**、**`url`** |
@@ -1304,11 +1306,11 @@
 
 #### Backtop · backtop
 
-[官方文档](https://element-plus.org/en-US/component/backtop.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/backtop.md) · 同名项 1
+[官方文档](https://element-plus.org/en-US/component/backtop.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/backtop.md) · 同名项 2
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Attributes | 属性 | **`target`**、`visibility-height`、`right`、`bottom` |
+| API / Attributes | 属性 | **`target`**、**`visibility-height`**、`right`、`bottom` |
 | API / Events | 事件 | `click` |
 | API / Slots | 插槽 | `default` |
 
@@ -1457,25 +1459,25 @@
 
 #### ColorPicker · color-picker
 
-[官方文档](https://element-plus.org/en-US/component/color-picker.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/color-picker.md) · 同名项 4
+[官方文档](https://element-plus.org/en-US/component/color-picker.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/color-picker.md) · 同名项 5
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
 | API / Attributes | 属性 | `model-value / v-model`、**`disabled`**、`clearable`、`size`、`show-alpha`、`color-format`、`popper-class`、`popper-style`、`predefine`、`validate-event`、`tabindex`、`aria-label`、`empty-values`、`value-on-clear`、`id`、`teleported`、**~~`label`~~**、`persistent`、`append-to` |
 | API / Events | 事件 | `change`、`active-change`、**`focus`**、`blur`、`clear` |
-| API / Exposes | 方法 | `color`、`show`、`hide`、**`focus`**、`blur` |
+| API / Exposes | 方法 | **`color`**、`show`、`hide`、**`focus`**、`blur` |
 
 示例 `color-picker/basic`、`color-picker/alpha`、`color-picker/predefined-color`、`color-picker/sizes`
 
 #### ColorPickerPanel · color-picker-panel
 
-[官方文档](https://element-plus.org/en-US/component/color-picker-panel.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/color-picker-panel.md) · 同名项 1
+[官方文档](https://element-plus.org/en-US/component/color-picker-panel.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/color-picker-panel.md) · 同名项 2
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
 | API / Attributes | 属性 | `model-value / v-model`、`border`、**`disabled`**、`show-alpha`、`color-format`、`predefine`、`validate-event`、`hue-slider-class`、`hue-slider-style` |
 | API / Slots | 插槽 | `footer` |
-| API / Exposes | 方法 | `color`、`inputRef`、`update` |
+| API / Exposes | 方法 | **`color`**、`inputRef`、`update` |
 
 示例 `color-picker-panel/basic`、`color-picker-panel/alpha`、`color-picker-panel/predefined-color`、`color-picker-panel/border`、`color-picker-panel/disabled`
 
@@ -1498,11 +1500,11 @@
 
 #### Container · container
 
-[官方文档](https://element-plus.org/en-US/component/container.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/container.md) · 同名项 1
+[官方文档](https://element-plus.org/en-US/component/container.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/container.md) · 同名项 0
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| Container API / Container Attributes | 属性 | **`direction`** |
+| Container API / Container Attributes | 属性 | `direction` |
 | Container API / Container Slots | 插槽 | `default` |
 | Header API / Header Attributes | 属性 | `height` |
 | Header API / Header Slots | 插槽 | `default` |
@@ -1554,27 +1556,27 @@
 
 #### Descriptions · descriptions
 
-[官方文档](https://element-plus.org/en-US/component/descriptions.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/descriptions.md) · 同名项 11
+[官方文档](https://element-plus.org/en-US/component/descriptions.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/descriptions.md) · 同名项 13
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
 | Descriptions API / Descriptions Attributes | 属性 | `border`、**`column`**、`direction`、**`size`**、`title`、**`extra`**、**`label-width`** |
 | Descriptions API / Descriptions Slots | 插槽 | `default`、`title`、**`extra`** |
-| DescriptionsItem API / DescriptionsItem Attributes | 属性 | **`label`**、**`span`**、`rowspan`、`width`、**`min-width`**、**`label-width`**、`align`、**`label-align`**、`class-name`、`label-class-name` |
+| DescriptionsItem API / DescriptionsItem Attributes | 属性 | **`label`**、**`span`**、**`rowspan`**、`width`、**`min-width`**、**`label-width`**、`align`、**`label-align`**、**`class-name`**、`label-class-name` |
 | DescriptionsItem API / DescriptionsItem Slots | 插槽 | `default`、**`label`** |
 
 示例 `descriptions/basic-usage`、`descriptions/sizes`、`descriptions/vertical-list`、`descriptions/rowspan`、`descriptions/customized-style`
 
 #### Dialog · dialog
 
-[官方文档](https://element-plus.org/en-US/component/dialog.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/dialog.md) · 同名项 5
+[官方文档](https://element-plus.org/en-US/component/dialog.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/dialog.md) · 同名项 7
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Attributes | 属性 | `model-value / v-model`、`title`、**`width`**、`fullscreen`、`top`、`modal`、`modal-penetrable`、`modal-class`、`header-class`、`body-class`、`footer-class`、`append-to-body`、`append-to`、`lock-scroll`、`open-delay`、`close-delay`、`close-on-click-modal`、`close-on-press-escape`、`show-close`、`before-close`、`draggable`、`overflow`、`center`、`align-center`、`destroy-on-close`、`close-icon`、`z-index`、`header-aria-level`、`transition`、~~`custom-class`~~ |
+| API / Attributes | 属性 | `model-value / v-model`、`title`、**`width`**、`fullscreen`、`top`、`modal`、`modal-penetrable`、`modal-class`、`header-class`、`body-class`、`footer-class`、`append-to-body`、`append-to`、`lock-scroll`、`open-delay`、`close-delay`、`close-on-click-modal`、`close-on-press-escape`、`show-close`、`before-close`、**`draggable`**、`overflow`、`center`、`align-center`、`destroy-on-close`、`close-icon`、`z-index`、`header-aria-level`、`transition`、~~`custom-class`~~ |
 | API / Slots | 插槽 | `default`、**`header`**、**`footer`**、~~`title`~~ |
 | API / Events | 事件 | **`open`**、`opened`、**`close`**、`closed`、`open-auto-focus`、`close-auto-focus` |
-| API / Exposes | 方法 | `resetPosition`、`handleClose` |
+| API / Exposes | 方法 | **`resetPosition`**、`handleClose` |
 
 示例 `dialog/basic-usage`、`dialog/customization-content`、`dialog/customization-header`、`dialog/nested-dialog`、`dialog/centered-content`、`dialog/align-center`、`dialog/destroy-on-close`、`dialog/draggable-dialog`、`dialog/fullscreen`、`dialog/modal`、`dialog/custom-animation`、`dialog/events`
 
@@ -1632,15 +1634,15 @@
 
 #### Form · form
 
-[官方文档](https://element-plus.org/en-US/component/form.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/form.md) · 同名项 13
+[官方文档](https://element-plus.org/en-US/component/form.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/form.md) · 同名项 16
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| Form API / Form Attributes | 属性 | `model`、**`rules`**、`inline`、`label-position`、`label-width`、`label-suffix`、`hide-required-asterisk`、`require-asterisk-position`、`show-message`、`inline-message`、`status-icon`、`validate-on-rule-change`、`size`、`disabled`、`scroll-to-error`、`scroll-into-view-options` |
+| Form API / Form Attributes | 属性 | `model`、**`rules`**、`inline`、`label-position`、**`label-width`**、`label-suffix`、`hide-required-asterisk`、`require-asterisk-position`、`show-message`、`inline-message`、`status-icon`、`validate-on-rule-change`、`size`、**`disabled`**、`scroll-to-error`、`scroll-into-view-options` |
 | Form API / Form Events | 事件 | **`validate`** |
 | Form API / Form Slots | 插槽 | `default` |
 | Form API / Form Exposes | 方法 | **`validate`**、`validateField`、**`resetFields`**、**`scrollToField`**、`clearValidate`、`fields`、`getField`、**`setInitialValues`** |
-| FormItem API / FormItem Attributes | 属性 | `prop`、**`label`**、`label-position`、`label-width`、**`required`**、**`rules`**、**`error`**、`show-message`、`inline-message`、`size`、`for`、`validate-status` |
+| FormItem API / FormItem Attributes | 属性 | `prop`、**`label`**、`label-position`、**`label-width`**、**`required`**、**`rules`**、**`error`**、`show-message`、`inline-message`、`size`、`for`、`validate-status` |
 | FormItem API / FormItem Attributes / FormItemRule | 属性 | `trigger` |
 | FormItem API / FormItem Slots | 插槽 | `default`、**`label`**、**`error`** |
 | FormItem API / FormItem Exposes | 方法 | `size`、`validateMessage`、`validateState`、**`validate`**、`resetField`、`clearValidate`、`setInitialValue` |
@@ -1815,11 +1817,11 @@
 
 #### Message · message-box
 
-[官方文档](https://element-plus.org/en-US/component/message-box.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/message-box.md) · 同名项 0
+[官方文档](https://element-plus.org/en-US/component/message-box.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/message-box.md) · 同名项 1
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| Message Box / API / Options | 属性 | `autofocus`、`title`、`message`、`dangerouslyUseHTMLString`、`type`、`icon`、`closeIcon`、`customClass`、`customStyle`、`modal`、`modalClass`、`callback`、`showClose`、`beforeClose`、`distinguishCancelAndClose`、`lockScroll`、`showCancelButton`、`showConfirmButton`、`cancelButtonText`、`confirmButtonText`、`cancelButtonType`、`confirmButtonType`、`cancelButtonLoadingIcon`、`confirmButtonLoadingIcon`、`cancelButtonClass`、`confirmButtonClass`、`closeOnClickModal`、`closeOnPressEscape`、`closeOnHashChange`、`showInput`、`inputPlaceholder`、`inputType`、`inputValue`、`inputPattern`、`inputValidator`、`inputErrorMessage`、`center`、`draggable`、`overflow`、`roundButton`、`buttonSize`、`appendTo` |
+| Message Box / API / Options | 属性 | `autofocus`、`title`、`message`、`dangerouslyUseHTMLString`、`type`、`icon`、`closeIcon`、`customClass`、`customStyle`、`modal`、`modalClass`、`callback`、`showClose`、`beforeClose`、`distinguishCancelAndClose`、`lockScroll`、`showCancelButton`、`showConfirmButton`、`cancelButtonText`、`confirmButtonText`、`cancelButtonType`、`confirmButtonType`、`cancelButtonLoadingIcon`、`confirmButtonLoadingIcon`、`cancelButtonClass`、`confirmButtonClass`、`closeOnClickModal`、`closeOnPressEscape`、`closeOnHashChange`、`showInput`、`inputPlaceholder`、`inputType`、`inputValue`、`inputPattern`、`inputValidator`、`inputErrorMessage`、`center`、**`draggable`**、`overflow`、`roundButton`、`buttonSize`、`appendTo` |
 
 示例 `message-box/alert`、`message-box/confirm`、`message-box/prompt`、`message-box/use-vnode`、`message-box/use-vnode-with-action-handlers`、`message-box/customization`、`message-box/use-html`、`message-box/distinguishable-close-cancel`、`message-box/centered-content`、`message-box/customized-icon`、`message-box/draggable`
 
@@ -1837,23 +1839,23 @@
 
 #### Page · page-header
 
-[官方文档](https://element-plus.org/en-US/component/page-header.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/page-header.md) · 同名项 2
+[官方文档](https://element-plus.org/en-US/component/page-header.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/page-header.md) · 同名项 3
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
 | Page Header / API / Attributes | 属性 | `icon`、**`title`**、`content` |
-| Page Header / API / Events | 事件 | `back` |
+| Page Header / API / Events | 事件 | **`back`** |
 | Page Header / API / Slots | 插槽 | `icon`、**`title`**、`content`、`extra`、`breadcrumb`、`default` |
 
 示例 `page-header/complete`、`page-header/basic`、`page-header/custom-icon`、`page-header/no-icon`、`page-header/breadcrumb`、`page-header/additional-sections`、`page-header/main-content`
 
 #### Pagination · pagination
 
-[官方文档](https://element-plus.org/en-US/component/pagination.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/pagination.md) · 同名项 5
+[官方文档](https://element-plus.org/en-US/component/pagination.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/pagination.md) · 同名项 7
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Attributes | 属性 | **`size`**、`background`、`page-size / v-model:page-size`、`default-page-size`、**`total`**、**`page-count`**、`pager-count`、`current-page / v-model:current-page`、`default-current-page`、`layout`、`page-sizes`、`append-size-to`、`popper-class`、`popper-style`、`prev-text`、`prev-icon`、`next-text`、`next-icon`、**`disabled`**、`teleported`、**`hide-on-single-page`**、~~`small`~~ |
+| API / Attributes | 属性 | **`size`**、`background`、`page-size / v-model:page-size`、`default-page-size`、**`total`**、**`page-count`**、**`pager-count`**、`current-page / v-model:current-page`、`default-current-page`、**`layout`**、`page-sizes`、`append-size-to`、`popper-class`、`popper-style`、`prev-text`、`prev-icon`、`next-text`、`next-icon`、**`disabled`**、`teleported`、**`hide-on-single-page`**、~~`small`~~ |
 | API / Events | 事件 | `size-change`、`current-change`、`change`、`prev-click`、`next-click` |
 | API / Slots | 插槽 | `default` |
 
@@ -1874,11 +1876,11 @@
 
 #### Popover · popover
 
-[官方文档](https://element-plus.org/en-US/component/popover.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/popover.md) · 同名项 7
+[官方文档](https://element-plus.org/en-US/component/popover.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/popover.md) · 同名项 8
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Attributes | 属性 | **`trigger`**、`trigger-keys`、`title`、`effect`、**`content`**、`width`、**`placement`**、**`disabled`**、`visible / v-model:visible`、`offset`、`transition`、`show-arrow`、`popper-options`、`popper-class`、`popper-style`、`show-after`、`hide-after`、`auto-close`、`tabindex`、`teleported`、`append-to`、`persistent`、`virtual-triggering`、`virtual-ref`、`[tooltip](./tooltip.md#attributes)` |
+| API / Attributes | 属性 | **`trigger`**、`trigger-keys`、`title`、`effect`、**`content`**、`width`、**`placement`**、**`disabled`**、`visible / v-model:visible`、**`offset`**、`transition`、`show-arrow`、`popper-options`、`popper-class`、`popper-style`、`show-after`、`hide-after`、`auto-close`、`tabindex`、`teleported`、`append-to`、`persistent`、`virtual-triggering`、`virtual-ref`、`[tooltip](./tooltip.md#attributes)` |
 | API / Slots | 插槽 | `default`、`reference` |
 | API / Events | 事件 | **`show`**、`before-enter`、`after-enter`、**`hide`**、`before-leave`、`after-leave` |
 | API / Exposes | 方法 | **`hide`** |
@@ -1887,11 +1889,11 @@
 
 #### Progress · progress
 
-[官方文档](https://element-plus.org/en-US/component/progress.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/progress.md) · 同名项 4
+[官方文档](https://element-plus.org/en-US/component/progress.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/progress.md) · 同名项 5
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Attributes | 属性 | `percentage`、**`type`**、**`stroke-width`**、`text-inside`、**`status`**、**`indeterminate`**、`duration`、`color`、`width`、`show-text`、`stroke-linecap`、`format`、`striped`、`striped-flow` |
+| API / Attributes | 属性 | `percentage`、**`type`**、**`stroke-width`**、`text-inside`、**`status`**、**`indeterminate`**、`duration`、**`color`**、`width`、`show-text`、`stroke-linecap`、`format`、`striped`、`striped-flow` |
 | API / Slots | 插槽 | `default` |
 
 示例 `progress/linear-progress-bar`、`progress/internal-percentage`、`progress/custom-color`、`progress/circular-progress-bar`、`progress/dashboard-progress-bar`、`progress/customized-content`、`progress/indeterminate-progress`、`progress/striped-progress`
@@ -1964,14 +1966,14 @@
 
 #### Select · select
 
-[官方文档](https://element-plus.org/en-US/component/select.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/select.md) · 同名项 23
+[官方文档](https://element-plus.org/en-US/component/select.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/select.md) · 同名项 24
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
 | Select API / Select Attributes | 属性 | `model-value / v-model`、**`multiple`**、**`options`**、`[props](#props)`、**`disabled`**、`value-key`、`size`、`clearable`、`collapse-tags`、`collapse-tags-tooltip`、`[tag-tooltip](#tag-tooltip)`、`multiple-limit`、`id`、**`name`**、`effect`、`autocomplete`、**`placeholder`**、`filterable`、**`allow-create`**、`filter-method`、**`remote`**、`debounce`、`remote-method`、`remote-show-suffix`、**`loading`**、`loading-text`、`no-match-text`、`no-data-text`、`popper-class`、`popper-style`、`reserve-keyword`、`default-first-option`、`teleported`、`append-to`、`persistent`、`automatic-dropdown`、`clear-icon`、`fit-input-width`、`suffix-icon`、`tag-type`、`tag-effect`、`validate-event`、`offset`、`show-arrow`、`placement`、`fallback-placements`、`max-collapse-tags`、`popper-options`、**`aria-label`**、`empty-values`、`value-on-clear`、~~`suffix-transition`~~、`tabindex` |
 | Select API / props | 属性 | **`value`**、**`label`**、**`options`**、**`disabled`** |
 | Select API / tag-tooltip | 属性 | `append-to`、`placement`、`fallback-placements`、`effect`、`popper-class`、`popper-style`、`transition`、`teleported`、`popper-options`、`show-after`、`hide-after`、`auto-close`、`offset` |
-| Select API / Select Events | 事件 | `change`、`visible-change`、`remove-tag`、`clear`、`blur`、**`focus`**、`popup-scroll`、`end-reached` |
+| Select API / Select Events | 事件 | `change`、`visible-change`、`remove-tag`、`clear`、`blur`、**`focus`**、`popup-scroll`、**`end-reached`** |
 | Select API / Select Slots | 插槽 | `default`、`header`、`footer`、`prefix`、`empty`、**`tag`**、**`loading`**、**`label`** |
 | Select API / Select Exposes | 方法 | **`focus`**、`blur`、`selectedLabel` |
 | Option Group API / Option Group Attributes | 属性 | **`label`**、**`disabled`** |
@@ -1983,14 +1985,14 @@
 
 #### Virtualized Select · select-v2
 
-[官方文档](https://element-plus.org/en-US/component/select-v2.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/select-v2.md) · 同名项 18
+[官方文档](https://element-plus.org/en-US/component/select-v2.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/select-v2.md) · 同名项 19
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
 | API / Attributes | 属性 | `model-value / v-model`、**`options`**、`[props](#props)`、**`multiple`**、**`disabled`**、`value-key`、`size`、`clearable`、`clear-icon`、`collapse-tags`、`multiple-limit`、`id`、**`name`**、`effect`、`autocomplete`、**`placeholder`**、`filterable`、**`allow-create`**、`filter-method`、**`loading`**、`loading-text`、`reserve-keyword`、`default-first-option`、`no-match-text`、`no-data-text`、`popper-class`、`popper-style`、`teleported`、`append-to`、`persistent`、`popper-options`、`automatic-dropdown`、`fit-input-width`、`suffix-icon`、`height`、`item-height`、`estimated-option-height`、`scrollbar-always-on`、**`remote`**、`debounce`、`remote-method`、`remote-show-suffix`、`validate-event`、`offset`、`show-arrow`、`placement`、`fallback-placements`、`collapse-tags-tooltip`、`[tag-tooltip](#tag-tooltip)`、`max-collapse-tags`、`tag-type`、`tag-effect`、**`aria-label`**、`empty-values`、`value-on-clear`、~~`popper-append-to-body`~~、`tabindex` |
 | API / props | 属性 | **`value`**、**`label`**、**`options`**、**`disabled`** |
 | API / tag-tooltip | 属性 | `append-to`、`placement`、`fallback-placements`、`effect`、`popper-class`、`popper-style`、`transition`、`teleported`、`popper-options`、`show-after`、`hide-after`、`auto-close`、`offset` |
-| API / Events | 事件 | `change`、`visible-change`、`remove-tag`、`clear`、`blur`、**`focus`**、`end-reached` |
+| API / Events | 事件 | `change`、`visible-change`、`remove-tag`、`clear`、`blur`、**`focus`**、**`end-reached`** |
 | API / Slots | 插槽 | `default`、`header`、`footer`、`empty`、`prefix`、**`tag`**、**`loading`**、**`label`** |
 | API / Exposes | 方法 | **`focus`**、`blur`、`selectedLabel` |
 
@@ -2032,12 +2034,12 @@
 
 #### Splitter · splitter
 
-[官方文档](https://element-plus.org/en-US/component/splitter.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/splitter.md) · 同名项 0
+[官方文档](https://element-plus.org/en-US/component/splitter.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/splitter.md) · 同名项 2
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| Splitter API / Splitter Attributes | 属性 | `layout`、`lazy` |
-| Splitter API / Splitter Events | 事件 | `resize-start`、`resize`、`resize-end`、`collapse` |
+| Splitter API / Splitter Attributes | 属性 | **`layout`**、`lazy` |
+| Splitter API / Splitter Events | 事件 | `resize-start`、`resize`、`resize-end`、**`collapse`** |
 | SplitterPanel API / SplitterPanel Attributes | 属性 | `size / v-model:size`、`min`、`max`、`resizable`、`collapsible` |
 | SplitterPanel API / SplitterPanel Events | 事件 | `update:size` |
 | SplitterPanel API / SplitterPanel Slots | 插槽 | `default`、`start-collapsible`、`end-collapsible` |
@@ -2090,30 +2092,30 @@
 
 #### Table · table
 
-[官方文档](https://element-plus.org/en-US/component/table.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/table.md) · 同名项 21
+[官方文档](https://element-plus.org/en-US/component/table.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/table.md) · 同名项 24
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| Table API / Table Attributes | 属性 | `data`、`height`、`max-height`、`stripe`、`border`、`size`、`fit`、`show-header`、`highlight-current-row`、`current-row-key`、`row-class-name`、`row-style`、`cell-class-name`、`cell-style`、`header-row-class-name`、`header-row-style`、`header-cell-class-name`、`header-cell-style`、**`row-key`**、`empty-text`、`default-expand-all`、`expand-row-keys`、`default-sort`、`tooltip-effect`、`tooltip-options`、`append-filter-panel-to`、`show-summary`、`sum-text`、`summary-method`、**`span-method`**、`select-on-indeterminate`、`indent`、`lazy`、`load`、`tree-props`、`table-layout`、`scrollbar-always-on`、`show-overflow-tooltip`、`flexible`、`scrollbar-tabindex`、`allow-drag-last-column`、`tooltip-formatter`、`preserve-expanded-content`、`native-scrollbar`、`row-expandable` |
+| Table API / Table Attributes | 属性 | `data`、`height`、`max-height`、`stripe`、`border`、`size`、`fit`、`show-header`、**`highlight-current-row`**、**`current-row-key`**、`row-class-name`、`row-style`、`cell-class-name`、`cell-style`、`header-row-class-name`、`header-row-style`、`header-cell-class-name`、`header-cell-style`、**`row-key`**、`empty-text`、`default-expand-all`、`expand-row-keys`、`default-sort`、`tooltip-effect`、`tooltip-options`、`append-filter-panel-to`、`show-summary`、`sum-text`、`summary-method`、**`span-method`**、`select-on-indeterminate`、`indent`、`lazy`、`load`、`tree-props`、`table-layout`、`scrollbar-always-on`、`show-overflow-tooltip`、`flexible`、`scrollbar-tabindex`、`allow-drag-last-column`、`tooltip-formatter`、`preserve-expanded-content`、`native-scrollbar`、`row-expandable` |
 | Table API / Table Events | 事件 | `select`、`select-all`、**`selection-change`**、`cell-mouse-enter`、`cell-mouse-leave`、`cell-click`、`cell-dblclick`、`cell-contextmenu`、**`row-click`**、`row-contextmenu`、`row-dblclick`、`header-click`、`header-contextmenu`、`sort-change`、`filter-change`、`current-change`、`header-dragend`、`expand-change`、`scroll` |
 | Table API / Table Slots | 插槽 | `default`、`append`、**`empty`** |
 | Table API / Table Exposes | 方法 | `clearSelection`、`getSelectionRows`、`getHalfSelectionRows`、`toggleRowSelection`、`toggleAllSelection`、`toggleRowExpansion`、`setCurrentRow`、**`clearSort`**、`clearFilter`、`doLayout`、**`sort`**、`scrollTo`、`setScrollTop`、`setScrollLeft`、**`columns`**、`updateKeyChildren` |
-| Table-column API / Table-column Attributes | 属性 | `type`、**`index`**、**`label`**、`column-key`、`prop`、**`width`**、**`min-width`**、**`fixed`**、`render-header`、**`sortable`**、`sort-method`、**`sort-by`**、`sort-orders`、**`resizable`**、`formatter`、`show-overflow-tooltip`、**`align`**、`header-align`、`class-name`、`label-class-name`、**`selectable`**、`reserve-selection`、**`filters`**、`filter-placement`、`filter-class-name`、**`filter-multiple`**、`filter-method`、`filtered-value`、`tooltip-formatter` |
+| Table-column API / Table-column Attributes | 属性 | `type`、**`index`**、**`label`**、`column-key`、`prop`、**`width`**、**`min-width`**、**`fixed`**、`render-header`、**`sortable`**、`sort-method`、**`sort-by`**、`sort-orders`、**`resizable`**、`formatter`、`show-overflow-tooltip`、**`align`**、`header-align`、**`class-name`**、`label-class-name`、**`selectable`**、`reserve-selection`、**`filters`**、`filter-placement`、`filter-class-name`、**`filter-multiple`**、`filter-method`、`filtered-value`、`tooltip-formatter` |
 | Table-column API / Table-column Slots | 插槽 | `default`、**`header`**、`filter-icon`、`expand` |
 
 示例 `table/basic`、`table/striped`、`table/with-border`、`table/with-status`、`table/show-overflow-tooltip`、`table/fixed-header`、`table/fixed-column`、`table/fixed-column-and-header`、`table/fixed-header-with-fluid-header`、`table/grouping-header`、`table/fixed-column-and-group-header`、`table/single-select`、`table/multi-select`、`table/sort`、`table/filter`、`table/custom-column`、`table/custom-header`、`table/expandable-row`、`table/tree-and-lazy`、`table/check-strictly`、`table/summary`、`table/rowspan-and-colspan`、`table/custom-index`、`table/table-layout`、`table/tooltip-formatter`
 
 #### Virtualized Table · table-v2
 
-[官方文档](https://element-plus.org/en-US/component/table-v2.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/table-v2.md) · 同名项 19
+[官方文档](https://element-plus.org/en-US/component/table-v2.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/table-v2.md) · 同名项 25
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| TableV2 API / TableV2 Attributes | 属性 | `cache`、`estimated-row-height`、`header-class`、`header-props`、`header-cell-props`、`header-height`、`footer-height`、`row-class`、**`row-key`**、`row-props`、`row-height`、`row-event-handlers`、`cell-props`、**`columns`**、`data`、`data-getter`、`fixed-data`、`expand-column-key`、**`expanded-row-keys`**、`default-expanded-row-keys`、`class`、**`fixed`**、**`width`**、`height`、`max-height`、`indent-size`、`h-scrollbar-size`、`v-scrollbar-size`、`scrollbar-always-on`、**`sort-by`**、`sort-state` |
+| TableV2 API / TableV2 Attributes | 属性 | `cache`、**`estimated-row-height`**、`header-class`、`header-props`、**`header-cell-props`**、`header-height`、`footer-height`、`row-class`、**`row-key`**、**`row-props`**、`row-height`、`row-event-handlers`、**`cell-props`**、**`columns`**、`data`、`data-getter`、`fixed-data`、`expand-column-key`、**`expanded-row-keys`**、`default-expanded-row-keys`、`class`、**`fixed`**、**`width`**、`height`、`max-height`、`indent-size`、`h-scrollbar-size`、`v-scrollbar-size`、`scrollbar-always-on`、**`sort-by`**、`sort-state` |
 | TableV2 API / TableV2 Slots | 插槽 | **`cell`**、**`header`**、**`header-cell`**、**`row`**、`footer`、**`empty`**、`overlay` |
 | TableV2 API / TableV2 Events | 事件 | `column-sort`、`expanded-rows-change`、`end-reached`、`scroll`、`rows-rendered`、`row-expand` |
 | TableV2 API / TableV2 Exposes | 方法 | `scrollTo`、`scrollToLeft`、`scrollToTop`、**`scrollToRow`** |
-| TableV2 API / Column Attribute | 属性 | **`align`**、`class`、**`key`**、`dataKey`、**`fixed`**、`flexGrow`、`flexShrink`、`headerClass`、`hidden`、`style`、**`sortable`**、**`title`**、`maxWidth`、**`minWidth`**、**`width`**、`cellRenderer`、`headerCellRenderer` |
+| TableV2 API / Column Attribute | 属性 | **`align`**、`class`、**`key`**、`dataKey`、**`fixed`**、`flexGrow`、`flexShrink`、`headerClass`、**`hidden`**、**`style`**、**`sortable`**、**`title`**、`maxWidth`、**`minWidth`**、**`width`**、`cellRenderer`、`headerCellRenderer` |
 
 示例 `table-v2/basic`、`table-v2/auto-resizer`、`table-v2/cell-templating`、`table-v2/selection`、`table-v2/inline-editing`、`table-v2/row-class`、`table-v2/sticky-rows`、`table-v2/fixed-columns`、`table-v2/grouping-header`、`table-v2/filter`、`table-v2/sort`、`table-v2/controlled-sort`、`table-v2/cross-hovering`、`table-v2/colspan`、`table-v2/rowspan`、`table-v2/spans`、`table-v2/tree-data`、`table-v2/dynamic-height`、`table-v2/detailed-view`、`table-v2/footer`、`table-v2/empty`、`table-v2/overlay`、`table-v2/manual-scroll`
 
@@ -2175,11 +2177,11 @@
 
 #### TimeSelect · time-select
 
-[官方文档](https://element-plus.org/en-US/component/time-select.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/time-select.md) · 同名项 8
+[官方文档](https://element-plus.org/en-US/component/time-select.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/time-select.md) · 同名项 13
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Attributes | 属性 | `model-value / v-model`、**`disabled`**、**`editable`**、**`clearable`**、`include-end-time`、`size`、**`placeholder`**、**`name`**、`effect`、`prefix-icon`、`clear-icon`、`start`、`end`、`step`、`min-time`、`max-time`、`format`、`empty-values`、`value-on-clear`、`popper-class`、`popper-style` |
+| API / Attributes | 属性 | `model-value / v-model`、**`disabled`**、**`editable`**、**`clearable`**、`include-end-time`、`size`、**`placeholder`**、**`name`**、`effect`、`prefix-icon`、`clear-icon`、**`start`**、**`end`**、**`step`**、**`min-time`**、**`max-time`**、`format`、`empty-values`、`value-on-clear`、`popper-class`、`popper-style` |
 | API / Events | 事件 | `change`、`blur`、**`focus`**、**`clear`** |
 | API / Exposes | 方法 | **`focus`**、`blur` |
 
@@ -2200,11 +2202,11 @@
 
 #### Tooltip · tooltip
 
-[官方文档](https://element-plus.org/en-US/component/tooltip.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/tooltip.md) · 同名项 2
+[官方文档](https://element-plus.org/en-US/component/tooltip.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/tooltip.md) · 同名项 5
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Attributes | 属性 | `append-to`、`effect`、`content`、`raw-content`、**`placement`**、`fallback-placements`、`visible / v-model:visible`、**`disabled`**、`offset`、`transition`、`popper-options`、`arrow-offset`、`show-after`、`show-arrow`、`hide-after`、`auto-close`、`popper-class`、`popper-style`、`enterable`、`teleported`、`trigger`、`virtual-triggering`、`virtual-ref`、`trigger-keys`、`persistent`、`aria-label`、`focus-on-target` |
+| API / Attributes | 属性 | `append-to`、`effect`、`content`、`raw-content`、**`placement`**、**`fallback-placements`**、`visible / v-model:visible`、**`disabled`**、**`offset`**、`transition`、`popper-options`、`arrow-offset`、`show-after`、`show-arrow`、`hide-after`、`auto-close`、`popper-class`、`popper-style`、`enterable`、`teleported`、**`trigger`**、`virtual-triggering`、`virtual-ref`、`trigger-keys`、`persistent`、`aria-label`、`focus-on-target` |
 | API / Events | 事件 | `before-show`、`show`、`before-hide`、`hide` |
 | API / Slots | 插槽 | `default`、`content` |
 | API / Exposes | 方法 | `popperRef`、`contentRef`、`isFocusInsideContent`、`updatePopper`、`onOpen`、`onClose`、`hide` |
@@ -2242,11 +2244,11 @@
 
 #### Tree · tree
 
-[官方文档](https://element-plus.org/en-US/component/tree.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/tree.md) · 同名项 8
+[官方文档](https://element-plus.org/en-US/component/tree.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/tree.md) · 同名项 9
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| Tree API / Attributes | 属性 | **`data`**、`empty-text`、`node-key`、`[props](#props)`、`render-after-expand`、`load`、`render-content`、`highlight-current`、`default-expand-all`、`expand-on-click-node`、`check-on-click-node`、`check-on-click-leaf`、`auto-expand-parent`、`default-expanded-keys`、`show-checkbox`、`check-strictly`、`default-checked-keys`、`current-node-key`、`filter-node-method`、`accordion`、`indent`、**`icon`**、`lazy`、`draggable`、**`allow-drag`**、`allow-drop` |
+| Tree API / Attributes | 属性 | **`data`**、`empty-text`、`node-key`、`[props](#props)`、`render-after-expand`、`load`、`render-content`、`highlight-current`、`default-expand-all`、`expand-on-click-node`、`check-on-click-node`、`check-on-click-leaf`、`auto-expand-parent`、**`default-expanded-keys`**、`show-checkbox`、`check-strictly`、`default-checked-keys`、`current-node-key`、`filter-node-method`、`accordion`、`indent`、**`icon`**、`lazy`、`draggable`、**`allow-drag`**、`allow-drop` |
 | Tree API / props | 属性 | **`label`**、**`children`**、**`disabled`**、`isLeaf`、`class` |
 | Tree API / Exposes | 方法 | `filter`、`updateKeyChildren`、`getCheckedNodes`、`setCheckedNodes`、`getCheckedKeys`、`setCheckedKeys`、`setChecked`、`getHalfCheckedNodes`、`getHalfCheckedKeys`、`getCurrentKey`、`getCurrentNode`、`setCurrentKey`、`setCurrentNode`、`getNode`、`remove`、`append`、`insertBefore`、`insertAfter` |
 | Tree API / Events | 事件 | `node-click`、**`node-contextmenu`**、**`check-change`**、`check`、`current-change`、`node-expand`、`node-collapse`、`node-drag-start`、`node-drag-enter`、`node-drag-leave`、`node-drag-over`、`node-drag-end`、`node-drop` |
@@ -2268,11 +2270,11 @@
 
 #### Virtualized Tree · tree-v2
 
-[官方文档](https://element-plus.org/en-US/component/tree-v2.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/tree-v2.md) · 同名项 7
+[官方文档](https://element-plus.org/en-US/component/tree-v2.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/tree-v2.md) · 同名项 8
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| Tree V2 virtualized tree / TreeV2 API / TreeV2 Attributes | 属性 | **`data`**、`empty-text`、`[props](#props)`、`highlight-current`、`expand-on-click-node`、`check-on-click-node`、`check-on-click-leaf`、`default-expanded-keys`、`show-checkbox`、`check-strictly`、`default-checked-keys`、`current-node-key`、`filter-method`、`indent`、**`icon`**、`item-size`、`scrollbar-always-on`、`height` |
+| Tree V2 virtualized tree / TreeV2 API / TreeV2 Attributes | 属性 | **`data`**、`empty-text`、`[props](#props)`、`highlight-current`、`expand-on-click-node`、`check-on-click-node`、`check-on-click-leaf`、**`default-expanded-keys`**、`show-checkbox`、`check-strictly`、`default-checked-keys`、`current-node-key`、`filter-method`、`indent`、**`icon`**、`item-size`、`scrollbar-always-on`、`height` |
 | Tree V2 virtualized tree / TreeV2 API / props | 属性 | `value`、**`label`**、**`children`**、**`disabled`**、`class` |
 | Tree V2 virtualized tree / TreeV2 API / TreeV2 Exposes | 方法 | `filter`、`getCheckedNodes`、`getCheckedKeys`、`setCheckedKeys`、`setChecked`、`setExpandedKeys`、`getHalfCheckedNodes`、`getHalfCheckedKeys`、`getCurrentKey`、`getCurrentNode`、`setCurrentKey`、`getNode`、`expandNode`、`collapseNode`、`setData`、`scrollTo`、`scrollToNode` |
 | Tree V2 virtualized tree / TreeV2 API / TreeV2 Events | 事件 | `node-click`、`node-drop`、**`node-contextmenu`**、**`check-change`**、`check`、`current-change`、`node-expand`、`node-collapse` |
@@ -2290,11 +2292,11 @@
 
 #### Upload · upload
 
-[官方文档](https://element-plus.org/en-US/component/upload.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/upload.md) · 同名项 13
+[官方文档](https://element-plus.org/en-US/component/upload.html) · [版本固定的来源](https://github.com/element-plus/element-plus/blob/2.14.9/docs/en-US/component/upload.md) · 同名项 15
 
 | 分组 | 类型 | API 名称 |
 | --- | --- | --- |
-| API / Attributes | 属性 | `action`、`headers`、`method`、**`multiple`**、`data`、**`name`**、`with-credentials`、**`show-file-list`**、**`drag`**、**`accept`**、`crossorigin`、`on-preview`、`on-remove`、`on-success`、`on-error`、**`on-progress`**、`on-change`、`on-exceed`、**`before-upload`**、`before-remove`、`file-list / v-model:file-list`、**`list-type`**、**`auto-upload`**、`http-request`、**`disabled`**、`limit`、`directory` |
+| API / Attributes | 属性 | `action`、`headers`、`method`、**`multiple`**、`data`、**`name`**、`with-credentials`、**`show-file-list`**、**`drag`**、**`accept`**、`crossorigin`、`on-preview`、`on-remove`、`on-success`、`on-error`、**`on-progress`**、`on-change`、`on-exceed`、**`before-upload`**、**`before-remove`**、`file-list / v-model:file-list`、**`list-type`**、**`auto-upload`**、`http-request`、**`disabled`**、`limit`、**`directory`** |
 | API / Slots | 插槽 | `default`、**`trigger`**、`tip`、**`file`** |
 | API / Exposes | 方法 | **`abort`**、`submit`、`clearFiles`、`handleStart`、`handleRemove` |
 
@@ -2430,16 +2432,29 @@
 - **CSS part** [`more`](../src/internal/avatar.ts#L150)、[`panel`](../src/internal/avatar.ts#L152)、[`visible`](../src/internal/avatar.ts#L148)
 - **属性字面量** [`gap`](../src/internal/avatar.ts#L118)、[`max`](../src/internal/avatar.ts#L118)、[`open`](../src/internal/avatar.ts#L118)、[`size`](../src/internal/avatar.ts#L118)
 
+### backtop
+
+[`@haiyue/ui/backtop`](../src/backtop.ts)
+
+**[`HYBacktop`](../src/backtop.ts#L3)** · `hy-backtop`
+
+- **属性** [`action`](../src/internal/float-action.ts#L38)、[`behavior`](../src/internal/float-action.ts#L50)、[`disabled`](../src/internal/float-action.ts#L40)、[`target`](../src/internal/float-action.ts#L42)、[`visibilityHeight`](../src/internal/float-action.ts#L48)
+- **方法** [`focus`](../src/internal/float-action.ts#L52)、[`scrollToTop`](../src/internal/float-action.ts#L53)
+- **事件** [`action`](../src/internal/float-action.ts#L31)、[`backtop`](../src/internal/float-action.ts#L58)
+- **CSS part** [`button`](../src/internal/float-action.ts#L28)
+- **属性字面量** [`action`](../src/internal/float-action.ts#L7)、[`behavior`](../src/internal/float-action.ts#L7)、[`disabled`](../src/internal/float-action.ts#L7)、[`inline`](../src/internal/float-action.ts#L7)、[`label`](../src/internal/float-action.ts#L7)、[`target`](../src/internal/float-action.ts#L7)、[`visibility-height`](../src/internal/float-action.ts#L7)
+
 ### badge
 
 [`@haiyue/ui/badge`](../src/badge.ts)
 
 **[`HYBadge`](../src/badge.ts#L19)** · `hy-badge`
 
-- **属性** [`color`](../src/badge.ts#L102)、[`count`](../src/badge.ts#L83)、[`dot`](../src/badge.ts#L95)、[`dragRemovable`](../src/badge.ts#L114)、[`literal`](../src/badge.ts#L81)、[`offset`](../src/badge.ts#L106)、[`offsetX`](../src/badge.ts#L108)、[`offsetY`](../src/badge.ts#L110)、[`overflowCount`](../src/badge.ts#L91)、[`removed`](../src/badge.ts#L118)、[`removeDistance`](../src/badge.ts#L116)、[`showZero`](../src/badge.ts#L93)、[`size`](../src/badge.ts#L112)、[`status`](../src/badge.ts#L97)、[`text`](../src/badge.ts#L104)
-- **事件** [`badge-remove`](../src/badge.ts#L143)
-- **CSS part** [`badge`](../src/badge.ts#L60)、[`badge-content`](../src/badge.ts#L61)、[`status`](../src/badge.ts#L62)、[`status-dot`](../src/badge.ts#L63)、[`status-text`](../src/badge.ts#L64)、[`wrapper`](../src/badge.ts#L59)
-- **属性字面量** [`aria-label`](../src/badge.ts#L33)、[`color`](../src/badge.ts#L33)、[`count`](../src/badge.ts#L33)、[`dot`](../src/badge.ts#L33)、[`drag-removable`](../src/badge.ts#L33)、[`hidden`](../src/badge.ts#L33)、[`literal`](../src/badge.ts#L33)、[`offset-x`](../src/badge.ts#L33)、[`offset-y`](../src/badge.ts#L33)、[`overflow-count`](../src/badge.ts#L33)、[`remove-distance`](../src/badge.ts#L33)、[`removed`](../src/badge.ts#L33)、[`show-zero`](../src/badge.ts#L33)、[`size`](../src/badge.ts#L33)、[`status`](../src/badge.ts#L33)、[`text`](../src/badge.ts#L33)、[`title`](../src/badge.ts#L33)
+- **属性** [`color`](../src/badge.ts#L115)、[`count`](../src/badge.ts#L94)、[`dot`](../src/badge.ts#L108)、[`dragRemovable`](../src/badge.ts#L127)、[`formatCount`](../src/badge.ts#L102)、[`literal`](../src/badge.ts#L92)、[`offset`](../src/badge.ts#L119)、[`offsetX`](../src/badge.ts#L121)、[`offsetY`](../src/badge.ts#L123)、[`overflowCount`](../src/badge.ts#L104)、[`removed`](../src/badge.ts#L131)、[`removeDistance`](../src/badge.ts#L129)、[`showZero`](../src/badge.ts#L106)、[`size`](../src/badge.ts#L125)、[`status`](../src/badge.ts#L110)、[`text`](../src/badge.ts#L117)
+- **事件** [`badge-remove`](../src/badge.ts#L156)
+- **插槽** [`badge`](../src/badge.ts#L64)
+- **CSS part** [`badge`](../src/badge.ts#L63)、[`badge-content`](../src/badge.ts#L65)、[`status`](../src/badge.ts#L67)、[`status-dot`](../src/badge.ts#L68)、[`status-text`](../src/badge.ts#L69)、[`wrapper`](../src/badge.ts#L62)
+- **属性字面量** [`aria-label`](../src/badge.ts#L36)、[`color`](../src/badge.ts#L36)、[`count`](../src/badge.ts#L36)、[`dot`](../src/badge.ts#L36)、[`drag-removable`](../src/badge.ts#L36)、[`hidden`](../src/badge.ts#L36)、[`literal`](../src/badge.ts#L36)、[`offset-x`](../src/badge.ts#L36)、[`offset-y`](../src/badge.ts#L36)、[`overflow-count`](../src/badge.ts#L36)、[`remove-distance`](../src/badge.ts#L36)、[`removed`](../src/badge.ts#L36)、[`show-zero`](../src/badge.ts#L36)、[`size`](../src/badge.ts#L36)、[`status`](../src/badge.ts#L36)、[`text`](../src/badge.ts#L36)、[`title`](../src/badge.ts#L36)
 
 **[`HYBadgeRemoveDetail`](../src/badge.ts#L10)**
 
@@ -2503,12 +2518,12 @@
 
 **[`HYCalendar`](../src/calendar.ts#L16)** · `hy-calendar`
 
-- **属性** [`disabled`](../src/internal/editable-value.ts#L40)、[`disabledDate`](../src/calendar.ts#L76)、[`form`](../src/internal/editable-value.ts#L46)、[`mode`](../src/calendar.ts#L65)、[`name`](../src/internal/editable-value.ts#L38)、[`readOnly`](../src/internal/editable-value.ts#L42)、[`renderCell`](../src/calendar.ts#L74)、[`required`](../src/internal/editable-value.ts#L44)、[`validationMessage`](../src/internal/editable-value.ts#L48)、[`validity`](../src/internal/editable-value.ts#L47)、[`value`](../src/internal/editable-value.ts#L32)、[`viewDate`](../src/calendar.ts#L67)、[`weekStart`](../src/calendar.ts#L72)
-- **方法** [`checkValidity`](../src/internal/editable-value.ts#L49)、[`focus`](../src/internal/editable-value.ts#L62)、[`goToDate`](../src/calendar.ts#L80)、[`reportValidity`](../src/internal/editable-value.ts#L50)、[`setCustomValidity`](../src/internal/editable-value.ts#L51)
-- **事件** [`mode-change`](../src/calendar.ts#L93)、[`value-change`](../src/internal/editable-value.ts#L67)、[`view-change`](../src/calendar.ts#L88)
-- **插槽** [`header`](../src/calendar.ts#L48)
-- **CSS part** [`day`](../src/calendar.ts#L190)、[`days`](../src/calendar.ts#L58)、[`header`](../src/calendar.ts#L47)、[`heading`](../src/calendar.ts#L53)、[`mode-toggle`](../src/calendar.ts#L54)、[`month`](../src/calendar.ts#L106)、[`next`](../src/calendar.ts#L52)、[`previous`](../src/calendar.ts#L52)、[`today`](../src/calendar.ts#L52)、[`weekday`](../src/calendar.ts#L180)、[`weekdays`](../src/calendar.ts#L57)
-- **属性字面量** [`mode`](../src/calendar.ts#L17)、[`view-date`](../src/calendar.ts#L17)、[`week-start`](../src/calendar.ts#L17)
+- **属性** [`disabled`](../src/internal/editable-value.ts#L40)、[`disabledDate`](../src/calendar.ts#L89)、[`form`](../src/internal/editable-value.ts#L46)、[`mode`](../src/calendar.ts#L67)、[`name`](../src/internal/editable-value.ts#L38)、[`readOnly`](../src/internal/editable-value.ts#L42)、[`renderCell`](../src/calendar.ts#L87)、[`required`](../src/internal/editable-value.ts#L44)、[`showWeek`](../src/calendar.ts#L76)、[`validationMessage`](../src/internal/editable-value.ts#L48)、[`validity`](../src/internal/editable-value.ts#L47)、[`validRange`](../src/calendar.ts#L78)、[`value`](../src/internal/editable-value.ts#L32)、[`viewDate`](../src/calendar.ts#L69)、[`weekStart`](../src/calendar.ts#L74)
+- **方法** [`checkValidity`](../src/internal/editable-value.ts#L49)、[`focus`](../src/internal/editable-value.ts#L62)、[`goToDate`](../src/calendar.ts#L93)、[`reportValidity`](../src/internal/editable-value.ts#L50)、[`setCustomValidity`](../src/internal/editable-value.ts#L51)
+- **事件** [`mode-change`](../src/calendar.ts#L121)、[`value-change`](../src/internal/editable-value.ts#L67)、[`view-change`](../src/calendar.ts#L101)
+- **插槽** [`header`](../src/calendar.ts#L50)
+- **CSS part** [`day`](../src/calendar.ts#L246)、[`days`](../src/calendar.ts#L60)、[`header`](../src/calendar.ts#L49)、[`heading`](../src/calendar.ts#L55)、[`mode-toggle`](../src/calendar.ts#L56)、[`month`](../src/calendar.ts#L135)、[`next`](../src/calendar.ts#L54)、[`previous`](../src/calendar.ts#L54)、[`today`](../src/calendar.ts#L54)、[`week-number`](../src/calendar.ts#L237)、[`weekday`](../src/calendar.ts#L228)、[`weekdays`](../src/calendar.ts#L59)
+- **属性字面量** [`max`](../src/calendar.ts#L17)、[`min`](../src/calendar.ts#L17)、[`mode`](../src/calendar.ts#L17)、[`show-week`](../src/calendar.ts#L17)、[`view-date`](../src/calendar.ts#L17)、[`week-start`](../src/calendar.ts#L17)
 
 **[`HYCalendarCell`](../src/calendar.ts#L5)**
 
@@ -2541,13 +2556,13 @@
 
 [`@haiyue/ui/carousel`](../src/carousel.ts)
 
-**[`HYCarousel`](../src/carousel.ts#L19)** · `hy-carousel`
+**[`HYCarousel`](../src/carousel.ts#L21)** · `hy-carousel`
 
-- **属性** [`autoplay`](../src/carousel.ts#L184)、[`direction`](../src/carousel.ts#L168)、[`draggable`](../src/carousel.ts#L188)、[`index`](../src/carousel.ts#L166)、[`indicatorPosition`](../src/carousel.ts#L170)、[`indicatorRenderer`](../src/carousel.ts#L178)、[`indicatorStyle`](../src/carousel.ts#L174)、[`interval`](../src/carousel.ts#L186)、[`loop`](../src/carousel.ts#L190)、[`showArrows`](../src/carousel.ts#L182)、[`showIndicators`](../src/carousel.ts#L180)
-- **方法** [`goTo`](../src/carousel.ts#L194)、[`next`](../src/carousel.ts#L192)、[`pause`](../src/carousel.ts#L196)、[`play`](../src/carousel.ts#L195)、[`previous`](../src/carousel.ts#L193)
-- **事件** [`change`](../src/carousel.ts#L246)
-- **CSS part** [`indicator`](../src/carousel.ts#L209)、[`indicator-content`](../src/carousel.ts#L211)、[`indicators`](../src/carousel.ts#L90)、[`viewport`](../src/carousel.ts#L88)
-- **属性字面量** [`autoplay`](../src/carousel.ts#L44)、[`direction`](../src/carousel.ts#L44)、[`draggable`](../src/carousel.ts#L44)、[`index`](../src/carousel.ts#L44)、[`indicator-position`](../src/carousel.ts#L44)、[`indicator-style`](../src/carousel.ts#L44)、[`interval`](../src/carousel.ts#L44)、[`loop`](../src/carousel.ts#L44)、[`show-arrows`](../src/carousel.ts#L44)、[`show-indicators`](../src/carousel.ts#L44)
+- **属性** [`autoplay`](../src/carousel.ts#L208)、[`direction`](../src/carousel.ts#L184)、[`draggable`](../src/carousel.ts#L212)、[`effect`](../src/carousel.ts#L196)、[`index`](../src/carousel.ts#L182)、[`indicatorPosition`](../src/carousel.ts#L186)、[`indicatorRenderer`](../src/carousel.ts#L194)、[`indicatorStyle`](../src/carousel.ts#L190)、[`indicatorTrigger`](../src/carousel.ts#L198)、[`interval`](../src/carousel.ts#L210)、[`loop`](../src/carousel.ts#L214)、[`progressRenderer`](../src/carousel.ts#L202)、[`showArrows`](../src/carousel.ts#L206)、[`showIndicators`](../src/carousel.ts#L204)、[`showProgress`](../src/carousel.ts#L200)
+- **方法** [`goTo`](../src/carousel.ts#L218)、[`next`](../src/carousel.ts#L216)、[`pause`](../src/carousel.ts#L220)、[`play`](../src/carousel.ts#L219)、[`previous`](../src/carousel.ts#L217)
+- **事件** [`change`](../src/carousel.ts#L271)
+- **CSS part** [`indicator`](../src/carousel.ts#L233)、[`indicator-content`](../src/carousel.ts#L235)、[`indicators`](../src/carousel.ts#L100)、[`progress`](../src/carousel.ts#L123)、[`viewport`](../src/carousel.ts#L98)
+- **属性字面量** [`autoplay`](../src/carousel.ts#L52)、[`direction`](../src/carousel.ts#L52)、[`draggable`](../src/carousel.ts#L52)、[`effect`](../src/carousel.ts#L52)、[`index`](../src/carousel.ts#L52)、[`indicator-position`](../src/carousel.ts#L52)、[`indicator-style`](../src/carousel.ts#L52)、[`indicator-trigger`](../src/carousel.ts#L52)、[`interval`](../src/carousel.ts#L52)、[`loop`](../src/carousel.ts#L52)、[`show-arrows`](../src/carousel.ts#L52)、[`show-indicators`](../src/carousel.ts#L52)、[`show-progress`](../src/carousel.ts#L52)
 
 **[`HYCarouselChangeDetail`](../src/carousel.ts#L5)**
 
@@ -2620,37 +2635,82 @@
 
 [`@haiyue/ui/color-picker`](../src/color-picker.ts)
 
-**[`HYColorPicker`](../src/color-picker.ts#L29)** · `hy-color-picker`
+**[`HYColorPicker`](../src/color-picker.ts#L4)** · `hy-color-picker`
 
-- **属性** [`alpha`](../src/color-picker.ts#L104)、[`disabled`](../src/internal/editable-value.ts#L40)、[`form`](../src/internal/editable-value.ts#L46)、[`format`](../src/color-picker.ts#L102)、[`name`](../src/internal/editable-value.ts#L38)、[`open`](../src/color-picker.ts#L106)、[`presets`](../src/color-picker.ts#L108)、[`readOnly`](../src/internal/editable-value.ts#L42)、[`required`](../src/internal/editable-value.ts#L44)、[`validationMessage`](../src/internal/editable-value.ts#L48)、[`validity`](../src/internal/editable-value.ts#L47)、[`value`](../src/internal/editable-value.ts#L32)
-- **方法** [`checkValidity`](../src/internal/editable-value.ts#L49)、[`focus`](../src/internal/editable-value.ts#L62)、[`reportValidity`](../src/internal/editable-value.ts#L50)、[`setCustomValidity`](../src/internal/editable-value.ts#L51)
+- **属性** [`alpha`](../src/internal/color-editor.ts#L212)、[`channels`](../src/internal/color-editor.ts#L218)、[`disabled`](../src/internal/editable-value.ts#L40)、[`displayFormat`](../src/internal/color-editor.ts#L210)、[`form`](../src/internal/editable-value.ts#L46)、[`format`](../src/internal/color-editor.ts#L208)、[`gradientStops`](../src/internal/color-editor.ts#L227)、[`mode`](../src/internal/color-editor.ts#L214)、[`name`](../src/internal/editable-value.ts#L38)、[`open`](../src/internal/color-editor.ts#L235)、[`presets`](../src/internal/color-editor.ts#L237)、[`readOnly`](../src/internal/editable-value.ts#L42)、[`required`](../src/internal/editable-value.ts#L44)、[`showChannels`](../src/internal/color-editor.ts#L216)、[`validationMessage`](../src/internal/editable-value.ts#L48)、[`validity`](../src/internal/editable-value.ts#L47)、[`value`](../src/internal/editable-value.ts#L32)
+- **方法** [`checkValidity`](../src/internal/editable-value.ts#L49)、[`focus`](../src/internal/color-editor.ts#L313)、[`reportValidity`](../src/internal/editable-value.ts#L50)、[`setCustomValidity`](../src/internal/editable-value.ts#L51)
 - **事件** [`value-change`](../src/internal/editable-value.ts#L67)
-- **CSS part** [`alpha`](../src/color-picker.ts#L73)、[`input`](../src/color-picker.ts#L69)、[`label`](../src/color-picker.ts#L62)、[`native-color`](../src/color-picker.ts#L68)、[`panel`](../src/color-picker.ts#L65)、[`presets`](../src/color-picker.ts#L75)、[`swatch`](../src/color-picker.ts#L61)、[`trigger`](../src/color-picker.ts#L59)
-- **属性字面量** [`alpha`](../src/color-picker.ts#L30)、[`compact`](../src/color-picker.ts#L30)、[`format`](../src/color-picker.ts#L30)、[`open`](../src/color-picker.ts#L30)
+- **CSS part** [`alpha`](../src/internal/color-editor.ts#L134)、[`input`](../src/internal/color-editor.ts#L130)、[`label`](../src/internal/color-editor.ts#L122)、[`native-color`](../src/internal/color-editor.ts#L129)、[`panel`](../src/internal/color-editor.ts#L126)、[`presets`](../src/internal/color-editor.ts#L136)、[`swatch`](../src/internal/color-editor.ts#L121)、[`trigger`](../src/internal/color-editor.ts#L119)
+- **属性字面量** [`alpha`](../src/internal/color-editor.ts#L76)、[`compact`](../src/internal/color-editor.ts#L76)、[`format`](../src/internal/color-editor.ts#L76)、[`mode`](../src/internal/color-editor.ts#L76)、[`open`](../src/internal/color-editor.ts#L76)、[`show-channels`](../src/internal/color-editor.ts#L76)
 
-**[`HYColorPickerChangeDetail`](../src/color-picker.ts#L6)**
+**[`HYColorPickerChangeDetail`](../src/internal/color-editor.ts#L11)**
 
-- **属性** [`value`](../src/color-picker.ts#L6)
+- **属性** [`value`](../src/internal/color-editor.ts#L11)
+
+**[`HYColorGradientStop`](../src/internal/color-editor.ts#L9)**
+
+- **属性** [`color`](../src/internal/color-editor.ts#L9)、[`position`](../src/internal/color-editor.ts#L9)
+
+**[`HYColorChannels`](../src/internal/color-editor.ts#L10)**
+
+- **属性** [`hue`](../src/internal/color-editor.ts#L10)、[`saturation`](../src/internal/color-editor.ts#L10)、[`brightness`](../src/internal/color-editor.ts#L10)、[`alpha`](../src/internal/color-editor.ts#L10)
+
+### color-picker-panel
+
+[`@haiyue/ui/color-picker-panel`](../src/color-picker-panel.ts)
+
+**[`HYColorPickerPanel`](../src/color-picker-panel.ts#L4)** · `hy-color-picker-panel`
+
+- **属性** [`alpha`](../src/internal/color-editor.ts#L212)、[`channels`](../src/internal/color-editor.ts#L218)、[`disabled`](../src/internal/editable-value.ts#L40)、[`displayFormat`](../src/internal/color-editor.ts#L210)、[`form`](../src/internal/editable-value.ts#L46)、[`format`](../src/internal/color-editor.ts#L208)、[`gradientStops`](../src/internal/color-editor.ts#L227)、[`mode`](../src/internal/color-editor.ts#L214)、[`name`](../src/internal/editable-value.ts#L38)、[`open`](../src/internal/color-editor.ts#L235)、[`presets`](../src/internal/color-editor.ts#L237)、[`readOnly`](../src/internal/editable-value.ts#L42)、[`required`](../src/internal/editable-value.ts#L44)、[`showChannels`](../src/internal/color-editor.ts#L216)、[`validationMessage`](../src/internal/editable-value.ts#L48)、[`validity`](../src/internal/editable-value.ts#L47)、[`value`](../src/internal/editable-value.ts#L32)
+- **方法** [`checkValidity`](../src/internal/editable-value.ts#L49)、[`focus`](../src/internal/color-editor.ts#L313)、[`reportValidity`](../src/internal/editable-value.ts#L50)、[`setCustomValidity`](../src/internal/editable-value.ts#L51)
+- **事件** [`value-change`](../src/internal/editable-value.ts#L67)
+- **CSS part** [`alpha`](../src/internal/color-editor.ts#L134)、[`input`](../src/internal/color-editor.ts#L130)、[`label`](../src/internal/color-editor.ts#L122)、[`native-color`](../src/internal/color-editor.ts#L129)、[`panel`](../src/internal/color-editor.ts#L126)、[`presets`](../src/internal/color-editor.ts#L136)、[`swatch`](../src/internal/color-editor.ts#L121)、[`trigger`](../src/internal/color-editor.ts#L119)
+- **属性字面量** [`alpha`](../src/internal/color-editor.ts#L76)、[`compact`](../src/internal/color-editor.ts#L76)、[`format`](../src/internal/color-editor.ts#L76)、[`mode`](../src/internal/color-editor.ts#L76)、[`open`](../src/internal/color-editor.ts#L76)、[`show-channels`](../src/internal/color-editor.ts#L76)
+
+**[`HYColorPickerChangeDetail`](../src/internal/color-editor.ts#L11)**
+
+- **属性** [`value`](../src/internal/color-editor.ts#L11)
+
+**[`HYColorGradientStop`](../src/internal/color-editor.ts#L9)**
+
+- **属性** [`color`](../src/internal/color-editor.ts#L9)、[`position`](../src/internal/color-editor.ts#L9)
+
+**[`HYColorChannels`](../src/internal/color-editor.ts#L10)**
+
+- **属性** [`hue`](../src/internal/color-editor.ts#L10)、[`saturation`](../src/internal/color-editor.ts#L10)、[`brightness`](../src/internal/color-editor.ts#L10)、[`alpha`](../src/internal/color-editor.ts#L10)
 
 ### config-provider
 
 [`@haiyue/ui/config-provider`](../src/config-provider.ts)
 
-**[`HYConfigProvider`](../src/config-provider.ts#L34)** · `hy-config-provider`
+**[`HYConfigProvider`](../src/config-provider.ts#L54)** · `hy-config-provider`
 
-- **属性** [`componentTokens`](../src/config-provider.ts#L131)、[`direction`](../src/config-provider.ts#L121)、[`feedback`](../src/config-provider.ts#L41)、[`locale`](../src/config-provider.ts#L114)、[`messages`](../src/config-provider.ts#L126)、[`size`](../src/config-provider.ts#L116)
-- **属性字面量** [`locale`](../src/config-provider.ts#L35)
+- **属性** [`componentTokens`](../src/config-provider.ts#L275)、[`direction`](../src/config-provider.ts#L264)、[`feedback`](../src/config-provider.ts#L64)、[`locale`](../src/config-provider.ts#L257)、[`messages`](../src/config-provider.ts#L269)、[`popupContainer`](../src/config-provider.ts#L252)、[`popupZIndex`](../src/config-provider.ts#L254)、[`size`](../src/config-provider.ts#L259)
+- **属性字面量** [`dir`](../src/config-provider.ts#L55)、[`locale`](../src/config-provider.ts#L55)、[`popup-z-index`](../src/config-provider.ts#L55)、[`size`](../src/config-provider.ts#L55)
 
-**[`HYConfirmOptions`](../src/config-provider.ts#L10)**
+**[`HYConfirmOptions`](../src/config-provider.ts#L13)**
 
-- **属性** [`heading`](../src/config-provider.ts#L11)、[`content`](../src/config-provider.ts#L12)、[`okText`](../src/config-provider.ts#L13)、[`cancelText`](../src/config-provider.ts#L14)、[`maskClosable`](../src/config-provider.ts#L15)、[`signal`](../src/config-provider.ts#L16)
+- **属性** [`heading`](../src/config-provider.ts#L14)、[`content`](../src/config-provider.ts#L15)、[`okText`](../src/config-provider.ts#L16)、[`cancelText`](../src/config-provider.ts#L17)、[`maskClosable`](../src/config-provider.ts#L18)、[`signal`](../src/config-provider.ts#L19)
 
-**[`HYFeedback`](../src/config-provider.ts#L18)**
+**[`HYPromptOptions`](../src/config-provider.ts#L21)**
 
-- **属性** [`toast`](../src/config-provider.ts#L19)、[`notification`](../src/config-provider.ts#L20)
-- **方法** [`confirm`](../src/config-provider.ts#L21)
+- **属性** [`content`](../src/config-provider.ts#L22)、[`inputLabel`](../src/config-provider.ts#L23)、[`initialValue`](../src/config-provider.ts#L24)、[`placeholder`](../src/config-provider.ts#L25)、[`required`](../src/config-provider.ts#L26)、[`validate`](../src/config-provider.ts#L27)、[`heading`](../src/config-provider.ts#L14)、[`okText`](../src/config-provider.ts#L16)、[`cancelText`](../src/config-provider.ts#L17)、[`maskClosable`](../src/config-provider.ts#L18)、[`signal`](../src/config-provider.ts#L19)
 
-公开函数 [`getHYFeedback`](../src/config-provider.ts#L25)
+**[`HYPromptResult`](../src/config-provider.ts#L29)**
+
+- **属性** [`accepted`](../src/config-provider.ts#L29)
+
+**[`HYFeedback`](../src/config-provider.ts#L30)**
+
+- **属性** [`toast`](../src/config-provider.ts#L31)、[`notification`](../src/config-provider.ts#L32)
+- **方法** [`confirm`](../src/config-provider.ts#L33)
+
+**[`HYScopedFeedback`](../src/config-provider.ts#L35)**
+
+- **属性** [`toast`](../src/config-provider.ts#L31)、[`notification`](../src/config-provider.ts#L32)
+- **方法** [`prompt`](../src/config-provider.ts#L36)、[`confirm`](../src/config-provider.ts#L33)
+
+公开函数 [`getHYFeedback`](../src/config-provider.ts#L41)
 
 ### context-menu
 
@@ -2675,11 +2735,12 @@
 
 [`@haiyue/ui/countdown`](../src/countdown.ts)
 
-**[`HYCountdown`](../src/countdown.ts#L5)** · `hy-countdown`
+**[`HYCountdown`](../src/countdown.ts#L7)** · `hy-countdown`
 
-- **属性** [`deadline`](../src/countdown.ts#L19)、[`format`](../src/countdown.ts#L25)、[`remaining`](../src/countdown.ts#L24)
-- **事件** [`finish`](../src/countdown.ts#L46)
-- **属性字面量** [`deadline`](../src/countdown.ts#L6)、[`format`](../src/countdown.ts#L6)、[`label`](../src/countdown.ts#L6)、[`prefix`](../src/countdown.ts#L6)、[`suffix`](../src/countdown.ts#L6)
+- **属性** [`deadline`](../src/countdown.ts#L22)、[`format`](../src/countdown.ts#L45)、[`paused`](../src/countdown.ts#L27)、[`remaining`](../src/countdown.ts#L26)
+- **方法** [`pause`](../src/countdown.ts#L28)、[`resume`](../src/countdown.ts#L36)
+- **事件** [`finish`](../src/countdown.ts#L66)、[`pause`](../src/countdown.ts#L33)、[`resume`](../src/countdown.ts#L42)
+- **属性字面量** [`deadline`](../src/countdown.ts#L8)、[`format`](../src/countdown.ts#L8)、[`label`](../src/countdown.ts#L8)、[`prefix`](../src/countdown.ts#L8)、[`suffix`](../src/countdown.ts#L8)
 
 **[`HYCountdownFinishDetail`](../src/countdown.ts#L3)**
 
@@ -2689,13 +2750,13 @@
 
 [`@haiyue/ui/date-picker`](../src/date-picker.ts)
 
-**[`HYDatePicker`](../src/internal/date-picker.ts#L39)** · `hy-date-picker`
+**[`HYDatePicker`](../src/internal/date-picker.ts#L49)** · `hy-date-picker`
 
-- **属性** [`clearable`](../src/internal/date-picker.ts#L246)、[`disabled`](../src/internal/date-picker.ts#L244)、[`disabledDate`](../src/internal/date-picker.ts#L207)、[`disabledTime`](../src/internal/date-picker.ts#L213)、[`dualPanel`](../src/internal/date-picker.ts#L179)、[`editable`](../src/internal/date-picker.ts#L183)、[`form`](../src/internal/date-picker.ts#L225)、[`formatOptions`](../src/internal/date-picker.ts#L217)、[`locale`](../src/internal/date-picker.ts#L254)、[`max`](../src/internal/date-picker.ts#L252)、[`min`](../src/internal/date-picker.ts#L250)、[`multiple`](../src/internal/date-picker.ts#L193)、[`multipleValues`](../src/internal/date-picker.ts#L195)、[`open`](../src/internal/date-picker.ts#L223)、[`picker`](../src/internal/date-picker.ts#L174)、[`placeholder`](../src/internal/date-picker.ts#L248)、[`presets`](../src/internal/date-picker.ts#L215)、[`range`](../src/internal/date-picker.ts#L191)、[`unlinkPanels`](../src/internal/date-picker.ts#L181)、[`validationMessage`](../src/internal/date-picker.ts#L227)、[`validity`](../src/internal/date-picker.ts#L226)、[`value`](../src/internal/date-picker.ts#L185)、[`values`](../src/internal/date-picker.ts#L201)、[`weekStart`](../src/internal/date-picker.ts#L256)
-- **方法** [`checkValidity`](../src/internal/date-picker.ts#L228)、[`focus`](../src/internal/date-picker.ts#L238)、[`reportValidity`](../src/internal/date-picker.ts#L229)、[`setCustomValidity`](../src/internal/date-picker.ts#L230)
-- **事件** [`open-change`](../src/internal/date-picker.ts#L718)、[`value-change`](../src/internal/date-picker.ts#L714)
-- **CSS part** [`apply`](../src/internal/date-picker.ts#L574)、[`arrow`](../src/internal/date-picker.ts#L127)、[`calendar`](../src/internal/date-picker.ts#L472)、[`clear`](../src/internal/date-picker.ts#L451)、[`control`](../src/internal/date-picker.ts#L123)、[`day`](../src/internal/date-picker.ts#L491)、[`days`](../src/internal/date-picker.ts#L487)、[`done`](../src/internal/date-picker.ts#L445)、[`edit-values`](../src/internal/date-picker.ts#L560)、[`footer`](../src/internal/date-picker.ts#L428)、[`label`](../src/internal/date-picker.ts#L126)、[`panel`](../src/internal/date-picker.ts#L130)、[`period`](../src/internal/date-picker.ts#L517)、[`preset`](../src/internal/date-picker.ts#L438)、[`trigger`](../src/internal/date-picker.ts#L124)、[`weekday`](../src/internal/date-picker.ts#L484)、[`weekdays`](../src/internal/date-picker.ts#L479)
-- **属性字面量** [`aria-label`](../src/internal/date-picker.ts#L69)、[`clearable`](../src/internal/date-picker.ts#L69)、[`disabled`](../src/internal/date-picker.ts#L69)、[`dual-panel`](../src/internal/date-picker.ts#L69)、[`editable`](../src/internal/date-picker.ts#L69)、[`locale`](../src/internal/date-picker.ts#L69)、[`max`](../src/internal/date-picker.ts#L69)、[`min`](../src/internal/date-picker.ts#L69)、[`multiple`](../src/internal/date-picker.ts#L69)、[`multiple-value`](../src/internal/date-picker.ts#L69)、[`name`](../src/internal/date-picker.ts#L69)、[`open`](../src/internal/date-picker.ts#L69)、[`picker`](../src/internal/date-picker.ts#L69)、[`placeholder`](../src/internal/date-picker.ts#L69)、[`range`](../src/internal/date-picker.ts#L69)、[`range-value`](../src/internal/date-picker.ts#L69)、[`required`](../src/internal/date-picker.ts#L69)、[`unlink-panels`](../src/internal/date-picker.ts#L69)、[`value`](../src/internal/date-picker.ts#L69)、[`week-start`](../src/internal/date-picker.ts#L69)
+- **属性** [`clearable`](../src/internal/date-picker.ts#L267)、[`disabled`](../src/internal/date-picker.ts#L265)、[`disabledDate`](../src/internal/date-picker.ts#L228)、[`disabledTime`](../src/internal/date-picker.ts#L234)、[`dualPanel`](../src/internal/date-picker.ts#L193)、[`editable`](../src/internal/date-picker.ts#L197)、[`form`](../src/internal/date-picker.ts#L246)、[`formatOptions`](../src/internal/date-picker.ts#L238)、[`locale`](../src/internal/date-picker.ts#L275)、[`max`](../src/internal/date-picker.ts#L273)、[`min`](../src/internal/date-picker.ts#L271)、[`multiple`](../src/internal/date-picker.ts#L214)、[`multipleValues`](../src/internal/date-picker.ts#L216)、[`needConfirm`](../src/internal/date-picker.ts#L199)、[`open`](../src/internal/date-picker.ts#L244)、[`picker`](../src/internal/date-picker.ts#L188)、[`placeholder`](../src/internal/date-picker.ts#L269)、[`presets`](../src/internal/date-picker.ts#L236)、[`range`](../src/internal/date-picker.ts#L212)、[`renderCell`](../src/internal/date-picker.ts#L203)、[`unlinkPanels`](../src/internal/date-picker.ts#L195)、[`validationMessage`](../src/internal/date-picker.ts#L248)、[`validity`](../src/internal/date-picker.ts#L247)、[`value`](../src/internal/date-picker.ts#L205)、[`values`](../src/internal/date-picker.ts#L222)、[`viewDate`](../src/internal/date-picker.ts#L201)、[`weekStart`](../src/internal/date-picker.ts#L277)
+- **方法** [`checkValidity`](../src/internal/date-picker.ts#L249)、[`confirmSelection`](../src/internal/date-picker.ts#L786)、[`focus`](../src/internal/date-picker.ts#L259)、[`reportValidity`](../src/internal/date-picker.ts#L250)、[`setCustomValidity`](../src/internal/date-picker.ts#L251)
+- **事件** [`open-change`](../src/internal/date-picker.ts#L809)、[`value-change`](../src/internal/date-picker.ts#L800)、[`view-date-change`](../src/internal/date-picker.ts#L712)
+- **CSS part** [`apply`](../src/internal/date-picker.ts#L625)、[`arrow`](../src/internal/date-picker.ts#L140)、[`calendar`](../src/internal/date-picker.ts#L509)、[`cancel`](../src/internal/date-picker.ts#L475)、[`clear`](../src/internal/date-picker.ts#L488)、[`confirm`](../src/internal/date-picker.ts#L477)、[`control`](../src/internal/date-picker.ts#L136)、[`day`](../src/internal/date-picker.ts#L528)、[`days`](../src/internal/date-picker.ts#L524)、[`done`](../src/internal/date-picker.ts#L482)、[`edit-values`](../src/internal/date-picker.ts#L611)、[`footer`](../src/internal/date-picker.ts#L458)、[`label`](../src/internal/date-picker.ts#L139)、[`panel`](../src/internal/date-picker.ts#L143)、[`period`](../src/internal/date-picker.ts#L555)、[`preset`](../src/internal/date-picker.ts#L468)、[`trigger`](../src/internal/date-picker.ts#L137)、[`weekday`](../src/internal/date-picker.ts#L521)、[`weekdays`](../src/internal/date-picker.ts#L516)
+- **属性字面量** [`aria-label`](../src/internal/date-picker.ts#L82)、[`clearable`](../src/internal/date-picker.ts#L82)、[`disabled`](../src/internal/date-picker.ts#L82)、[`dual-panel`](../src/internal/date-picker.ts#L82)、[`editable`](../src/internal/date-picker.ts#L82)、[`locale`](../src/internal/date-picker.ts#L82)、[`max`](../src/internal/date-picker.ts#L82)、[`min`](../src/internal/date-picker.ts#L82)、[`multiple`](../src/internal/date-picker.ts#L82)、[`multiple-value`](../src/internal/date-picker.ts#L82)、[`name`](../src/internal/date-picker.ts#L82)、[`need-confirm`](../src/internal/date-picker.ts#L82)、[`open`](../src/internal/date-picker.ts#L82)、[`picker`](../src/internal/date-picker.ts#L82)、[`placeholder`](../src/internal/date-picker.ts#L82)、[`range`](../src/internal/date-picker.ts#L82)、[`range-value`](../src/internal/date-picker.ts#L82)、[`required`](../src/internal/date-picker.ts#L82)、[`unlink-panels`](../src/internal/date-picker.ts#L82)、[`value`](../src/internal/date-picker.ts#L82)、[`view-date`](../src/internal/date-picker.ts#L82)、[`week-start`](../src/internal/date-picker.ts#L82)
 
 **[`HYDatePickerPreset`](../src/internal/date-picker.ts#L8)**
 
@@ -2721,28 +2782,32 @@
 
 - **属性** [`open`](../src/internal/date-picker.ts#L29)
 
+**[`HYDatePickerCellContext`](../src/internal/date-picker.ts#L31)**
+
+- **属性** [`date`](../src/internal/date-picker.ts#L32)、[`value`](../src/internal/date-picker.ts#L33)、[`text`](../src/internal/date-picker.ts#L34)、[`selected`](../src/internal/date-picker.ts#L35)、[`disabled`](../src/internal/date-picker.ts#L36)、[`outside`](../src/internal/date-picker.ts#L37)、[`endPanel`](../src/internal/date-picker.ts#L38)
+
 ### date-picker-panel
 
 [`@haiyue/ui/date-picker-panel`](../src/date-picker-panel.ts)
 
 **[`HYDatePickerPanel`](../src/date-picker-panel.ts#L4)** · `hy-date-picker-panel`
 
-- **属性** [`clearable`](../src/internal/date-picker.ts#L246)、[`disabled`](../src/internal/date-picker.ts#L244)、[`disabledDate`](../src/internal/date-picker.ts#L207)、[`disabledTime`](../src/internal/date-picker.ts#L213)、[`dualPanel`](../src/internal/date-picker.ts#L179)、[`editable`](../src/internal/date-picker.ts#L183)、[`form`](../src/internal/date-picker.ts#L225)、[`formatOptions`](../src/internal/date-picker.ts#L217)、[`locale`](../src/internal/date-picker.ts#L254)、[`max`](../src/internal/date-picker.ts#L252)、[`min`](../src/internal/date-picker.ts#L250)、[`multiple`](../src/internal/date-picker.ts#L193)、[`multipleValues`](../src/internal/date-picker.ts#L195)、[`open`](../src/internal/date-picker.ts#L223)、[`picker`](../src/internal/date-picker.ts#L174)、[`placeholder`](../src/internal/date-picker.ts#L248)、[`presets`](../src/internal/date-picker.ts#L215)、[`range`](../src/internal/date-picker.ts#L191)、[`unlinkPanels`](../src/internal/date-picker.ts#L181)、[`validationMessage`](../src/internal/date-picker.ts#L227)、[`validity`](../src/internal/date-picker.ts#L226)、[`value`](../src/internal/date-picker.ts#L185)、[`values`](../src/internal/date-picker.ts#L201)、[`weekStart`](../src/internal/date-picker.ts#L256)
-- **方法** [`checkValidity`](../src/internal/date-picker.ts#L228)、[`focus`](../src/internal/date-picker.ts#L238)、[`reportValidity`](../src/internal/date-picker.ts#L229)、[`setCustomValidity`](../src/internal/date-picker.ts#L230)
-- **事件** [`open-change`](../src/internal/date-picker.ts#L718)、[`value-change`](../src/internal/date-picker.ts#L714)
-- **CSS part** [`apply`](../src/internal/date-picker.ts#L574)、[`arrow`](../src/internal/date-picker.ts#L127)、[`calendar`](../src/internal/date-picker.ts#L472)、[`clear`](../src/internal/date-picker.ts#L451)、[`control`](../src/internal/date-picker.ts#L123)、[`day`](../src/internal/date-picker.ts#L491)、[`days`](../src/internal/date-picker.ts#L487)、[`done`](../src/internal/date-picker.ts#L445)、[`edit-values`](../src/internal/date-picker.ts#L560)、[`footer`](../src/internal/date-picker.ts#L428)、[`label`](../src/internal/date-picker.ts#L126)、[`panel`](../src/internal/date-picker.ts#L130)、[`period`](../src/internal/date-picker.ts#L517)、[`preset`](../src/internal/date-picker.ts#L438)、[`trigger`](../src/internal/date-picker.ts#L124)、[`weekday`](../src/internal/date-picker.ts#L484)、[`weekdays`](../src/internal/date-picker.ts#L479)
-- **属性字面量** [`aria-label`](../src/internal/date-picker.ts#L69)、[`clearable`](../src/internal/date-picker.ts#L69)、[`disabled`](../src/internal/date-picker.ts#L69)、[`dual-panel`](../src/internal/date-picker.ts#L69)、[`editable`](../src/internal/date-picker.ts#L69)、[`locale`](../src/internal/date-picker.ts#L69)、[`max`](../src/internal/date-picker.ts#L69)、[`min`](../src/internal/date-picker.ts#L69)、[`multiple`](../src/internal/date-picker.ts#L69)、[`multiple-value`](../src/internal/date-picker.ts#L69)、[`name`](../src/internal/date-picker.ts#L69)、[`open`](../src/internal/date-picker.ts#L69)、[`picker`](../src/internal/date-picker.ts#L69)、[`placeholder`](../src/internal/date-picker.ts#L69)、[`range`](../src/internal/date-picker.ts#L69)、[`range-value`](../src/internal/date-picker.ts#L69)、[`required`](../src/internal/date-picker.ts#L69)、[`unlink-panels`](../src/internal/date-picker.ts#L69)、[`value`](../src/internal/date-picker.ts#L69)、[`week-start`](../src/internal/date-picker.ts#L69)
+- **属性** [`clearable`](../src/internal/date-picker.ts#L267)、[`disabled`](../src/internal/date-picker.ts#L265)、[`disabledDate`](../src/internal/date-picker.ts#L228)、[`disabledTime`](../src/internal/date-picker.ts#L234)、[`dualPanel`](../src/internal/date-picker.ts#L193)、[`editable`](../src/internal/date-picker.ts#L197)、[`form`](../src/internal/date-picker.ts#L246)、[`formatOptions`](../src/internal/date-picker.ts#L238)、[`locale`](../src/internal/date-picker.ts#L275)、[`max`](../src/internal/date-picker.ts#L273)、[`min`](../src/internal/date-picker.ts#L271)、[`multiple`](../src/internal/date-picker.ts#L214)、[`multipleValues`](../src/internal/date-picker.ts#L216)、[`needConfirm`](../src/internal/date-picker.ts#L199)、[`open`](../src/internal/date-picker.ts#L244)、[`picker`](../src/internal/date-picker.ts#L188)、[`placeholder`](../src/internal/date-picker.ts#L269)、[`presets`](../src/internal/date-picker.ts#L236)、[`range`](../src/internal/date-picker.ts#L212)、[`renderCell`](../src/internal/date-picker.ts#L203)、[`unlinkPanels`](../src/internal/date-picker.ts#L195)、[`validationMessage`](../src/internal/date-picker.ts#L248)、[`validity`](../src/internal/date-picker.ts#L247)、[`value`](../src/internal/date-picker.ts#L205)、[`values`](../src/internal/date-picker.ts#L222)、[`viewDate`](../src/internal/date-picker.ts#L201)、[`weekStart`](../src/internal/date-picker.ts#L277)
+- **方法** [`checkValidity`](../src/internal/date-picker.ts#L249)、[`confirmSelection`](../src/internal/date-picker.ts#L786)、[`focus`](../src/internal/date-picker.ts#L259)、[`reportValidity`](../src/internal/date-picker.ts#L250)、[`setCustomValidity`](../src/internal/date-picker.ts#L251)
+- **事件** [`open-change`](../src/internal/date-picker.ts#L809)、[`value-change`](../src/internal/date-picker.ts#L800)、[`view-date-change`](../src/internal/date-picker.ts#L712)
+- **CSS part** [`apply`](../src/internal/date-picker.ts#L625)、[`arrow`](../src/internal/date-picker.ts#L140)、[`calendar`](../src/internal/date-picker.ts#L509)、[`cancel`](../src/internal/date-picker.ts#L475)、[`clear`](../src/internal/date-picker.ts#L488)、[`confirm`](../src/internal/date-picker.ts#L477)、[`control`](../src/internal/date-picker.ts#L136)、[`day`](../src/internal/date-picker.ts#L528)、[`days`](../src/internal/date-picker.ts#L524)、[`done`](../src/internal/date-picker.ts#L482)、[`edit-values`](../src/internal/date-picker.ts#L611)、[`footer`](../src/internal/date-picker.ts#L458)、[`label`](../src/internal/date-picker.ts#L139)、[`panel`](../src/internal/date-picker.ts#L143)、[`period`](../src/internal/date-picker.ts#L555)、[`preset`](../src/internal/date-picker.ts#L468)、[`trigger`](../src/internal/date-picker.ts#L137)、[`weekday`](../src/internal/date-picker.ts#L521)、[`weekdays`](../src/internal/date-picker.ts#L516)
+- **属性字面量** [`aria-label`](../src/internal/date-picker.ts#L82)、[`clearable`](../src/internal/date-picker.ts#L82)、[`disabled`](../src/internal/date-picker.ts#L82)、[`dual-panel`](../src/internal/date-picker.ts#L82)、[`editable`](../src/internal/date-picker.ts#L82)、[`locale`](../src/internal/date-picker.ts#L82)、[`max`](../src/internal/date-picker.ts#L82)、[`min`](../src/internal/date-picker.ts#L82)、[`multiple`](../src/internal/date-picker.ts#L82)、[`multiple-value`](../src/internal/date-picker.ts#L82)、[`name`](../src/internal/date-picker.ts#L82)、[`need-confirm`](../src/internal/date-picker.ts#L82)、[`open`](../src/internal/date-picker.ts#L82)、[`picker`](../src/internal/date-picker.ts#L82)、[`placeholder`](../src/internal/date-picker.ts#L82)、[`range`](../src/internal/date-picker.ts#L82)、[`range-value`](../src/internal/date-picker.ts#L82)、[`required`](../src/internal/date-picker.ts#L82)、[`unlink-panels`](../src/internal/date-picker.ts#L82)、[`value`](../src/internal/date-picker.ts#L82)、[`view-date`](../src/internal/date-picker.ts#L82)、[`week-start`](../src/internal/date-picker.ts#L82)
 
 ### descriptions
 
 [`@haiyue/ui/descriptions`](../src/descriptions.ts)
 
-**[`HYDescriptions`](../src/descriptions.ts#L17)** · `hy-descriptions`
+**[`HYDescriptions`](../src/descriptions.ts#L30)** · `hy-descriptions`
 
-- **属性** [`bordered`](../src/descriptions.ts#L76)、[`breakpoints`](../src/descriptions.ts#L90)、[`column`](../src/descriptions.ts#L69)、[`emptyText`](../src/descriptions.ts#L82)、[`heading`](../src/descriptions.ts#L67)、[`items`](../src/descriptions.ts#L65)、[`labelWidth`](../src/descriptions.ts#L84)、[`layout`](../src/descriptions.ts#L74)、[`responsive`](../src/descriptions.ts#L80)、[`size`](../src/descriptions.ts#L78)
-- **插槽** [`extra`](../src/descriptions.ts#L47)、[`heading`](../src/descriptions.ts#L47)
-- **CSS part** [`extra`](../src/descriptions.ts#L47)、[`header`](../src/descriptions.ts#L46)、[`heading`](../src/descriptions.ts#L46)、[`item`](../src/descriptions.ts#L141)、[`label`](../src/descriptions.ts#L142)、[`list`](../src/descriptions.ts#L48)、[`value`](../src/descriptions.ts#L143)
-- **属性字面量** [`aria-label`](../src/descriptions.ts#L27)、[`bordered`](../src/descriptions.ts#L27)、[`column`](../src/descriptions.ts#L27)、[`empty-text`](../src/descriptions.ts#L27)、[`heading`](../src/descriptions.ts#L27)、[`items`](../src/descriptions.ts#L27)、[`label-width`](../src/descriptions.ts#L27)、[`layout`](../src/descriptions.ts#L27)、[`responsive`](../src/descriptions.ts#L27)、[`size`](../src/descriptions.ts#L27)
+- **属性** [`bordered`](../src/descriptions.ts#L89)、[`breakpoints`](../src/descriptions.ts#L103)、[`column`](../src/descriptions.ts#L82)、[`emptyText`](../src/descriptions.ts#L95)、[`heading`](../src/descriptions.ts#L80)、[`items`](../src/descriptions.ts#L78)、[`labelWidth`](../src/descriptions.ts#L97)、[`layout`](../src/descriptions.ts#L87)、[`responsive`](../src/descriptions.ts#L93)、[`size`](../src/descriptions.ts#L91)
+- **插槽** [`extra`](../src/descriptions.ts#L60)、[`heading`](../src/descriptions.ts#L60)
+- **CSS part** [`extra`](../src/descriptions.ts#L60)、[`header`](../src/descriptions.ts#L59)、[`heading`](../src/descriptions.ts#L59)、[`item`](../src/descriptions.ts#L174)、[`label`](../src/descriptions.ts#L175)、[`list`](../src/descriptions.ts#L61)、[`value`](../src/descriptions.ts#L176)
+- **属性字面量** [`aria-label`](../src/descriptions.ts#L40)、[`bordered`](../src/descriptions.ts#L40)、[`column`](../src/descriptions.ts#L40)、[`empty-text`](../src/descriptions.ts#L40)、[`heading`](../src/descriptions.ts#L40)、[`items`](../src/descriptions.ts#L40)、[`label-width`](../src/descriptions.ts#L40)、[`layout`](../src/descriptions.ts#L40)、[`responsive`](../src/descriptions.ts#L40)、[`size`](../src/descriptions.ts#L40)
 
 **[`HYDescriptionsBreakpoint`](../src/descriptions.ts#L5)**
 
@@ -2750,7 +2815,7 @@
 
 **[`HYDescriptionItem`](../src/descriptions.ts#L6)**
 
-- **属性** [`key`](../src/descriptions.ts#L7)、[`label`](../src/descriptions.ts#L8)、[`value`](../src/descriptions.ts#L9)、[`span`](../src/descriptions.ts#L10)、[`labelAlign`](../src/descriptions.ts#L11)、[`valueAlign`](../src/descriptions.ts#L12)
+- **属性** [`key`](../src/descriptions.ts#L7)、[`label`](../src/descriptions.ts#L8)、[`value`](../src/descriptions.ts#L9)、[`span`](../src/descriptions.ts#L10)、[`rowSpan`](../src/descriptions.ts#L11)、[`className`](../src/descriptions.ts#L12)、[`labelClass`](../src/descriptions.ts#L13)、[`valueClass`](../src/descriptions.ts#L14)、[`labelStyle`](../src/descriptions.ts#L15)、[`valueStyle`](../src/descriptions.ts#L16)、[`labelAttrs`](../src/descriptions.ts#L17)、[`valueAttrs`](../src/descriptions.ts#L18)、[`labelAlign`](../src/descriptions.ts#L19)、[`valueAlign`](../src/descriptions.ts#L20)
 
 ### dialog
 
@@ -2848,21 +2913,21 @@
 
 [`@haiyue/ui/dropdown`](../src/dropdown.ts)
 
-**[`HYDropdown`](../src/dropdown.ts#L17)** · `hy-dropdown`
+**[`HYDropdown`](../src/dropdown.ts#L20)** · `hy-dropdown`
 
-- **属性** [`disabled`](../src/dropdown.ts#L110)、[`items`](../src/dropdown.ts#L92)、[`open`](../src/dropdown.ts#L101)、[`placement`](../src/dropdown.ts#L119)
-- **方法** [`close`](../src/dropdown.ts#L133)、[`show`](../src/dropdown.ts#L127)、[`toggle`](../src/dropdown.ts#L137)
-- **事件** [`item-select`](../src/dropdown.ts#L176)
-- **插槽** [`trigger`](../src/dropdown.ts#L64)
-- **属性字面量** [`disabled`](../src/dropdown.ts#L26)、[`items`](../src/dropdown.ts#L26)、[`open`](../src/dropdown.ts#L26)、[`placement`](../src/dropdown.ts#L26)
+- **属性** [`disabled`](../src/dropdown.ts#L135)、[`items`](../src/dropdown.ts#L117)、[`open`](../src/dropdown.ts#L126)、[`placement`](../src/dropdown.ts#L144)、[`triggers`](../src/dropdown.ts#L151)
+- **方法** [`close`](../src/dropdown.ts#L162)、[`show`](../src/dropdown.ts#L156)、[`toggle`](../src/dropdown.ts#L166)
+- **事件** [`item-select`](../src/dropdown.ts#L207)
+- **插槽** [`trigger`](../src/dropdown.ts#L71)
+- **属性字面量** [`disabled`](../src/dropdown.ts#L32)、[`items`](../src/dropdown.ts#L32)、[`open`](../src/dropdown.ts#L32)、[`placement`](../src/dropdown.ts#L32)、[`trigger`](../src/dropdown.ts#L32)
 
-**[`HYDropdownItem`](../src/dropdown.ts#L3)**
+**[`HYDropdownItem`](../src/dropdown.ts#L4)**
 
-- **属性** [`label`](../src/dropdown.ts#L4)、[`value`](../src/dropdown.ts#L5)、[`disabled`](../src/dropdown.ts#L6)、[`separator`](../src/dropdown.ts#L7)
+- **属性** [`label`](../src/dropdown.ts#L5)、[`value`](../src/dropdown.ts#L6)、[`disabled`](../src/dropdown.ts#L7)、[`separator`](../src/dropdown.ts#L8)、[`keepOpen`](../src/dropdown.ts#L9)
 
-**[`HYDropdownSelectDetail`](../src/dropdown.ts#L10)**
+**[`HYDropdownSelectDetail`](../src/dropdown.ts#L12)**
 
-- **属性** [`value`](../src/dropdown.ts#L11)、[`item`](../src/dropdown.ts#L12)
+- **属性** [`value`](../src/dropdown.ts#L13)、[`item`](../src/dropdown.ts#L14)
 
 ### dropzone
 
@@ -2907,16 +2972,28 @@
 
 - **属性** [`expanded`](../src/expandable.ts#L2)
 
+### float-button
+
+[`@haiyue/ui/float-button`](../src/float-button.ts)
+
+**[`HYFloatButton`](../src/float-button.ts#L4)** · `hy-float-button`
+
+- **属性** [`action`](../src/internal/float-action.ts#L38)、[`behavior`](../src/internal/float-action.ts#L50)、[`disabled`](../src/internal/float-action.ts#L40)、[`target`](../src/internal/float-action.ts#L42)、[`visibilityHeight`](../src/internal/float-action.ts#L48)
+- **方法** [`focus`](../src/internal/float-action.ts#L52)、[`scrollToTop`](../src/internal/float-action.ts#L53)
+- **事件** [`action`](../src/internal/float-action.ts#L31)、[`backtop`](../src/internal/float-action.ts#L58)
+- **CSS part** [`button`](../src/internal/float-action.ts#L28)
+- **属性字面量** [`action`](../src/internal/float-action.ts#L7)、[`behavior`](../src/internal/float-action.ts#L7)、[`disabled`](../src/internal/float-action.ts#L7)、[`inline`](../src/internal/float-action.ts#L7)、[`label`](../src/internal/float-action.ts#L7)、[`target`](../src/internal/float-action.ts#L7)、[`visibility-height`](../src/internal/float-action.ts#L7)
+
 ### form
 
 [`@haiyue/ui/form`](../src/form.ts)
 
-**[`HYForm`](../src/form.ts#L77)** · `hy-form`
+**[`HYForm`](../src/form.ts#L88)** · `hy-form`
 
-- **属性** [`formData`](../src/form.ts#L131)、[`formElement`](../src/form.ts#L130)、[`initialValues`](../src/form.ts#L157)、[`layout`](../src/form.ts#L128)、[`scrollToFirstError`](../src/form.ts#L427)、[`structuredValues`](../src/form.ts#L296)、[`values`](../src/form.ts#L132)
-- **方法** [`clearValidation`](../src/form.ts#L493)、[`createFieldList`](../src/form.ts#L169)、[`getFieldState`](../src/form.ts#L140)、[`getFieldValue`](../src/form.ts#L133)、[`reset`](../src/form.ts#L442)、[`resetFields`](../src/form.ts#L450)、[`resetFieldStates`](../src/form.ts#L280)、[`scrollToField`](../src/form.ts#L429)、[`setFieldErrors`](../src/form.ts#L287)、[`setFieldRows`](../src/form.ts#L317)、[`setFieldValue`](../src/form.ts#L139)、[`setInitialValues`](../src/form.ts#L159)、[`setValues`](../src/form.ts#L348)、[`submit`](../src/form.ts#L435)、[`subscribeField`](../src/form.ts#L143)、[`validate`](../src/form.ts#L384)、[`validateFields`](../src/form.ts#L417)
-- **事件** [`form-invalid`](../src/form.ts#L413)、[`form-reset`](../src/form.ts#L653)、[`form-submit`](../src/form.ts#L440)
-- **属性字面量** [`aria-label`](../src/form.ts#L95)、[`autocomplete`](../src/form.ts#L95)、[`layout`](../src/form.ts#L95)
+- **属性** [`disabled`](../src/form.ts#L158)、[`formData`](../src/form.ts#L171)、[`formElement`](../src/form.ts#L170)、[`initialValues`](../src/form.ts#L197)、[`labelAlign`](../src/form.ts#L166)、[`labelWidth`](../src/form.ts#L164)、[`layout`](../src/form.ts#L160)、[`preserve`](../src/form.ts#L162)、[`requiredMark`](../src/form.ts#L168)、[`scrollToFirstError`](../src/form.ts#L468)、[`structuredValues`](../src/form.ts#L336)、[`values`](../src/form.ts#L172)
+- **方法** [`clearValidation`](../src/form.ts#L538)、[`createFieldList`](../src/form.ts#L209)、[`getFieldState`](../src/form.ts#L180)、[`getFieldValue`](../src/form.ts#L173)、[`reset`](../src/form.ts#L484)、[`resetFields`](../src/form.ts#L492)、[`resetFieldStates`](../src/form.ts#L320)、[`scrollToField`](../src/form.ts#L470)、[`setFieldErrors`](../src/form.ts#L327)、[`setFieldRows`](../src/form.ts#L357)、[`setFieldValue`](../src/form.ts#L179)、[`setInitialValues`](../src/form.ts#L199)、[`setValues`](../src/form.ts#L388)、[`submit`](../src/form.ts#L476)、[`subscribeField`](../src/form.ts#L183)、[`validate`](../src/form.ts#L425)、[`validateFields`](../src/form.ts#L458)
+- **事件** [`form-invalid`](../src/form.ts#L454)、[`form-reset`](../src/form.ts#L851)、[`form-submit`](../src/form.ts#L482)
+- **属性字面量** [`aria-label`](../src/form.ts#L110)、[`autocomplete`](../src/form.ts#L110)、[`disabled`](../src/form.ts#L110)、[`label-align`](../src/form.ts#L110)、[`label-width`](../src/form.ts#L110)、[`layout`](../src/form.ts#L110)、[`preserve`](../src/form.ts#L110)、[`required-mark`](../src/form.ts#L110)
 
 **[`HYFormSubmitDetail`](../src/form.ts#L7)**
 
@@ -2951,25 +3028,26 @@
 
 [`@haiyue/ui/form-item`](../src/form-item.ts)
 
-**[`HYFormItem`](../src/form-item.ts#L17)** · `hy-form-item`
+**[`HYFormItem`](../src/form-item.ts#L20)** · `hy-form-item`
 
-- **属性** [`dependencies`](../src/form-item.ts#L86)、[`dirty`](../src/form-item.ts#L85)、[`error`](../src/form-item.ts#L81)、[`help`](../src/form-item.ts#L79)、[`label`](../src/form-item.ts#L73)、[`name`](../src/form-item.ts#L75)、[`required`](../src/form-item.ts#L77)、[`rules`](../src/form-item.ts#L99)、[`status`](../src/form-item.ts#L83)、[`touched`](../src/form-item.ts#L84)、[`validateTrigger`](../src/form-item.ts#L101)、[`value`](../src/form-item.ts#L103)
-- **方法** [`clearValidation`](../src/form-item.ts#L107)、[`focus`](../src/form-item.ts#L106)、[`resetFieldState`](../src/form-item.ts#L94)、[`setServerError`](../src/form-item.ts#L88)、[`validate`](../src/form-item.ts#L109)
-- **事件** [`field-validate`](../src/form-item.ts#L152)、[`hy-field-state`](../src/form-item.ts#L182)
-- **CSS part** [`control`](../src/form-item.ts#L50)、[`error`](../src/form-item.ts#L48)、[`field`](../src/form-item.ts#L46)、[`help`](../src/form-item.ts#L47)、[`label`](../src/form-item.ts#L47)、[`pending`](../src/form-item.ts#L49)
-- **属性字面量** [`error`](../src/form-item.ts#L34)、[`help`](../src/form-item.ts#L34)、[`label`](../src/form-item.ts#L34)、[`name`](../src/form-item.ts#L34)、[`required`](../src/form-item.ts#L34)、[`validate-trigger`](../src/form-item.ts#L34)
+- **属性** [`dependencies`](../src/form-item.ts#L99)、[`dirty`](../src/form-item.ts#L98)、[`error`](../src/form-item.ts#L94)、[`help`](../src/form-item.ts#L92)、[`label`](../src/form-item.ts#L86)、[`name`](../src/form-item.ts#L88)、[`normalizeValue`](../src/form-item.ts#L128)、[`preserve`](../src/form-item.ts#L137)、[`required`](../src/form-item.ts#L90)、[`rules`](../src/form-item.ts#L112)、[`status`](../src/form-item.ts#L96)、[`touched`](../src/form-item.ts#L97)、[`validateDebounce`](../src/form-item.ts#L121)、[`validateFirst`](../src/form-item.ts#L123)、[`validateTrigger`](../src/form-item.ts#L114)、[`validateTriggers`](../src/form-item.ts#L116)、[`value`](../src/form-item.ts#L125)
+- **方法** [`clearValidation`](../src/form-item.ts#L140)、[`focus`](../src/form-item.ts#L139)、[`resetFieldState`](../src/form-item.ts#L107)、[`setServerError`](../src/form-item.ts#L101)、[`validate`](../src/form-item.ts#L142)
+- **事件** [`field-validate`](../src/form-item.ts#L198)、[`hy-field-state`](../src/form-item.ts#L228)
+- **插槽** [`help`](../src/form-item.ts#L58)、[`label-hint`](../src/form-item.ts#L57)
+- **CSS part** [`control`](../src/form-item.ts#L61)、[`error`](../src/form-item.ts#L59)、[`field`](../src/form-item.ts#L55)、[`help`](../src/form-item.ts#L56)、[`label`](../src/form-item.ts#L56)、[`label-hint`](../src/form-item.ts#L57)、[`pending`](../src/form-item.ts#L60)
+- **属性字面量** [`error`](../src/form-item.ts#L43)、[`help`](../src/form-item.ts#L43)、[`label`](../src/form-item.ts#L43)、[`name`](../src/form-item.ts#L43)、[`required`](../src/form-item.ts#L43)、[`validate-debounce`](../src/form-item.ts#L43)、[`validate-first`](../src/form-item.ts#L43)、[`validate-trigger`](../src/form-item.ts#L43)
 
-**[`HYFormRuleContext`](../src/form-item.ts#L5)**
+**[`HYFormRuleContext`](../src/form-item.ts#L8)**
 
-- **属性** [`values`](../src/form-item.ts#L5)
+- **属性** [`values`](../src/form-item.ts#L8)
 
-**[`HYFormRule`](../src/form-item.ts#L6)**
+**[`HYFormRule`](../src/form-item.ts#L9)**
 
-- **属性** [`required`](../src/form-item.ts#L7)、[`min`](../src/form-item.ts#L8)、[`max`](../src/form-item.ts#L9)、[`pattern`](../src/form-item.ts#L10)、[`message`](../src/form-item.ts#L11)、[`validator`](../src/form-item.ts#L12)
+- **属性** [`required`](../src/form-item.ts#L10)、[`min`](../src/form-item.ts#L11)、[`max`](../src/form-item.ts#L12)、[`pattern`](../src/form-item.ts#L13)、[`message`](../src/form-item.ts#L14)、[`validator`](../src/form-item.ts#L15)
 
-**[`HYFormItemValidateDetail`](../src/form-item.ts#L14)**
+**[`HYFormItemValidateDetail`](../src/form-item.ts#L17)**
 
-- **属性** [`name`](../src/form-item.ts#L14)、[`valid`](../src/form-item.ts#L14)、[`error`](../src/form-item.ts#L14)
+- **属性** [`name`](../src/form-item.ts#L17)、[`valid`](../src/form-item.ts#L17)、[`error`](../src/form-item.ts#L17)
 
 ### grid
 
@@ -3033,12 +3111,12 @@
 
 [`@haiyue/ui/image-preview`](../src/image-preview.ts)
 
-**[`HYImagePreview`](../src/image-preview.ts#L4)** · `hy-image-preview`
+**[`HYImagePreview`](../src/image-preview.ts#L5)** · `hy-image-preview`
 
-- **属性** [`current`](../src/image-preview.ts#L18)、[`images`](../src/image-preview.ts#L16)、[`open`](../src/image-preview.ts#L20)
-- **方法** [`hide`](../src/image-preview.ts#L23)、[`show`](../src/image-preview.ts#L22)
-- **事件** [`open-change`](../src/image-preview.ts#L11)、[`preview-change`](../src/image-preview.ts#L11)
-- **属性字面量** [`aria-label`](../src/image-preview.ts#L8)、[`current`](../src/image-preview.ts#L8)、[`images`](../src/image-preview.ts#L8)、[`open`](../src/image-preview.ts#L8)
+- **属性** [`closeOnMask`](../src/image-preview.ts#L31)、[`current`](../src/image-preview.ts#L19)、[`images`](../src/image-preview.ts#L17)、[`initialZoom`](../src/image-preview.ts#L23)、[`loop`](../src/image-preview.ts#L27)、[`open`](../src/image-preview.ts#L21)、[`toolbarPosition`](../src/image-preview.ts#L33)、[`wheelZoom`](../src/image-preview.ts#L29)、[`zoomStep`](../src/image-preview.ts#L25)
+- **方法** [`hide`](../src/image-preview.ts#L36)、[`show`](../src/image-preview.ts#L35)
+- **事件** [`open-change`](../src/image-preview.ts#L12)、[`preview-change`](../src/image-preview.ts#L12)
+- **属性字面量** [`aria-label`](../src/image-preview.ts#L9)、[`close-on-mask`](../src/image-preview.ts#L9)、[`current`](../src/image-preview.ts#L9)、[`images`](../src/image-preview.ts#L9)、[`initial-zoom`](../src/image-preview.ts#L9)、[`loop`](../src/image-preview.ts#L9)、[`open`](../src/image-preview.ts#L9)、[`toolbar-position`](../src/image-preview.ts#L9)、[`wheel-zoom`](../src/image-preview.ts#L9)、[`zoom-step`](../src/image-preview.ts#L9)
 
 **[`HYImagePreviewItem`](../src/internal/image-viewer.ts#L1)**
 
@@ -3121,6 +3199,36 @@
 
 - **属性** [`value`](../src/input-tag.ts#L5)
 
+### layout
+
+[`@haiyue/ui/layout`](../src/layout.ts)
+
+**[`HYLayout`](../src/layout.ts#L2)** · `hy-layout`
+
+- **属性** [`asidePosition`](../src/layout.ts#L37)、[`asideWidth`](../src/layout.ts#L39)、[`stickyHeader`](../src/layout.ts#L41)
+- **属性字面量** [`aside-position`](../src/layout.ts#L3)、[`aside-width`](../src/layout.ts#L3)、[`main-label`](../src/layout.ts#L3)、[`sticky-header`](../src/layout.ts#L3)
+
+### listy
+
+[`@haiyue/ui/listy`](../src/listy.ts)
+
+**[`HYListy`](../src/listy.ts#L10)** · `hy-listy`
+
+- **属性** [`items`](../src/listy.ts#L57)、[`multiple`](../src/listy.ts#L80)、[`renderItem`](../src/listy.ts#L76)、[`rowHeight`](../src/listy.ts#L84)、[`selectedKeys`](../src/listy.ts#L82)、[`selection`](../src/listy.ts#L78)
+- **方法** [`scrollToKey`](../src/listy.ts#L86)
+- **事件** [`item-click`](../src/listy.ts#L139)、[`scroll-boundary`](../src/listy.ts#L162)、[`selection-change`](../src/listy.ts#L145)
+- **插槽** [`empty`](../src/listy.ts#L41)、[`footer`](../src/listy.ts#L40)、[`header`](../src/listy.ts#L39)
+- **CSS part** [`empty`](../src/listy.ts#L41)、[`footer`](../src/listy.ts#L40)、[`group`](../src/listy.ts#L118)、[`header`](../src/listy.ts#L39)、[`item`](../src/listy.ts#L120)、[`scroller`](../src/listy.ts#L42)
+- **属性字面量** [`aria-label`](../src/listy.ts#L11)、[`multiple`](../src/listy.ts#L11)、[`row-height`](../src/listy.ts#L11)、[`selection`](../src/listy.ts#L11)
+
+**[`HYListyItem`](../src/listy.ts#L5)**
+
+- **属性** [`key`](../src/listy.ts#L5)、[`label`](../src/listy.ts#L5)、[`group`](../src/listy.ts#L5)、[`disabled`](../src/listy.ts#L5)
+
+**[`HYListySelectionDetail`](../src/listy.ts#L6)**
+
+- **属性** [`keys`](../src/listy.ts#L6)、[`item`](../src/listy.ts#L6)
+
 ### masonry
 
 [`@haiyue/ui/masonry`](../src/masonry.ts)
@@ -3168,46 +3276,46 @@
 
 [`@haiyue/ui/menu`](../src/menu.ts)
 
-**[`HYMenu`](../src/menu.ts#L11)** · `hy-menu`
+**[`HYMenu`](../src/menu.ts#L12)** · `hy-menu`
 
-- **属性** [`collapsed`](../src/menu.ts#L55)、[`disabled`](../src/menu.ts#L57)、[`items`](../src/menu.ts#L51)、[`mode`](../src/menu.ts#L53)、[`multiple`](../src/menu.ts#L59)、[`openKeys`](../src/menu.ts#L63)、[`selectedKeys`](../src/menu.ts#L61)
-- **方法** [`focus`](../src/menu.ts#L65)
-- **事件** [`menu-select`](../src/menu.ts#L117)、[`open-change`](../src/menu.ts#L103)
-- **CSS part** [`item`](../src/menu.ts#L84)、[`menu`](../src/menu.ts#L40)、[`submenu`](../src/menu.ts#L91)
-- **属性字面量** [`aria-label`](../src/menu.ts#L22)、[`collapsed`](../src/menu.ts#L22)、[`disabled`](../src/menu.ts#L22)、[`items`](../src/menu.ts#L22)、[`mode`](../src/menu.ts#L22)、[`multiple`](../src/menu.ts#L22)、[`open-keys`](../src/menu.ts#L22)、[`selected-keys`](../src/menu.ts#L22)
+- **属性** [`collapsed`](../src/menu.ts#L59)、[`disabled`](../src/menu.ts#L73)、[`hideDelay`](../src/menu.ts#L67)、[`items`](../src/menu.ts#L55)、[`mode`](../src/menu.ts#L57)、[`multiple`](../src/menu.ts#L75)、[`offset`](../src/menu.ts#L71)、[`openKeys`](../src/menu.ts#L79)、[`popupPlacement`](../src/menu.ts#L69)、[`selectedKeys`](../src/menu.ts#L77)、[`showDelay`](../src/menu.ts#L65)、[`submenuTrigger`](../src/menu.ts#L63)、[`theme`](../src/menu.ts#L61)
+- **方法** [`focus`](../src/menu.ts#L81)
+- **事件** [`menu-select`](../src/menu.ts#L156)、[`open-change`](../src/menu.ts#L142)
+- **CSS part** [`item`](../src/menu.ts#L100)、[`menu`](../src/menu.ts#L44)、[`submenu`](../src/menu.ts#L107)
+- **属性字面量** [`aria-label`](../src/menu.ts#L24)、[`collapsed`](../src/menu.ts#L24)、[`disabled`](../src/menu.ts#L24)、[`hide-delay`](../src/menu.ts#L24)、[`items`](../src/menu.ts#L24)、[`mode`](../src/menu.ts#L24)、[`multiple`](../src/menu.ts#L24)、[`offset`](../src/menu.ts#L24)、[`open-keys`](../src/menu.ts#L24)、[`popup-placement`](../src/menu.ts#L24)、[`selected-keys`](../src/menu.ts#L24)、[`show-delay`](../src/menu.ts#L24)、[`submenu-trigger`](../src/menu.ts#L24)、[`theme`](../src/menu.ts#L24)
 
-**[`HYMenuItem`](../src/menu.ts#L5)**
+**[`HYMenuItem`](../src/menu.ts#L6)**
 
-- **属性** [`key`](../src/menu.ts#L5)、[`label`](../src/menu.ts#L5)、[`icon`](../src/menu.ts#L5)、[`href`](../src/menu.ts#L5)、[`disabled`](../src/menu.ts#L5)、[`type`](../src/menu.ts#L5)、[`children`](../src/menu.ts#L5)
+- **属性** [`key`](../src/menu.ts#L6)、[`label`](../src/menu.ts#L6)、[`icon`](../src/menu.ts#L6)、[`href`](../src/menu.ts#L6)、[`disabled`](../src/menu.ts#L6)、[`type`](../src/menu.ts#L6)、[`children`](../src/menu.ts#L6)
 
-**[`HYMenuSelectDetail`](../src/menu.ts#L6)**
+**[`HYMenuSelectDetail`](../src/menu.ts#L7)**
 
-- **属性** [`key`](../src/menu.ts#L6)、[`item`](../src/menu.ts#L6)、[`selectedKeys`](../src/menu.ts#L6)
+- **属性** [`key`](../src/menu.ts#L7)、[`item`](../src/menu.ts#L7)、[`selectedKeys`](../src/menu.ts#L7)
 
-**[`HYMenuOpenChangeDetail`](../src/menu.ts#L7)**
+**[`HYMenuOpenChangeDetail`](../src/menu.ts#L8)**
 
-- **属性** [`openKeys`](../src/menu.ts#L7)
+- **属性** [`openKeys`](../src/menu.ts#L8)
 
 ### modal
 
 [`@haiyue/ui/modal`](../src/modal.ts)
 
-**[`HYModal`](../src/internal/modal.ts#L10)** · `hy-modal`
+**[`HYModal`](../src/internal/modal.ts#L12)** · `hy-modal`
 
-- **属性** [`cancelText`](../src/internal/modal.ts#L148)、[`centered`](../src/internal/modal.ts#L134)、[`closable`](../src/internal/modal.ts#L136)、[`confirmDisabled`](../src/internal/modal.ts#L144)、[`confirmLoading`](../src/internal/modal.ts#L142)、[`controlled`](../src/internal/modal.ts#L152)、[`destroyOnHidden`](../src/internal/modal.ts#L154)、[`heading`](../src/internal/modal.ts#L130)、[`keyboard`](../src/internal/modal.ts#L140)、[`maskClosable`](../src/internal/modal.ts#L138)、[`okText`](../src/internal/modal.ts#L146)、[`open`](../src/internal/modal.ts#L128)、[`showFooter`](../src/internal/modal.ts#L150)、[`width`](../src/internal/modal.ts#L132)
-- **方法** [`close`](../src/internal/modal.ts#L158)、[`showModal`](../src/internal/modal.ts#L157)
-- **事件** [`modal-close`](../src/internal/modal.ts#L201)、[`modal-open`](../src/internal/modal.ts#L187)
-- **插槽** [`footer`](../src/internal/modal.ts#L72)、[`heading`](../src/internal/modal.ts#L67)
-- **CSS part** [`actions`](../src/internal/modal.ts#L73)、[`body`](../src/internal/modal.ts#L70)、[`cancel-button`](../src/internal/modal.ts#L75)、[`close-button`](../src/internal/modal.ts#L68)、[`footer`](../src/internal/modal.ts#L71)、[`header`](../src/internal/modal.ts#L65)、[`heading`](../src/internal/modal.ts#L66)、[`ok-button`](../src/internal/modal.ts#L75)、[`panel`](../src/internal/modal.ts#L64)、[`spinner`](../src/internal/modal.ts#L76)
-- **属性字面量** [`aria-label`](../src/internal/modal.ts#L32)、[`cancel-text`](../src/internal/modal.ts#L32)、[`centered`](../src/internal/modal.ts#L32)、[`closable`](../src/internal/modal.ts#L32)、[`confirm-disabled`](../src/internal/modal.ts#L32)、[`confirm-loading`](../src/internal/modal.ts#L32)、[`controlled`](../src/internal/modal.ts#L32)、[`destroy-on-hidden`](../src/internal/modal.ts#L32)、[`heading`](../src/internal/modal.ts#L32)、[`keyboard`](../src/internal/modal.ts#L32)、[`mask-closable`](../src/internal/modal.ts#L32)、[`ok-text`](../src/internal/modal.ts#L32)、[`open`](../src/internal/modal.ts#L32)、[`show-footer`](../src/internal/modal.ts#L32)、[`width`](../src/internal/modal.ts#L32)
+- **属性** [`cancelText`](../src/internal/modal.ts#L197)、[`centered`](../src/internal/modal.ts#L183)、[`closable`](../src/internal/modal.ts#L185)、[`confirmDisabled`](../src/internal/modal.ts#L193)、[`confirmLoading`](../src/internal/modal.ts#L191)、[`controlled`](../src/internal/modal.ts#L201)、[`destroyOnHidden`](../src/internal/modal.ts#L203)、[`draggable`](../src/internal/modal.ts#L161)、[`heading`](../src/internal/modal.ts#L157)、[`height`](../src/internal/modal.ts#L163)、[`keyboard`](../src/internal/modal.ts#L189)、[`maskClosable`](../src/internal/modal.ts#L187)、[`maxHeight`](../src/internal/modal.ts#L167)、[`maxWidth`](../src/internal/modal.ts#L165)、[`okText`](../src/internal/modal.ts#L195)、[`open`](../src/internal/modal.ts#L155)、[`showFooter`](../src/internal/modal.ts#L199)、[`width`](../src/internal/modal.ts#L159)
+- **方法** [`close`](../src/internal/modal.ts#L207)、[`resetPosition`](../src/internal/modal.ts#L169)、[`showModal`](../src/internal/modal.ts#L206)
+- **事件** [`modal-close`](../src/internal/modal.ts#L259)、[`modal-open`](../src/internal/modal.ts#L244)
+- **插槽** [`footer`](../src/internal/modal.ts#L79)、[`heading`](../src/internal/modal.ts#L74)
+- **CSS part** [`actions`](../src/internal/modal.ts#L80)、[`body`](../src/internal/modal.ts#L77)、[`cancel-button`](../src/internal/modal.ts#L82)、[`close-button`](../src/internal/modal.ts#L75)、[`footer`](../src/internal/modal.ts#L78)、[`header`](../src/internal/modal.ts#L72)、[`heading`](../src/internal/modal.ts#L73)、[`ok-button`](../src/internal/modal.ts#L82)、[`panel`](../src/internal/modal.ts#L71)、[`spinner`](../src/internal/modal.ts#L83)
+- **属性字面量** [`aria-label`](../src/internal/modal.ts#L37)、[`cancel-text`](../src/internal/modal.ts#L37)、[`centered`](../src/internal/modal.ts#L37)、[`closable`](../src/internal/modal.ts#L37)、[`confirm-disabled`](../src/internal/modal.ts#L37)、[`confirm-loading`](../src/internal/modal.ts#L37)、[`controlled`](../src/internal/modal.ts#L37)、[`destroy-on-hidden`](../src/internal/modal.ts#L37)、[`draggable`](../src/internal/modal.ts#L37)、[`heading`](../src/internal/modal.ts#L37)、[`height`](../src/internal/modal.ts#L37)、[`keyboard`](../src/internal/modal.ts#L37)、[`mask-closable`](../src/internal/modal.ts#L37)、[`max-height`](../src/internal/modal.ts#L37)、[`max-width`](../src/internal/modal.ts#L37)、[`ok-text`](../src/internal/modal.ts#L37)、[`open`](../src/internal/modal.ts#L37)、[`show-footer`](../src/internal/modal.ts#L37)、[`width`](../src/internal/modal.ts#L37)
 
-**[`HYModalActionDetail`](../src/internal/modal.ts#L4)**
+**[`HYModalActionDetail`](../src/internal/modal.ts#L6)**
 
-- **属性** [`reason`](../src/internal/modal.ts#L4)
+- **属性** [`reason`](../src/internal/modal.ts#L6)
 
-**[`HYModalCloseDetail`](../src/internal/modal.ts#L5)**
+**[`HYModalCloseDetail`](../src/internal/modal.ts#L7)**
 
-- **属性** [`reason`](../src/internal/modal.ts#L5)
+- **属性** [`reason`](../src/internal/modal.ts#L7)
 
 ### notification
 
@@ -3237,19 +3345,30 @@
 
 - **属性** [`reason`](../src/internal/notification.ts#L31)、[`key`](../src/internal/notification.ts#L25)、[`type`](../src/internal/notification.ts#L26)、[`placement`](../src/internal/notification.ts#L27)
 
+### page-header
+
+[`@haiyue/ui/page-header`](../src/page-header.ts)
+
+**[`HYPageHeader`](../src/page-header.ts#L3)** · `hy-page-header`
+
+- **属性** [`heading`](../src/page-header.ts#L46)、[`hideBack`](../src/page-header.ts#L50)、[`subtitle`](../src/page-header.ts#L48)
+- **事件** [`back`](../src/page-header.ts#L38)
+- **CSS part** [`back`](../src/page-header.ts#L35)、[`header`](../src/page-header.ts#L23)、[`heading`](../src/page-header.ts#L26)、[`subtitle`](../src/page-header.ts#L27)
+- **属性字面量** [`back-label`](../src/page-header.ts#L4)、[`heading`](../src/page-header.ts#L4)、[`hide-back`](../src/page-header.ts#L4)、[`subtitle`](../src/page-header.ts#L4)
+
 ### pagination
 
 [`@haiyue/ui/pagination`](../src/pagination.ts)
 
-**[`HYPagination`](../src/pagination.ts#L5)** · `hy-pagination`
+**[`HYPagination`](../src/pagination.ts#L6)** · `hy-pagination`
 
-- **属性** [`disabled`](../src/pagination.ts#L29)、[`page`](../src/pagination.ts#L22)、[`pageCount`](../src/pagination.ts#L28)、[`pageSize`](../src/pagination.ts#L24)、[`pageSizeOptions`](../src/pagination.ts#L37)、[`showQuickJumper`](../src/pagination.ts#L35)、[`showSizeChanger`](../src/pagination.ts#L33)、[`simple`](../src/pagination.ts#L31)、[`total`](../src/pagination.ts#L26)
-- **事件** [`page-change`](../src/pagination.ts#L57)
-- **属性字面量** [`aria-label`](../src/pagination.ts#L8)、[`disabled`](../src/pagination.ts#L8)、[`hide-on-single-page`](../src/pagination.ts#L8)、[`page`](../src/pagination.ts#L8)、[`page-size`](../src/pagination.ts#L8)、[`page-size-options`](../src/pagination.ts#L8)、[`show-quick-jumper`](../src/pagination.ts#L8)、[`show-size-changer`](../src/pagination.ts#L8)、[`show-total`](../src/pagination.ts#L8)、[`simple`](../src/pagination.ts#L8)、[`size`](../src/pagination.ts#L8)、[`total`](../src/pagination.ts#L8)
+- **属性** [`disabled`](../src/pagination.ts#L30)、[`hideOnSinglePage`](../src/pagination.ts#L49)、[`layout`](../src/pagination.ts#L40)、[`page`](../src/pagination.ts#L23)、[`pageCount`](../src/pagination.ts#L29)、[`pagerCount`](../src/pagination.ts#L47)、[`pageSize`](../src/pagination.ts#L25)、[`pageSizeOptions`](../src/pagination.ts#L38)、[`showQuickJumper`](../src/pagination.ts#L36)、[`showSizeChanger`](../src/pagination.ts#L34)、[`simple`](../src/pagination.ts#L32)、[`total`](../src/pagination.ts#L27)
+- **事件** [`page-change`](../src/pagination.ts#L71)
+- **属性字面量** [`aria-label`](../src/pagination.ts#L9)、[`disabled`](../src/pagination.ts#L9)、[`hide-on-single-page`](../src/pagination.ts#L9)、[`layout`](../src/pagination.ts#L9)、[`page`](../src/pagination.ts#L9)、[`page-size`](../src/pagination.ts#L9)、[`page-size-options`](../src/pagination.ts#L9)、[`pager-count`](../src/pagination.ts#L9)、[`show-quick-jumper`](../src/pagination.ts#L9)、[`show-size-changer`](../src/pagination.ts#L9)、[`show-total`](../src/pagination.ts#L9)、[`simple`](../src/pagination.ts#L9)、[`size`](../src/pagination.ts#L9)、[`total`](../src/pagination.ts#L9)
 
-**[`HYPaginationChangeDetail`](../src/pagination.ts#L4)**
+**[`HYPaginationChangeDetail`](../src/pagination.ts#L5)**
 
-- **属性** [`page`](../src/pagination.ts#L4)、[`pageSize`](../src/pagination.ts#L4)、[`total`](../src/pagination.ts#L4)、[`source`](../src/pagination.ts#L4)
+- **属性** [`page`](../src/pagination.ts#L5)、[`pageSize`](../src/pagination.ts#L5)、[`total`](../src/pagination.ts#L5)、[`source`](../src/pagination.ts#L5)
 
 ### popconfirm
 
@@ -3257,16 +3376,16 @@
 
 **[`HYPopconfirm`](../src/popconfirm.ts#L3)** · `hy-popconfirm`
 
-- **属性** [`cancelText`](../src/internal/popover-base.ts#L130)、[`confirmDisabled`](../src/internal/popover-base.ts#L126)、[`confirmLoading`](../src/internal/popover-base.ts#L124)、[`content`](../src/internal/popover-base.ts#L120)、[`description`](../src/internal/popover-base.ts#L122)、[`disabled`](../src/internal/popover-base.ts#L112)、[`heading`](../src/internal/popover-base.ts#L118)、[`okText`](../src/internal/popover-base.ts#L128)、[`open`](../src/internal/popover-base.ts#L110)、[`placement`](../src/internal/popover-base.ts#L116)、[`trigger`](../src/internal/popover-base.ts#L114)
-- **方法** [`cancel`](../src/internal/popover-base.ts#L135)、[`confirm`](../src/internal/popover-base.ts#L134)、[`hide`](../src/internal/popover-base.ts#L133)、[`show`](../src/internal/popover-base.ts#L132)
-- **事件** [`open-change`](../src/internal/popover-base.ts#L179)
-- **插槽** [`heading`](../src/internal/popover-base.ts#L80)、[`trigger`](../src/internal/popover-base.ts#L77)
-- **CSS part** [`cancel`](../src/internal/popover-base.ts#L83)、[`confirm`](../src/internal/popover-base.ts#L83)、[`content`](../src/internal/popover-base.ts#L81)、[`description`](../src/internal/popover-base.ts#L81)、[`footer`](../src/internal/popover-base.ts#L82)、[`heading`](../src/internal/popover-base.ts#L80)、[`panel`](../src/internal/popover-base.ts#L78)、[`trigger`](../src/internal/popover-base.ts#L77)
-- **属性字面量** [`aria-label`](../src/internal/popover-base.ts#L61)、[`cancel-text`](../src/internal/popover-base.ts#L61)、[`confirm-disabled`](../src/internal/popover-base.ts#L61)、[`confirm-loading`](../src/internal/popover-base.ts#L61)、[`content`](../src/internal/popover-base.ts#L61)、[`description`](../src/internal/popover-base.ts#L61)、[`disabled`](../src/internal/popover-base.ts#L61)、[`heading`](../src/internal/popover-base.ts#L61)、[`hide-delay`](../src/internal/popover-base.ts#L61)、[`ok-text`](../src/internal/popover-base.ts#L61)、[`open`](../src/internal/popover-base.ts#L61)、[`placement`](../src/internal/popover-base.ts#L61)、[`show-delay`](../src/internal/popover-base.ts#L61)、[`trigger`](../src/internal/popover-base.ts#L61)
+- **属性** [`cancelText`](../src/internal/popover-base.ts#L138)、[`confirmDisabled`](../src/internal/popover-base.ts#L134)、[`confirmLoading`](../src/internal/popover-base.ts#L132)、[`content`](../src/internal/popover-base.ts#L128)、[`description`](../src/internal/popover-base.ts#L130)、[`disabled`](../src/internal/popover-base.ts#L116)、[`fallbackPlacements`](../src/internal/popover-base.ts#L124)、[`heading`](../src/internal/popover-base.ts#L126)、[`offset`](../src/internal/popover-base.ts#L122)、[`okText`](../src/internal/popover-base.ts#L136)、[`open`](../src/internal/popover-base.ts#L114)、[`placement`](../src/internal/popover-base.ts#L120)、[`trigger`](../src/internal/popover-base.ts#L118)
+- **方法** [`cancel`](../src/internal/popover-base.ts#L143)、[`confirm`](../src/internal/popover-base.ts#L142)、[`hide`](../src/internal/popover-base.ts#L141)、[`show`](../src/internal/popover-base.ts#L140)
+- **事件** [`open-change`](../src/internal/popover-base.ts#L187)
+- **插槽** [`heading`](../src/internal/popover-base.ts#L82)、[`trigger`](../src/internal/popover-base.ts#L79)
+- **CSS part** [`cancel`](../src/internal/popover-base.ts#L85)、[`confirm`](../src/internal/popover-base.ts#L85)、[`content`](../src/internal/popover-base.ts#L83)、[`description`](../src/internal/popover-base.ts#L83)、[`footer`](../src/internal/popover-base.ts#L84)、[`heading`](../src/internal/popover-base.ts#L82)、[`panel`](../src/internal/popover-base.ts#L80)、[`trigger`](../src/internal/popover-base.ts#L79)
+- **属性字面量** [`aria-label`](../src/internal/popover-base.ts#L63)、[`cancel-text`](../src/internal/popover-base.ts#L63)、[`confirm-disabled`](../src/internal/popover-base.ts#L63)、[`confirm-loading`](../src/internal/popover-base.ts#L63)、[`content`](../src/internal/popover-base.ts#L63)、[`description`](../src/internal/popover-base.ts#L63)、[`disabled`](../src/internal/popover-base.ts#L63)、[`fallback-placements`](../src/internal/popover-base.ts#L63)、[`heading`](../src/internal/popover-base.ts#L63)、[`hide-delay`](../src/internal/popover-base.ts#L63)、[`offset`](../src/internal/popover-base.ts#L63)、[`ok-text`](../src/internal/popover-base.ts#L63)、[`open`](../src/internal/popover-base.ts#L63)、[`placement`](../src/internal/popover-base.ts#L63)、[`show-delay`](../src/internal/popover-base.ts#L63)、[`trigger`](../src/internal/popover-base.ts#L63)
 
-**[`HYPopconfirmActionDetail`](../src/internal/popover-base.ts#L5)**
+**[`HYPopconfirmActionDetail`](../src/internal/popover-base.ts#L7)**
 
-- **属性** [`source`](../src/internal/popover-base.ts#L5)
+- **属性** [`source`](../src/internal/popover-base.ts#L7)
 
 ### popover
 
@@ -3274,26 +3393,30 @@
 
 **[`HYPopover`](../src/popover.ts#L3)** · `hy-popover`
 
-- **属性** [`cancelText`](../src/internal/popover-base.ts#L130)、[`confirmDisabled`](../src/internal/popover-base.ts#L126)、[`confirmLoading`](../src/internal/popover-base.ts#L124)、[`content`](../src/internal/popover-base.ts#L120)、[`description`](../src/internal/popover-base.ts#L122)、[`disabled`](../src/internal/popover-base.ts#L112)、[`heading`](../src/internal/popover-base.ts#L118)、[`okText`](../src/internal/popover-base.ts#L128)、[`open`](../src/internal/popover-base.ts#L110)、[`placement`](../src/internal/popover-base.ts#L116)、[`trigger`](../src/internal/popover-base.ts#L114)
-- **方法** [`cancel`](../src/internal/popover-base.ts#L135)、[`confirm`](../src/internal/popover-base.ts#L134)、[`hide`](../src/internal/popover-base.ts#L133)、[`show`](../src/internal/popover-base.ts#L132)
-- **事件** [`open-change`](../src/internal/popover-base.ts#L179)
-- **插槽** [`heading`](../src/internal/popover-base.ts#L80)、[`trigger`](../src/internal/popover-base.ts#L77)
-- **CSS part** [`cancel`](../src/internal/popover-base.ts#L83)、[`confirm`](../src/internal/popover-base.ts#L83)、[`content`](../src/internal/popover-base.ts#L81)、[`description`](../src/internal/popover-base.ts#L81)、[`footer`](../src/internal/popover-base.ts#L82)、[`heading`](../src/internal/popover-base.ts#L80)、[`panel`](../src/internal/popover-base.ts#L78)、[`trigger`](../src/internal/popover-base.ts#L77)
-- **属性字面量** [`aria-label`](../src/internal/popover-base.ts#L61)、[`cancel-text`](../src/internal/popover-base.ts#L61)、[`confirm-disabled`](../src/internal/popover-base.ts#L61)、[`confirm-loading`](../src/internal/popover-base.ts#L61)、[`content`](../src/internal/popover-base.ts#L61)、[`description`](../src/internal/popover-base.ts#L61)、[`disabled`](../src/internal/popover-base.ts#L61)、[`heading`](../src/internal/popover-base.ts#L61)、[`hide-delay`](../src/internal/popover-base.ts#L61)、[`ok-text`](../src/internal/popover-base.ts#L61)、[`open`](../src/internal/popover-base.ts#L61)、[`placement`](../src/internal/popover-base.ts#L61)、[`show-delay`](../src/internal/popover-base.ts#L61)、[`trigger`](../src/internal/popover-base.ts#L61)
+- **属性** [`cancelText`](../src/internal/popover-base.ts#L138)、[`confirmDisabled`](../src/internal/popover-base.ts#L134)、[`confirmLoading`](../src/internal/popover-base.ts#L132)、[`content`](../src/internal/popover-base.ts#L128)、[`description`](../src/internal/popover-base.ts#L130)、[`disabled`](../src/internal/popover-base.ts#L116)、[`fallbackPlacements`](../src/internal/popover-base.ts#L124)、[`heading`](../src/internal/popover-base.ts#L126)、[`offset`](../src/internal/popover-base.ts#L122)、[`okText`](../src/internal/popover-base.ts#L136)、[`open`](../src/internal/popover-base.ts#L114)、[`placement`](../src/internal/popover-base.ts#L120)、[`trigger`](../src/internal/popover-base.ts#L118)
+- **方法** [`cancel`](../src/internal/popover-base.ts#L143)、[`confirm`](../src/internal/popover-base.ts#L142)、[`hide`](../src/internal/popover-base.ts#L141)、[`show`](../src/internal/popover-base.ts#L140)
+- **事件** [`open-change`](../src/internal/popover-base.ts#L187)
+- **插槽** [`heading`](../src/internal/popover-base.ts#L82)、[`trigger`](../src/internal/popover-base.ts#L79)
+- **CSS part** [`cancel`](../src/internal/popover-base.ts#L85)、[`confirm`](../src/internal/popover-base.ts#L85)、[`content`](../src/internal/popover-base.ts#L83)、[`description`](../src/internal/popover-base.ts#L83)、[`footer`](../src/internal/popover-base.ts#L84)、[`heading`](../src/internal/popover-base.ts#L82)、[`panel`](../src/internal/popover-base.ts#L80)、[`trigger`](../src/internal/popover-base.ts#L79)
+- **属性字面量** [`aria-label`](../src/internal/popover-base.ts#L63)、[`cancel-text`](../src/internal/popover-base.ts#L63)、[`confirm-disabled`](../src/internal/popover-base.ts#L63)、[`confirm-loading`](../src/internal/popover-base.ts#L63)、[`content`](../src/internal/popover-base.ts#L63)、[`description`](../src/internal/popover-base.ts#L63)、[`disabled`](../src/internal/popover-base.ts#L63)、[`fallback-placements`](../src/internal/popover-base.ts#L63)、[`heading`](../src/internal/popover-base.ts#L63)、[`hide-delay`](../src/internal/popover-base.ts#L63)、[`offset`](../src/internal/popover-base.ts#L63)、[`ok-text`](../src/internal/popover-base.ts#L63)、[`open`](../src/internal/popover-base.ts#L63)、[`placement`](../src/internal/popover-base.ts#L63)、[`show-delay`](../src/internal/popover-base.ts#L63)、[`trigger`](../src/internal/popover-base.ts#L63)
 
-**[`HYPopoverOpenChangeDetail`](../src/internal/popover-base.ts#L4)**
+**[`HYPopoverOpenChangeDetail`](../src/internal/popover-base.ts#L6)**
 
-- **属性** [`open`](../src/internal/popover-base.ts#L4)、[`reason`](../src/internal/popover-base.ts#L4)
+- **属性** [`open`](../src/internal/popover-base.ts#L6)、[`reason`](../src/internal/popover-base.ts#L6)
 
 ### progress
 
 [`@haiyue/ui/progress`](../src/progress.ts)
 
-**[`HYProgress`](../src/progress.ts#L4)** · `hy-progress`
+**[`HYProgress`](../src/progress.ts#L5)** · `hy-progress`
 
-- **属性** [`indeterminate`](../src/progress.ts#L50)、[`percent`](../src/progress.ts#L44)、[`showInfo`](../src/progress.ts#L52)、[`size`](../src/progress.ts#L56)、[`status`](../src/progress.ts#L48)、[`strokeWidth`](../src/progress.ts#L54)、[`type`](../src/progress.ts#L46)
-- **CSS part** [`circle`](../src/progress.ts#L35)、[`fill`](../src/progress.ts#L34)、[`info`](../src/progress.ts#L39)、[`meter`](../src/progress.ts#L33)、[`trail`](../src/progress.ts#L34)
-- **属性字面量** [`aria-label`](../src/progress.ts#L11)、[`indeterminate`](../src/progress.ts#L11)、[`percent`](../src/progress.ts#L11)、[`show-info`](../src/progress.ts#L11)、[`size`](../src/progress.ts#L11)、[`status`](../src/progress.ts#L11)、[`stroke-width`](../src/progress.ts#L11)、[`type`](../src/progress.ts#L11)
+- **属性** [`indeterminate`](../src/progress.ts#L57)、[`percent`](../src/progress.ts#L51)、[`segments`](../src/progress.ts#L69)、[`showInfo`](../src/progress.ts#L59)、[`size`](../src/progress.ts#L63)、[`status`](../src/progress.ts#L55)、[`strokeWidth`](../src/progress.ts#L61)、[`successPercent`](../src/progress.ts#L65)、[`target`](../src/progress.ts#L67)、[`type`](../src/progress.ts#L53)
+- **CSS part** [`circle`](../src/progress.ts#L42)、[`fill`](../src/progress.ts#L40)、[`info`](../src/progress.ts#L46)、[`meter`](../src/progress.ts#L39)、[`trail`](../src/progress.ts#L40)
+- **属性字面量** [`aria-label`](../src/progress.ts#L15)、[`indeterminate`](../src/progress.ts#L15)、[`percent`](../src/progress.ts#L15)、[`show-info`](../src/progress.ts#L15)、[`size`](../src/progress.ts#L15)、[`status`](../src/progress.ts#L15)、[`stroke-width`](../src/progress.ts#L15)、[`success-percent`](../src/progress.ts#L15)、[`target`](../src/progress.ts#L15)、[`type`](../src/progress.ts#L15)
+
+**[`HYProgressSegment`](../src/progress.ts#L3)**
+
+- **属性** [`percent`](../src/progress.ts#L3)、[`color`](../src/progress.ts#L3)
 
 ### qr-code
 
@@ -3462,14 +3585,14 @@
 
 [`@haiyue/ui/select`](../src/select.ts)
 
-**[`HYSelect`](../src/select.ts#L36)** · `hy-select`
+**[`HYSelect`](../src/select.ts#L42)** · `hy-select`
 
-- **属性** [`allowClear`](../src/select.ts#L318)、[`allowCreate`](../src/select.ts#L327)、[`disabled`](../src/select.ts#L365)、[`filterOption`](../src/select.ts#L339)、[`form`](../src/select.ts#L549)、[`label`](../src/select.ts#L383)、[`loading`](../src/select.ts#L320)、[`maxCount`](../src/select.ts#L316)、[`multiple`](../src/select.ts#L309)、[`options`](../src/select.ts#L277)、[`remote`](../src/select.ts#L322)、[`renderOption`](../src/select.ts#L329)、[`renderSelectedLabel`](../src/select.ts#L333)、[`renderTag`](../src/select.ts#L331)、[`searchable`](../src/select.ts#L374)、[`searchDebounce`](../src/select.ts#L341)、[`searchProvider`](../src/select.ts#L338)、[`tokenSeparators`](../src/select.ts#L335)、[`validationMessage`](../src/select.ts#L551)、[`validity`](../src/select.ts#L550)、[`value`](../src/select.ts#L287)、[`values`](../src/select.ts#L296)、[`virtual`](../src/select.ts#L324)、[`visibleTagCount`](../src/select.ts#L325)
-- **方法** [`checkValidity`](../src/select.ts#L552)、[`focus`](../src/select.ts#L562)、[`reportValidity`](../src/select.ts#L553)、[`retrySearch`](../src/select.ts#L343)、[`setCustomValidity`](../src/select.ts#L554)
-- **事件** [`search`](../src/select.ts#L626)、[`search-error`](../src/select.ts#L721)、[`value-change`](../src/select.ts#L610)
-- **插槽** [`popup-footer`](../src/select.ts#L206)
-- **CSS part** [`clear-button`](../src/select.ts#L190)、[`option`](../src/select.ts#L791)、[`options`](../src/select.ts#L203)、[`panel`](../src/select.ts#L202)、[`popup-footer`](../src/select.ts#L206)、[`status`](../src/select.ts#L201)、[`tag`](../src/select.ts#L485)、[`tags`](../src/select.ts#L188)
-- **属性字面量** [`allow-clear`](../src/select.ts#L84)、[`allow-create`](../src/select.ts#L84)、[`aria-label`](../src/select.ts#L84)、[`disabled`](../src/select.ts#L84)、[`label`](../src/select.ts#L84)、[`loading`](../src/select.ts#L84)、[`max-count`](../src/select.ts#L84)、[`multiple`](../src/select.ts#L84)、[`name`](../src/select.ts#L84)、[`options`](../src/select.ts#L84)、[`placeholder`](../src/select.ts#L84)、[`remote`](../src/select.ts#L84)、[`required`](../src/select.ts#L84)、[`searchable`](../src/select.ts#L84)、[`value`](../src/select.ts#L84)、[`values`](../src/select.ts#L84)、[`virtual`](../src/select.ts#L84)、[`visible-tag-count`](../src/select.ts#L84)
+- **属性** [`allowClear`](../src/select.ts#L338)、[`allowCreate`](../src/select.ts#L347)、[`disabled`](../src/select.ts#L385)、[`filterOption`](../src/select.ts#L359)、[`filterSort`](../src/select.ts#L298)、[`form`](../src/select.ts#L571)、[`label`](../src/select.ts#L403)、[`loading`](../src/select.ts#L340)、[`maxCount`](../src/select.ts#L336)、[`multiple`](../src/select.ts#L329)、[`options`](../src/select.ts#L289)、[`remote`](../src/select.ts#L342)、[`renderOption`](../src/select.ts#L349)、[`renderSelectedLabel`](../src/select.ts#L353)、[`renderTag`](../src/select.ts#L351)、[`searchable`](../src/select.ts#L394)、[`searchDebounce`](../src/select.ts#L361)、[`searchProvider`](../src/select.ts#L358)、[`searchValue`](../src/select.ts#L293)、[`tokenSeparators`](../src/select.ts#L355)、[`validationMessage`](../src/select.ts#L573)、[`validity`](../src/select.ts#L572)、[`value`](../src/select.ts#L307)、[`values`](../src/select.ts#L316)、[`virtual`](../src/select.ts#L344)、[`visibleTagCount`](../src/select.ts#L345)
+- **方法** [`checkValidity`](../src/select.ts#L574)、[`focus`](../src/select.ts#L584)、[`reportValidity`](../src/select.ts#L575)、[`retrySearch`](../src/select.ts#L363)、[`setCustomValidity`](../src/select.ts#L576)
+- **事件** [`end-reached`](../src/select.ts#L780)、[`search`](../src/select.ts#L651)、[`search-error`](../src/select.ts#L746)、[`value-change`](../src/select.ts#L632)
+- **插槽** [`popup-footer`](../src/select.ts#L215)
+- **CSS part** [`clear-button`](../src/select.ts#L199)、[`option`](../src/select.ts#L841)、[`options`](../src/select.ts#L212)、[`panel`](../src/select.ts#L211)、[`popup-footer`](../src/select.ts#L215)、[`status`](../src/select.ts#L210)、[`tag`](../src/select.ts#L507)、[`tags`](../src/select.ts#L197)
+- **属性字面量** [`allow-clear`](../src/select.ts#L93)、[`allow-create`](../src/select.ts#L93)、[`aria-label`](../src/select.ts#L93)、[`disabled`](../src/select.ts#L93)、[`label`](../src/select.ts#L93)、[`loading`](../src/select.ts#L93)、[`max-count`](../src/select.ts#L93)、[`multiple`](../src/select.ts#L93)、[`name`](../src/select.ts#L93)、[`options`](../src/select.ts#L93)、[`placeholder`](../src/select.ts#L93)、[`remote`](../src/select.ts#L93)、[`required`](../src/select.ts#L93)、[`search-value`](../src/select.ts#L93)、[`searchable`](../src/select.ts#L93)、[`value`](../src/select.ts#L93)、[`values`](../src/select.ts#L93)、[`virtual`](../src/select.ts#L93)、[`visible-tag-count`](../src/select.ts#L93)
 
 **[`HYSelectOption`](../src/select.ts#L8)**
 
@@ -3482,6 +3605,11 @@
 **[`HYSelectMultipleChangeDetail`](../src/select.ts#L19)**
 
 - **属性** [`value`](../src/select.ts#L20)、[`values`](../src/select.ts#L21)、[`option`](../src/select.ts#L22)、[`options`](../src/select.ts#L23)
+
+**[`HYSelectEndReachedDetail`](../src/select.ts#L26)**
+
+- **属性** [`query`](../src/select.ts#L27)、[`count`](../src/select.ts#L28)、[`signal`](../src/select.ts#L29)
+- **方法** [`retry`](../src/select.ts#L30)
 
 ### skeleton
 
@@ -3547,6 +3675,22 @@
 
 - **属性** [`ratio`](../src/split.ts#L8)、[`direction`](../src/split.ts#L9)
 
+### splitter
+
+[`@haiyue/ui/splitter`](../src/splitter.ts)
+
+**[`HYSplitter`](../src/splitter.ts#L8)** · `hy-splitter`
+
+- **属性** [`barSize`](../src/splitter.ts#L50)、[`collapsedPanels`](../src/splitter.ts#L57)、[`sizes`](../src/splitter.ts#L52)、[`vertical`](../src/splitter.ts#L48)
+- **方法** [`collapse`](../src/splitter.ts#L59)、[`expand`](../src/splitter.ts#L60)、[`togglePanel`](../src/splitter.ts#L61)
+- **事件** [`collapse-change`](../src/splitter.ts#L83)、[`panel-resize`](../src/splitter.ts#L177)
+- **CSS part** [`divider`](../src/splitter.ts#L181)、[`layout`](../src/splitter.ts#L37)、[`pane`](../src/splitter.ts#L115)
+- **属性字面量** [`bar-size`](../src/splitter.ts#L9)、[`vertical`](../src/splitter.ts#L9)
+
+**[`HYSplitterResizeDetail`](../src/splitter.ts#L4)**
+
+- **属性** [`sizes`](../src/splitter.ts#L4)、[`divider`](../src/splitter.ts#L4)
+
 ### statistic
 
 [`@haiyue/ui/statistic`](../src/statistic.ts)
@@ -3595,13 +3739,13 @@
 
 [`@haiyue/ui/table`](../src/table.ts)
 
-**[`HYTable`](../src/table.ts#L176)** · `hy-table`
+**[`HYTable`](../src/table.ts#L199)** · `hy-table`
 
-- **属性** [`childrenKey`](../src/table.ts#L534)、[`columns`](../src/table.ts#L458)、[`columnWidths`](../src/table.ts#L497)、[`dataProvider`](../src/table.ts#L481)、[`dataSource`](../src/table.ts#L468)、[`expandedRowKeys`](../src/table.ts#L555)、[`expandedTreeKeys`](../src/table.ts#L540)、[`filteredData`](../src/table.ts#L630)、[`filters`](../src/table.ts#L614)、[`filterValues`](../src/table.ts#L618)、[`hasChildrenKey`](../src/table.ts#L536)、[`hideSelectAll`](../src/table.ts#L520)、[`loadChildren`](../src/table.ts#L538)、[`loading`](../src/table.ts#L512)、[`multipleSort`](../src/table.ts#L522)、[`page`](../src/table.ts#L566)、[`pageCount`](../src/table.ts#L660)、[`pageSize`](../src/table.ts#L569)、[`pageSizeOptions`](../src/table.ts#L580)、[`pagination`](../src/table.ts#L592)、[`remote`](../src/table.ts#L479)、[`renderExpandedRow`](../src/table.ts#L560)、[`rowKey`](../src/table.ts#L530)、[`rowSelectable`](../src/table.ts#L524)、[`selectable`](../src/table.ts#L516)、[`selectedRowKeys`](../src/table.ts#L550)、[`selectionMode`](../src/table.ts#L518)、[`showFilters`](../src/table.ts#L595)、[`sort`](../src/table.ts#L598)、[`sorts`](../src/table.ts#L600)、[`spanMethod`](../src/table.ts#L548)、[`stickyHeader`](../src/table.ts#L514)、[`summarize`](../src/table.ts#L528)、[`summary`](../src/table.ts#L526)、[`total`](../src/table.ts#L506)、[`tree`](../src/table.ts#L532)、[`virtual`](../src/table.ts#L587)、[`virtualRowHeight`](../src/table.ts#L590)、[`visibleData`](../src/table.ts#L631)
-- **方法** [`clearFilters`](../src/table.ts#L692)、[`clearSort`](../src/table.ts#L677)、[`goToPage`](../src/table.ts#L648)、[`reload`](../src/table.ts#L490)、[`scrollToRow`](../src/table.ts#L633)、[`setFilter`](../src/table.ts#L679)、[`setFilterValues`](../src/table.ts#L683)、[`sortBy`](../src/table.ts#L664)
-- **事件** [`column-resize`](../src/table.ts#L1713)、[`data-error`](../src/table.ts#L1672)、[`expanded-change`](../src/table.ts#L1333)、[`row-click`](../src/table.ts#L1298)、[`selection-change`](../src/table.ts#L1501)、[`table-change`](../src/table.ts#L1809)、[`tree-expand-change`](../src/table.ts#L1409)、[`tree-load-error`](../src/table.ts#L1442)
-- **CSS part** [`body`](../src/table.ts#L418)、[`cell`](../src/table.ts#L1341)、[`column-group`](../src/table.ts#L853)、[`column-resize`](../src/table.ts#L1709)、[`empty`](../src/table.ts#L1064)、[`empty-row`](../src/table.ts#L1061)、[`expand-row`](../src/table.ts#L1321)、[`expanded-content`](../src/table.ts#L1231)、[`expanded-row`](../src/table.ts#L1227)、[`filter`](../src/table.ts#L915)、[`filter-clear`](../src/table.ts#L933)、[`filter-confirm`](../src/table.ts#L971)、[`filter-menu`](../src/table.ts#L869)、[`filter-panel`](../src/table.ts#L886)、[`filter-reset`](../src/table.ts#L969)、[`filter-trigger`](../src/table.ts#L872)、[`group-row`](../src/table.ts#L783)、[`header`](../src/table.ts#L417)、[`header-cell`](../src/table.ts#L812)、[`header-row`](../src/table.ts#L782)、[`row`](../src/table.ts#L1292)、[`scroller`](../src/table.ts#L415)、[`select-page`](../src/table.ts#L791)、[`select-row`](../src/table.ts#L1307)、[`summary-cell`](../src/table.ts#L1110)、[`summary-row`](../src/table.ts#L1106)、[`table`](../src/table.ts#L416)、[`tree-toggle`](../src/table.ts#L1382)、[`virtual-spacer`](../src/table.ts#L1169)
-- **属性字面量** [`aria-label`](../src/table.ts#L228)、[`hide-select-all`](../src/table.ts#L229)、[`loading`](../src/table.ts#L229)、[`multiple-sort`](../src/table.ts#L229)、[`page`](../src/table.ts#L228)、[`page-size`](../src/table.ts#L228)、[`page-size-options`](../src/table.ts#L228)、[`pagination`](../src/table.ts#L228)、[`remote`](../src/table.ts#L229)、[`selectable`](../src/table.ts#L229)、[`selection-mode`](../src/table.ts#L229)、[`show-filters`](../src/table.ts#L228)、[`sticky-header`](../src/table.ts#L229)、[`total`](../src/table.ts#L229)、[`tree`](../src/table.ts#L229)、[`virtual`](../src/table.ts#L229)、[`virtual-row-height`](../src/table.ts#L229)
+- **属性** [`cellProps`](../src/table.ts#L516)、[`childrenKey`](../src/table.ts#L623)、[`columns`](../src/table.ts#L509)、[`columnWidths`](../src/table.ts#L585)、[`currentRowKey`](../src/table.ts#L537)、[`dataProvider`](../src/table.ts#L569)、[`dataSource`](../src/table.ts#L555)、[`estimatedRowHeight`](../src/table.ts#L681)、[`expandedRowKeys`](../src/table.ts#L644)、[`expandedTreeKeys`](../src/table.ts#L629)、[`filteredData`](../src/table.ts#L723)、[`filters`](../src/table.ts#L707)、[`filterValues`](../src/table.ts#L711)、[`hasChildrenKey`](../src/table.ts#L625)、[`headerCellProps`](../src/table.ts#L514)、[`headerRowProps`](../src/table.ts#L512)、[`hiddenColumnKeys`](../src/table.ts#L530)、[`hideSelectAll`](../src/table.ts#L609)、[`highlightCurrentRow`](../src/table.ts#L535)、[`loadChildren`](../src/table.ts#L627)、[`loading`](../src/table.ts#L601)、[`multipleSort`](../src/table.ts#L611)、[`page`](../src/table.ts#L655)、[`pageCount`](../src/table.ts#L753)、[`pageSize`](../src/table.ts#L658)、[`pageSizeOptions`](../src/table.ts#L669)、[`pagination`](../src/table.ts#L685)、[`remote`](../src/table.ts#L567)、[`renderExpandedRow`](../src/table.ts#L649)、[`rowKey`](../src/table.ts#L619)、[`rowProps`](../src/table.ts#L510)、[`rowSelectable`](../src/table.ts#L613)、[`selectable`](../src/table.ts#L605)、[`selectedRowKeys`](../src/table.ts#L639)、[`selectionMode`](../src/table.ts#L607)、[`showFilters`](../src/table.ts#L688)、[`sort`](../src/table.ts#L691)、[`sorts`](../src/table.ts#L693)、[`spanMethod`](../src/table.ts#L637)、[`stickyHeader`](../src/table.ts#L603)、[`summarize`](../src/table.ts#L617)、[`summary`](../src/table.ts#L615)、[`total`](../src/table.ts#L595)、[`tree`](../src/table.ts#L621)、[`virtual`](../src/table.ts#L676)、[`virtualColumns`](../src/table.ts#L683)、[`virtualRowHeight`](../src/table.ts#L679)、[`visibleColumns`](../src/table.ts#L529)、[`visibleData`](../src/table.ts#L724)
+- **方法** [`clearFilters`](../src/table.ts#L785)、[`clearSort`](../src/table.ts#L770)、[`goToPage`](../src/table.ts#L741)、[`reload`](../src/table.ts#L578)、[`scrollToRow`](../src/table.ts#L726)、[`setFilter`](../src/table.ts#L772)、[`setFilterValues`](../src/table.ts#L776)、[`sortBy`](../src/table.ts#L757)
+- **事件** [`column-resize`](../src/table.ts#L1981)、[`current-row-change`](../src/table.ts#L1511)、[`data-error`](../src/table.ts#L1933)、[`expanded-change`](../src/table.ts#L1556)、[`row-click`](../src/table.ts#L1513)、[`selection-change`](../src/table.ts#L1762)、[`table-change`](../src/table.ts#L2082)、[`tree-expand-change`](../src/table.ts#L1670)、[`tree-load-error`](../src/table.ts#L1703)
+- **CSS part** [`body`](../src/table.ts#L458)、[`cell`](../src/table.ts#L1602)、[`column-group`](../src/table.ts#L952)、[`column-resize`](../src/table.ts#L1977)、[`empty`](../src/table.ts#L1166)、[`empty-row`](../src/table.ts#L1163)、[`expand-row`](../src/table.ts#L1544)、[`expanded-content`](../src/table.ts#L1439)、[`expanded-row`](../src/table.ts#L1435)、[`filter`](../src/table.ts#L1014)、[`filter-clear`](../src/table.ts#L1032)、[`filter-confirm`](../src/table.ts#L1070)、[`filter-menu`](../src/table.ts#L968)、[`filter-panel`](../src/table.ts#L985)、[`filter-reset`](../src/table.ts#L1068)、[`filter-trigger`](../src/table.ts#L971)、[`group-row`](../src/table.ts#L877)、[`header`](../src/table.ts#L457)、[`header-cell`](../src/table.ts#L910)、[`header-row`](../src/table.ts#L876)、[`row`](../src/table.ts#L1500)、[`scroller`](../src/table.ts#L455)、[`select-page`](../src/table.ts#L887)、[`select-row`](../src/table.ts#L1530)、[`summary-cell`](../src/table.ts#L1215)、[`summary-row`](../src/table.ts#L1209)、[`table`](../src/table.ts#L456)、[`tree-toggle`](../src/table.ts#L1643)、[`virtual-column-spacer`](../src/table.ts#L1293)、[`virtual-spacer`](../src/table.ts#L1387)
+- **属性字面量** [`aria-label`](../src/table.ts#L265)、[`estimated-row-height`](../src/table.ts#L266)、[`hide-select-all`](../src/table.ts#L266)、[`highlight-current-row`](../src/table.ts#L266)、[`loading`](../src/table.ts#L266)、[`multiple-sort`](../src/table.ts#L266)、[`page`](../src/table.ts#L265)、[`page-size`](../src/table.ts#L265)、[`page-size-options`](../src/table.ts#L265)、[`pagination`](../src/table.ts#L265)、[`remote`](../src/table.ts#L266)、[`selectable`](../src/table.ts#L266)、[`selection-mode`](../src/table.ts#L266)、[`show-filters`](../src/table.ts#L265)、[`sticky-header`](../src/table.ts#L266)、[`total`](../src/table.ts#L266)、[`tree`](../src/table.ts#L266)、[`virtual`](../src/table.ts#L266)、[`virtual-columns`](../src/table.ts#L266)、[`virtual-row-height`](../src/table.ts#L266)
 
 **[`HYTableQuery`](../src/table.ts#L11)**
 
@@ -3644,48 +3788,57 @@
 
 - **属性** [`expandedTreeKeys`](../src/table.ts#L50)
 
-**[`HYTableColumn`](../src/table.ts#L52)**
+**[`HYTableElementProps`](../src/table.ts#L52)**
 
-- **属性** [`key`](../src/table.ts#L53)、[`title`](../src/table.ts#L54)、[`group`](../src/table.ts#L55)、[`dataIndex`](../src/table.ts#L56)、[`width`](../src/table.ts#L57)、[`resizable`](../src/table.ts#L58)、[`minWidth`](../src/table.ts#L59)、[`overflowTooltip`](../src/table.ts#L60)、[`align`](../src/table.ts#L61)、[`fixed`](../src/table.ts#L62)、[`sortable`](../src/table.ts#L63)、[`sorter`](../src/table.ts#L64)、[`filterable`](../src/table.ts#L65)、[`showFilter`](../src/table.ts#L67)、[`filterOptions`](../src/table.ts#L68)、[`filterMultiple`](../src/table.ts#L69)、[`renderFilter`](../src/table.ts#L70)、[`filterPlaceholder`](../src/table.ts#L71)、[`filter`](../src/table.ts#L72)、[`render`](../src/table.ts#L73)
+- **属性** [`className`](../src/table.ts#L53)、[`style`](../src/table.ts#L54)、[`attributes`](../src/table.ts#L55)、[`events`](../src/table.ts#L56)
 
-**[`HYTableSortState`](../src/table.ts#L76)**
+**[`HYTableRowEventDetail`](../src/table.ts#L58)**
 
-- **属性** [`key`](../src/table.ts#L77)、[`direction`](../src/table.ts#L78)
+- **属性** [`originalEvent`](../src/table.ts#L59)、[`record`](../src/table.ts#L125)、[`index`](../src/table.ts#L126)、[`rowPath`](../src/table.ts#L127)
 
-**[`HYTableChangeDetail`](../src/table.ts#L83)**
+**[`HYTableColumn`](../src/table.ts#L72)**
 
-- **属性** [`reason`](../src/table.ts#L84)、[`page`](../src/table.ts#L85)、[`pageSize`](../src/table.ts#L86)、[`pageCount`](../src/table.ts#L87)、[`total`](../src/table.ts#L88)、[`filteredTotal`](../src/table.ts#L89)、[`sort`](../src/table.ts#L90)、[`sorts`](../src/table.ts#L91)、[`filters`](../src/table.ts#L92)、[`filterValues`](../src/table.ts#L93)、[`visibleData`](../src/table.ts#L94)
+- **属性** [`key`](../src/table.ts#L73)、[`title`](../src/table.ts#L74)、[`group`](../src/table.ts#L75)、[`dataIndex`](../src/table.ts#L76)、[`width`](../src/table.ts#L77)、[`resizable`](../src/table.ts#L78)、[`minWidth`](../src/table.ts#L79)、[`responsive`](../src/table.ts#L81)、[`hidden`](../src/table.ts#L82)、[`overflowTooltip`](../src/table.ts#L83)、[`align`](../src/table.ts#L84)、[`fixed`](../src/table.ts#L85)、[`sortable`](../src/table.ts#L86)、[`sorter`](../src/table.ts#L87)、[`filterable`](../src/table.ts#L88)、[`showFilter`](../src/table.ts#L90)、[`filterOptions`](../src/table.ts#L91)、[`filterMultiple`](../src/table.ts#L92)、[`renderFilter`](../src/table.ts#L93)、[`filterPlaceholder`](../src/table.ts#L94)、[`filter`](../src/table.ts#L95)、[`render`](../src/table.ts#L96)
 
-**[`HYTableChangeDetailWithFilterValues`](../src/table.ts#L97)**
+**[`HYTableSortState`](../src/table.ts#L99)**
 
-- **属性** [`filterValues`](../src/table.ts#L98)、[`reason`](../src/table.ts#L84)、[`page`](../src/table.ts#L85)、[`pageSize`](../src/table.ts#L86)、[`pageCount`](../src/table.ts#L87)、[`total`](../src/table.ts#L88)、[`filteredTotal`](../src/table.ts#L89)、[`sort`](../src/table.ts#L90)、[`sorts`](../src/table.ts#L91)、[`filters`](../src/table.ts#L92)、[`visibleData`](../src/table.ts#L94)
+- **属性** [`key`](../src/table.ts#L100)、[`direction`](../src/table.ts#L101)
 
-**[`HYTableRowClickDetail`](../src/table.ts#L101)**
+**[`HYTableChangeDetail`](../src/table.ts#L106)**
 
-- **属性** [`record`](../src/table.ts#L102)、[`index`](../src/table.ts#L103)、[`rowPath`](../src/table.ts#L104)
+- **属性** [`reason`](../src/table.ts#L107)、[`page`](../src/table.ts#L108)、[`pageSize`](../src/table.ts#L109)、[`pageCount`](../src/table.ts#L110)、[`total`](../src/table.ts#L111)、[`filteredTotal`](../src/table.ts#L112)、[`sort`](../src/table.ts#L113)、[`sorts`](../src/table.ts#L114)、[`filters`](../src/table.ts#L115)、[`filterValues`](../src/table.ts#L116)、[`visibleData`](../src/table.ts#L117)
+
+**[`HYTableChangeDetailWithFilterValues`](../src/table.ts#L120)**
+
+- **属性** [`filterValues`](../src/table.ts#L121)、[`reason`](../src/table.ts#L107)、[`page`](../src/table.ts#L108)、[`pageSize`](../src/table.ts#L109)、[`pageCount`](../src/table.ts#L110)、[`total`](../src/table.ts#L111)、[`filteredTotal`](../src/table.ts#L112)、[`sort`](../src/table.ts#L113)、[`sorts`](../src/table.ts#L114)、[`filters`](../src/table.ts#L115)、[`visibleData`](../src/table.ts#L117)
+
+**[`HYTableRowClickDetail`](../src/table.ts#L124)**
+
+- **属性** [`record`](../src/table.ts#L125)、[`index`](../src/table.ts#L126)、[`rowPath`](../src/table.ts#L127)
 
 ### tabs
 
 [`@haiyue/ui/tabs`](../src/tabs.ts)
 
-**[`HYTabs`](../src/tabs.ts#L14)** · `hy-tabs`
+**[`HYTabs`](../src/tabs.ts#L15)** · `hy-tabs`
 
-- **属性** [`addable`](../src/tabs.ts#L177)、[`beforeChange`](../src/tabs.ts#L23)、[`closable`](../src/tabs.ts#L167)、[`controlled`](../src/tabs.ts#L165)、[`options`](../src/tabs.ts#L145)、[`overflowMenu`](../src/tabs.ts#L175)、[`placement`](../src/tabs.ts#L170)、[`value`](../src/tabs.ts#L155)
-- **事件** [`tab-add`](../src/tabs.ts#L123)、[`tab-change`](../src/tabs.ts#L394)、[`tab-change-error`](../src/tabs.ts#L374)、[`tab-close`](../src/tabs.ts#L316)
-- **CSS part** [`add-button`](../src/tabs.ts#L122)、[`bar`](../src/tabs.ts#L119)、[`close-button`](../src/tabs.ts#L275)、[`overflow-menu`](../src/tabs.ts#L120)
-- **属性字面量** [`addable`](../src/tabs.ts#L29)、[`aria-label`](../src/tabs.ts#L29)、[`closable`](../src/tabs.ts#L29)、[`controlled`](../src/tabs.ts#L29)、[`options`](../src/tabs.ts#L29)、[`overflow-menu`](../src/tabs.ts#L29)、[`placement`](../src/tabs.ts#L29)、[`value`](../src/tabs.ts#L29)
+- **属性** [`addable`](../src/tabs.ts#L184)、[`beforeChange`](../src/tabs.ts#L24)、[`closable`](../src/tabs.ts#L174)、[`controlled`](../src/tabs.ts#L172)、[`options`](../src/tabs.ts#L152)、[`overflowMenu`](../src/tabs.ts#L182)、[`placement`](../src/tabs.ts#L177)、[`value`](../src/tabs.ts#L162)
+- **事件** [`tab-add`](../src/tabs.ts#L128)、[`tab-change`](../src/tabs.ts#L407)、[`tab-change-error`](../src/tabs.ts#L387)、[`tab-close`](../src/tabs.ts#L329)
+- **插槽** [`bar-end`](../src/tabs.ts#L130)、[`bar-start`](../src/tabs.ts#L129)
+- **CSS part** [`add-button`](../src/tabs.ts#L127)、[`bar`](../src/tabs.ts#L124)、[`bar-end`](../src/tabs.ts#L130)、[`bar-start`](../src/tabs.ts#L129)、[`close-button`](../src/tabs.ts#L288)、[`icon`](../src/tabs.ts#L258)、[`overflow-menu`](../src/tabs.ts#L125)
+- **属性字面量** [`addable`](../src/tabs.ts#L30)、[`aria-label`](../src/tabs.ts#L30)、[`closable`](../src/tabs.ts#L30)、[`controlled`](../src/tabs.ts#L30)、[`options`](../src/tabs.ts#L30)、[`overflow-menu`](../src/tabs.ts#L30)、[`placement`](../src/tabs.ts#L30)、[`value`](../src/tabs.ts#L30)
 
 **[`HYTabOption`](../src/tabs.ts#L1)**
 
-- **属性** [`label`](../src/tabs.ts#L2)、[`value`](../src/tabs.ts#L3)、[`disabled`](../src/tabs.ts#L4)、[`closable`](../src/tabs.ts#L5)
+- **属性** [`label`](../src/tabs.ts#L2)、[`value`](../src/tabs.ts#L3)、[`disabled`](../src/tabs.ts#L4)、[`icon`](../src/tabs.ts#L5)、[`closable`](../src/tabs.ts#L6)
 
-**[`HYTabChangeDetail`](../src/tabs.ts#L8)**
+**[`HYTabChangeDetail`](../src/tabs.ts#L9)**
 
-- **属性** [`value`](../src/tabs.ts#L9)、[`option`](../src/tabs.ts#L10)
+- **属性** [`value`](../src/tabs.ts#L10)、[`option`](../src/tabs.ts#L11)
 
-**[`HYTabCloseDetail`](../src/tabs.ts#L12)**
+**[`HYTabCloseDetail`](../src/tabs.ts#L13)**
 
-- **属性** [`value`](../src/tabs.ts#L12)、[`option`](../src/tabs.ts#L12)
+- **属性** [`value`](../src/tabs.ts#L13)、[`option`](../src/tabs.ts#L13)
 
 ### tag
 
@@ -3712,25 +3865,37 @@
 
 [`@haiyue/ui/time-picker`](../src/time-picker.ts)
 
-**[`HYTimePicker`](../src/time-picker.ts#L41)** · `hy-time-picker`
+**[`HYTimePicker`](../src/time-picker.ts#L25)** · `hy-time-picker`
 
-- **属性** [`clearable`](../src/time-picker.ts#L177)、[`disabled`](../src/time-picker.ts#L175)、[`disabledTime`](../src/time-picker.ts#L156)、[`editable`](../src/time-picker.ts#L147)、[`form`](../src/time-picker.ts#L160)、[`max`](../src/time-picker.ts#L189)、[`min`](../src/time-picker.ts#L187)、[`minuteStep`](../src/time-picker.ts#L183)、[`open`](../src/time-picker.ts#L158)、[`placeholder`](../src/time-picker.ts#L179)、[`range`](../src/time-picker.ts#L146)、[`secondStep`](../src/time-picker.ts#L185)、[`showSeconds`](../src/time-picker.ts#L181)、[`validationMessage`](../src/time-picker.ts#L162)、[`validity`](../src/time-picker.ts#L161)、[`value`](../src/time-picker.ts#L139)、[`values`](../src/time-picker.ts#L150)
-- **方法** [`checkValidity`](../src/time-picker.ts#L163)、[`focus`](../src/time-picker.ts#L173)、[`reportValidity`](../src/time-picker.ts#L164)、[`setCustomValidity`](../src/time-picker.ts#L165)
-- **事件** [`open-change`](../src/time-picker.ts#L411)、[`value-change`](../src/time-picker.ts#L409)
-- **CSS part** [`apply`](../src/time-picker.ts#L301)、[`arrow`](../src/time-picker.ts#L102)、[`clear`](../src/time-picker.ts#L103)、[`column`](../src/time-picker.ts#L339)、[`columns`](../src/time-picker.ts#L254)、[`confirm`](../src/time-picker.ts#L261)、[`control`](../src/time-picker.ts#L100)、[`edit-values`](../src/time-picker.ts#L282)、[`footer`](../src/time-picker.ts#L257)、[`label`](../src/time-picker.ts#L102)、[`option`](../src/time-picker.ts#L344)、[`panel`](../src/time-picker.ts#L104)、[`trigger`](../src/time-picker.ts#L101)
-- **属性字面量** [`aria-label`](../src/time-picker.ts#L66)、[`clearable`](../src/time-picker.ts#L66)、[`disabled`](../src/time-picker.ts#L66)、[`editable`](../src/time-picker.ts#L66)、[`max`](../src/time-picker.ts#L66)、[`min`](../src/time-picker.ts#L66)、[`minute-step`](../src/time-picker.ts#L66)、[`name`](../src/time-picker.ts#L66)、[`open`](../src/time-picker.ts#L66)、[`placeholder`](../src/time-picker.ts#L66)、[`range`](../src/time-picker.ts#L66)、[`range-value`](../src/time-picker.ts#L66)、[`required`](../src/time-picker.ts#L66)、[`second-step`](../src/time-picker.ts#L66)、[`show-seconds`](../src/time-picker.ts#L66)、[`value`](../src/time-picker.ts#L66)
+- **属性** [`clearable`](../src/time-picker.ts#L161)、[`disabled`](../src/time-picker.ts#L159)、[`disabledTime`](../src/time-picker.ts#L140)、[`editable`](../src/time-picker.ts#L131)、[`form`](../src/time-picker.ts#L144)、[`max`](../src/time-picker.ts#L173)、[`min`](../src/time-picker.ts#L171)、[`minuteStep`](../src/time-picker.ts#L167)、[`open`](../src/time-picker.ts#L142)、[`placeholder`](../src/time-picker.ts#L163)、[`range`](../src/time-picker.ts#L130)、[`secondStep`](../src/time-picker.ts#L169)、[`showSeconds`](../src/time-picker.ts#L165)、[`validationMessage`](../src/time-picker.ts#L146)、[`validity`](../src/time-picker.ts#L145)、[`value`](../src/time-picker.ts#L123)、[`values`](../src/time-picker.ts#L134)
+- **方法** [`checkValidity`](../src/time-picker.ts#L147)、[`focus`](../src/time-picker.ts#L157)、[`reportValidity`](../src/time-picker.ts#L148)、[`setCustomValidity`](../src/time-picker.ts#L149)
+- **事件** [`open-change`](../src/time-picker.ts#L395)、[`value-change`](../src/time-picker.ts#L393)
+- **CSS part** [`apply`](../src/time-picker.ts#L285)、[`arrow`](../src/time-picker.ts#L86)、[`clear`](../src/time-picker.ts#L87)、[`column`](../src/time-picker.ts#L323)、[`columns`](../src/time-picker.ts#L238)、[`confirm`](../src/time-picker.ts#L245)、[`control`](../src/time-picker.ts#L84)、[`edit-values`](../src/time-picker.ts#L266)、[`footer`](../src/time-picker.ts#L241)、[`label`](../src/time-picker.ts#L86)、[`option`](../src/time-picker.ts#L328)、[`panel`](../src/time-picker.ts#L88)、[`trigger`](../src/time-picker.ts#L85)
+- **属性字面量** [`aria-label`](../src/time-picker.ts#L50)、[`clearable`](../src/time-picker.ts#L50)、[`disabled`](../src/time-picker.ts#L50)、[`editable`](../src/time-picker.ts#L50)、[`max`](../src/time-picker.ts#L50)、[`min`](../src/time-picker.ts#L50)、[`minute-step`](../src/time-picker.ts#L50)、[`name`](../src/time-picker.ts#L50)、[`open`](../src/time-picker.ts#L50)、[`placeholder`](../src/time-picker.ts#L50)、[`range`](../src/time-picker.ts#L50)、[`range-value`](../src/time-picker.ts#L50)、[`required`](../src/time-picker.ts#L50)、[`second-step`](../src/time-picker.ts#L50)、[`show-seconds`](../src/time-picker.ts#L50)、[`value`](../src/time-picker.ts#L50)
 
-**[`HYTimePickerRangeChangeDetail`](../src/time-picker.ts#L6)**
+**[`HYTimePickerRangeChangeDetail`](../src/time-picker.ts#L7)**
 
-- **属性** [`values`](../src/time-picker.ts#L6)
+- **属性** [`values`](../src/time-picker.ts#L7)
 
-**[`HYTimePickerChangeDetail`](../src/time-picker.ts#L8)**
+**[`HYTimePickerChangeDetail`](../src/time-picker.ts#L9)**
 
-- **属性** [`value`](../src/time-picker.ts#L9)、[`hour`](../src/time-picker.ts#L10)、[`minute`](../src/time-picker.ts#L11)、[`second`](../src/time-picker.ts#L12)
+- **属性** [`value`](../src/time-picker.ts#L10)、[`hour`](../src/time-picker.ts#L11)、[`minute`](../src/time-picker.ts#L12)、[`second`](../src/time-picker.ts#L13)
 
-**[`HYTimePickerOpenChangeDetail`](../src/time-picker.ts#L15)**
+**[`HYTimePickerOpenChangeDetail`](../src/time-picker.ts#L16)**
 
-- **属性** [`open`](../src/time-picker.ts#L16)
+- **属性** [`open`](../src/time-picker.ts#L17)
+
+### time-select
+
+[`@haiyue/ui/time-select`](../src/time-select.ts)
+
+**[`HYTimeSelect`](../src/time-select.ts#L8)** · `hy-time-select`
+
+- **属性** [`disabled`](../src/internal/editable-value.ts#L40)、[`disabledTime`](../src/time-select.ts#L37)、[`end`](../src/time-select.ts#L29)、[`form`](../src/internal/editable-value.ts#L46)、[`maxTime`](../src/time-select.ts#L35)、[`minTime`](../src/time-select.ts#L33)、[`name`](../src/internal/editable-value.ts#L38)、[`readOnly`](../src/internal/editable-value.ts#L42)、[`required`](../src/internal/editable-value.ts#L44)、[`start`](../src/time-select.ts#L27)、[`step`](../src/time-select.ts#L31)、[`validationMessage`](../src/internal/editable-value.ts#L48)、[`validity`](../src/internal/editable-value.ts#L47)、[`value`](../src/internal/editable-value.ts#L32)
+- **方法** [`checkValidity`](../src/internal/editable-value.ts#L49)、[`focus`](../src/internal/editable-value.ts#L62)、[`reportValidity`](../src/internal/editable-value.ts#L50)、[`setCustomValidity`](../src/internal/editable-value.ts#L51)
+- **事件** [`value-change`](../src/internal/editable-value.ts#L67)
+- **CSS part** [`select`](../src/time-select.ts#L18)
+- **属性字面量** [`end`](../src/time-select.ts#L9)、[`max-time`](../src/time-select.ts#L9)、[`min-time`](../src/time-select.ts#L9)、[`placeholder`](../src/time-select.ts#L9)、[`start`](../src/time-select.ts#L9)、[`step`](../src/time-select.ts#L9)
 
 ### timeline
 
@@ -3778,70 +3943,71 @@
 
 [`@haiyue/ui/tooltip`](../src/tooltip.ts)
 
-**[`HYTooltip`](../src/tooltip.ts#L37)** · `hy-tooltip`
+**[`HYTooltip`](../src/tooltip.ts#L40)** · `hy-tooltip`
 
-- **属性** [`arrow`](../src/tooltip.ts#L170)、[`delay`](../src/tooltip.ts#L161)、[`label`](../src/tooltip.ts#L144)、[`placement`](../src/tooltip.ts#L153)
-- **属性字面量** [`arrow`](../src/tooltip.ts#L51)、[`delay`](../src/tooltip.ts#L51)、[`disabled`](../src/tooltip.ts#L51)、[`label`](../src/tooltip.ts#L51)、[`no-arrow`](../src/tooltip.ts#L51)、[`placement`](../src/tooltip.ts#L51)
+- **属性** [`arrow`](../src/tooltip.ts#L197)、[`controlled`](../src/tooltip.ts#L175)、[`delay`](../src/tooltip.ts#L188)、[`fallbackPlacements`](../src/tooltip.ts#L183)、[`label`](../src/tooltip.ts#L157)、[`offset`](../src/tooltip.ts#L181)、[`open`](../src/tooltip.ts#L173)、[`placement`](../src/tooltip.ts#L166)、[`triggers`](../src/tooltip.ts#L177)
+- **事件** [`open-change`](../src/tooltip.ts#L235)
+- **属性字面量** [`arrow`](../src/tooltip.ts#L54)、[`controlled`](../src/tooltip.ts#L54)、[`delay`](../src/tooltip.ts#L54)、[`disabled`](../src/tooltip.ts#L54)、[`fallback-placements`](../src/tooltip.ts#L54)、[`label`](../src/tooltip.ts#L54)、[`no-arrow`](../src/tooltip.ts#L54)、[`offset`](../src/tooltip.ts#L54)、[`open`](../src/tooltip.ts#L54)、[`placement`](../src/tooltip.ts#L54)、[`trigger`](../src/tooltip.ts#L54)
 
 ### tour
 
 [`@haiyue/ui/tour`](../src/tour.ts)
 
-**[`HYTour`](../src/tour.ts#L41)** · `hy-tour`
+**[`HYTour`](../src/tour.ts#L49)** · `hy-tour`
 
-- **属性** [`autoScroll`](../src/tour.ts#L116)、[`closeOnEscape`](../src/tour.ts#L114)、[`closeOnMask`](../src/tour.ts#L112)、[`current`](../src/tour.ts#L106)、[`gap`](../src/tour.ts#L118)、[`mask`](../src/tour.ts#L110)、[`open`](../src/tour.ts#L104)、[`placement`](../src/tour.ts#L108)、[`steps`](../src/tour.ts#L102)、[`zIndex`](../src/tour.ts#L120)
-- **方法** [`close`](../src/tour.ts#L128)、[`next`](../src/tour.ts#L124)、[`previous`](../src/tour.ts#L127)、[`start`](../src/tour.ts#L123)
-- **事件** [`tour-change`](../src/tour.ts#L132)、[`tour-close`](../src/tour.ts#L128)、[`tour-finish`](../src/tour.ts#L125)、[`tour-open-change`](../src/tour.ts#L137)
-- **CSS part** [`close`](../src/tour.ts#L90)、[`counter`](../src/tour.ts#L89)、[`description`](../src/tour.ts#L89)、[`highlight`](../src/tour.ts#L87)、[`mask`](../src/tour.ts#L86)、[`next`](../src/tour.ts#L91)、[`popover`](../src/tour.ts#L88)、[`previous`](../src/tour.ts#L91)、[`title`](../src/tour.ts#L89)
-- **属性字面量** [`close-on-escape`](../src/tour.ts#L61)、[`close-on-mask`](../src/tour.ts#L61)、[`current`](../src/tour.ts#L61)、[`gap`](../src/tour.ts#L61)、[`mask`](../src/tour.ts#L61)、[`open`](../src/tour.ts#L61)、[`placement`](../src/tour.ts#L61)、[`scroll-into-view`](../src/tour.ts#L61)、[`steps`](../src/tour.ts#L61)、[`z-index`](../src/tour.ts#L61)
+- **属性** [`autoScroll`](../src/tour.ts#L133)、[`buttonRenderer`](../src/tour.ts#L143)、[`closeOnEscape`](../src/tour.ts#L131)、[`closeOnMask`](../src/tour.ts#L129)、[`current`](../src/tour.ts#L123)、[`gap`](../src/tour.ts#L135)、[`indicatorsRenderer`](../src/tour.ts#L141)、[`mask`](../src/tour.ts#L127)、[`open`](../src/tour.ts#L121)、[`placement`](../src/tour.ts#L125)、[`showStepMarkers`](../src/tour.ts#L139)、[`steps`](../src/tour.ts#L119)、[`zIndex`](../src/tour.ts#L137)
+- **方法** [`close`](../src/tour.ts#L152)、[`next`](../src/tour.ts#L147)、[`previous`](../src/tour.ts#L151)、[`start`](../src/tour.ts#L146)
+- **事件** [`tour-change`](../src/tour.ts#L156)、[`tour-close`](../src/tour.ts#L152)、[`tour-finish`](../src/tour.ts#L149)、[`tour-open-change`](../src/tour.ts#L161)
+- **CSS part** [`close`](../src/tour.ts#L106)、[`counter`](../src/tour.ts#L105)、[`description`](../src/tour.ts#L105)、[`highlight`](../src/tour.ts#L103)、[`markers`](../src/tour.ts#L107)、[`mask`](../src/tour.ts#L102)、[`next`](../src/tour.ts#L108)、[`popover`](../src/tour.ts#L104)、[`previous`](../src/tour.ts#L108)、[`step-marker`](../src/tour.ts#L176)、[`title`](../src/tour.ts#L105)
+- **属性字面量** [`close-on-escape`](../src/tour.ts#L72)、[`close-on-mask`](../src/tour.ts#L72)、[`current`](../src/tour.ts#L72)、[`gap`](../src/tour.ts#L72)、[`mask`](../src/tour.ts#L72)、[`open`](../src/tour.ts#L72)、[`placement`](../src/tour.ts#L72)、[`scroll-into-view`](../src/tour.ts#L72)、[`show-step-markers`](../src/tour.ts#L72)、[`steps`](../src/tour.ts#L72)、[`z-index`](../src/tour.ts#L72)
 
 **[`HYTourStep`](../src/tour.ts#L7)**
 
-- **属性** [`target`](../src/tour.ts#L8)、[`title`](../src/tour.ts#L9)、[`description`](../src/tour.ts#L10)、[`placement`](../src/tour.ts#L11)、[`nextText`](../src/tour.ts#L12)、[`previousText`](../src/tour.ts#L13)、[`mask`](../src/tour.ts#L14)
+- **属性** [`target`](../src/tour.ts#L8)、[`title`](../src/tour.ts#L9)、[`description`](../src/tour.ts#L10)、[`placement`](../src/tour.ts#L11)、[`nextText`](../src/tour.ts#L12)、[`previousText`](../src/tour.ts#L13)、[`nextDisabled`](../src/tour.ts#L14)、[`previousDisabled`](../src/tour.ts#L15)、[`marker`](../src/tour.ts#L16)、[`mask`](../src/tour.ts#L17)
 
-**[`HYTourChangeDetail`](../src/tour.ts#L17)**
+**[`HYTourChangeDetail`](../src/tour.ts#L20)**
 
-- **属性** [`current`](../src/tour.ts#L17)、[`previous`](../src/tour.ts#L17)、[`step`](../src/tour.ts#L17)
+- **属性** [`current`](../src/tour.ts#L20)、[`previous`](../src/tour.ts#L20)、[`step`](../src/tour.ts#L20)
 
-**[`HYTourCloseDetail`](../src/tour.ts#L18)**
+**[`HYTourCloseDetail`](../src/tour.ts#L21)**
 
-- **属性** [`current`](../src/tour.ts#L18)、[`reason`](../src/tour.ts#L18)
+- **属性** [`current`](../src/tour.ts#L21)、[`reason`](../src/tour.ts#L21)
 
-**[`HYTourOpenChangeDetail`](../src/tour.ts#L19)**
+**[`HYTourOpenChangeDetail`](../src/tour.ts#L22)**
 
-- **属性** [`open`](../src/tour.ts#L19)
+- **属性** [`open`](../src/tour.ts#L22)
 
-**[`HYTourFinishDetail`](../src/tour.ts#L20)**
+**[`HYTourFinishDetail`](../src/tour.ts#L23)**
 
-- **属性** [`current`](../src/tour.ts#L20)、[`step`](../src/tour.ts#L20)
+- **属性** [`current`](../src/tour.ts#L23)、[`step`](../src/tour.ts#L23)
 
 ### transfer
 
 [`@haiyue/ui/transfer`](../src/transfer.ts)
 
-**[`HYTransfer`](../src/transfer.ts#L29)** · `hy-transfer`
+**[`HYTransfer`](../src/transfer.ts#L35)** · `hy-transfer`
 
-- **属性** [`checkedKeys`](../src/transfer.ts#L80)、[`disabled`](../src/internal/editable-value.ts#L40)、[`filterMethod`](../src/transfer.ts#L89)、[`form`](../src/internal/editable-value.ts#L46)、[`name`](../src/internal/editable-value.ts#L38)、[`options`](../src/transfer.ts#L67)、[`readOnly`](../src/internal/editable-value.ts#L42)、[`renderItem`](../src/transfer.ts#L91)、[`required`](../src/internal/editable-value.ts#L44)、[`searchable`](../src/transfer.ts#L87)、[`targetOrder`](../src/transfer.ts#L75)、[`validationMessage`](../src/internal/editable-value.ts#L48)、[`validity`](../src/internal/editable-value.ts#L47)、[`value`](../src/internal/editable-value.ts#L32)、[`values`](../src/transfer.ts#L73)
-- **方法** [`checkValidity`](../src/internal/editable-value.ts#L49)、[`focus`](../src/transfer.ts#L95)、[`reportValidity`](../src/internal/editable-value.ts#L50)、[`setCustomValidity`](../src/internal/editable-value.ts#L51)
-- **事件** [`checked-change`](../src/transfer.ts#L139)、[`value-change`](../src/internal/editable-value.ts#L67)
-- **CSS part** [`footer`](../src/transfer.ts#L110)、[`item`](../src/transfer.ts#L178)、[`list`](../src/transfer.ts#L108)、[`move-to-source`](../src/transfer.ts#L60)、[`move-to-target`](../src/transfer.ts#L59)、[`search`](../src/transfer.ts#L105)、[`source`](../src/transfer.ts#L55)、[`status`](../src/transfer.ts#L109)、[`target`](../src/transfer.ts#L56)
-- **属性字面量** [`searchable`](../src/transfer.ts#L30)、[`source-label`](../src/transfer.ts#L30)、[`target-label`](../src/transfer.ts#L30)、[`target-order`](../src/transfer.ts#L30)
+- **属性** [`checkedKeys`](../src/transfer.ts#L86)、[`disabled`](../src/internal/editable-value.ts#L40)、[`filterMethod`](../src/transfer.ts#L99)、[`form`](../src/internal/editable-value.ts#L46)、[`name`](../src/internal/editable-value.ts#L38)、[`oneWay`](../src/transfer.ts#L94)、[`options`](../src/transfer.ts#L73)、[`pageSize`](../src/transfer.ts#L96)、[`readOnly`](../src/internal/editable-value.ts#L42)、[`renderItem`](../src/transfer.ts#L101)、[`required`](../src/internal/editable-value.ts#L44)、[`searchable`](../src/transfer.ts#L93)、[`targetOrder`](../src/transfer.ts#L81)、[`validationMessage`](../src/internal/editable-value.ts#L48)、[`validity`](../src/internal/editable-value.ts#L47)、[`value`](../src/internal/editable-value.ts#L32)、[`values`](../src/transfer.ts#L79)
+- **方法** [`checkValidity`](../src/internal/editable-value.ts#L49)、[`focus`](../src/transfer.ts#L105)、[`reportValidity`](../src/internal/editable-value.ts#L50)、[`setCustomValidity`](../src/internal/editable-value.ts#L51)
+- **事件** [`checked-change`](../src/transfer.ts#L156)、[`value-change`](../src/internal/editable-value.ts#L67)
+- **CSS part** [`footer`](../src/transfer.ts#L125)、[`item`](../src/transfer.ts#L208)、[`list`](../src/transfer.ts#L118)、[`move-to-source`](../src/transfer.ts#L66)、[`move-to-target`](../src/transfer.ts#L65)、[`pagination`](../src/transfer.ts#L120)、[`remove-item`](../src/transfer.ts#L225)、[`search`](../src/transfer.ts#L115)、[`source`](../src/transfer.ts#L61)、[`status`](../src/transfer.ts#L119)、[`target`](../src/transfer.ts#L62)
+- **属性字面量** [`one-way`](../src/transfer.ts#L36)、[`page-size`](../src/transfer.ts#L36)、[`searchable`](../src/transfer.ts#L36)、[`source-label`](../src/transfer.ts#L36)、[`target-label`](../src/transfer.ts#L36)、[`target-order`](../src/transfer.ts#L36)
 
-**[`HYTransferOption`](../src/transfer.ts#L4)**
+**[`HYTransferOption`](../src/transfer.ts#L5)**
 
-- **属性** [`value`](../src/transfer.ts#L5)、[`label`](../src/transfer.ts#L6)、[`disabled`](../src/transfer.ts#L7)
+- **属性** [`value`](../src/transfer.ts#L6)、[`label`](../src/transfer.ts#L7)、[`disabled`](../src/transfer.ts#L8)
 
-**[`HYTransferChangeDetail`](../src/transfer.ts#L9)**
+**[`HYTransferChangeDetail`](../src/transfer.ts#L10)**
 
-- **属性** [`value`](../src/transfer.ts#L9)
+- **属性** [`value`](../src/transfer.ts#L10)
 
-**[`HYTransferCheckedKeys`](../src/transfer.ts#L12)**
+**[`HYTransferCheckedKeys`](../src/transfer.ts#L13)**
 
-- **属性** [`source`](../src/transfer.ts#L13)、[`target`](../src/transfer.ts#L14)
+- **属性** [`source`](../src/transfer.ts#L14)、[`target`](../src/transfer.ts#L15)
 
-**[`HYTransferCheckedChangeDetail`](../src/transfer.ts#L16)**
+**[`HYTransferCheckedChangeDetail`](../src/transfer.ts#L17)**
 
-- **属性** [`side`](../src/transfer.ts#L16)、[`source`](../src/transfer.ts#L13)、[`target`](../src/transfer.ts#L14)
+- **属性** [`side`](../src/transfer.ts#L17)、[`source`](../src/transfer.ts#L14)、[`target`](../src/transfer.ts#L15)
 
 ### tree
 
@@ -3849,16 +4015,17 @@
 
 **[`HYTreeNode`](../src/tree-node.ts#L3)** · `hy-tree-node`
 
-- **属性** [`node`](../src/tree-node.ts#L56)
+- **属性** [`node`](../src/tree-node.ts#L59)
+- **插槽** [`icon`](../src/tree-node.ts#L44)、[`title`](../src/tree-node.ts#L45)
 - **属性字面量** [`icon`](../src/tree-node.ts#L8)、[`label`](../src/tree-node.ts#L8)、[`selected`](../src/tree-node.ts#L8)
 
-**[`HYTree`](../src/tree.ts#L71)** · `hy-tree`
+**[`HYTree`](../src/tree.ts#L82)** · `hy-tree`
 
-- **属性** [`allowDrag`](../src/tree.ts#L304)、[`animated`](../src/tree.ts#L313)、[`animationDuration`](../src/tree.ts#L315)、[`arrowAnimated`](../src/tree.ts#L317)、[`arrowAnimationDuration`](../src/tree.ts#L319)、[`canDrag`](../src/tree.ts#L95)、[`canDrop`](../src/tree.ts#L96)、[`checkable`](../src/tree.ts#L327)、[`checkedKeys`](../src/tree.ts#L331)、[`checkLinked`](../src/tree.ts#L329)、[`data`](../src/tree.ts#L265)、[`filterOption`](../src/tree.ts#L338)、[`filterText`](../src/tree.ts#L326)、[`halfCheckedKeys`](../src/tree.ts#L333)、[`loadChildren`](../src/tree.ts#L278)、[`selectedId`](../src/tree.ts#L287)、[`selectedIds`](../src/tree.ts#L295)
-- **方法** [`collapse`](../src/tree.ts#L361)、[`copySelection`](../src/tree.ts#L383)、[`cutSelection`](../src/tree.ts#L395)、[`deleteSelection`](../src/tree.ts#L391)、[`expand`](../src/tree.ts#L352)、[`pasteClipboard`](../src/tree.ts#L387)、[`reveal`](../src/tree.ts#L372)、[`toggle`](../src/tree.ts#L367)、[`updateData`](../src/tree.ts#L322)
-- **事件** [`check-change`](../src/tree.ts#L1022)、[`data-change`](../src/tree.ts#L1117)、[`load-error`](../src/tree.ts#L1054)、[`node-context-menu`](../src/tree.ts#L744)、[`selection-change`](../src/tree.ts#L643)
-- **CSS part** [`checkbox`](../src/tree.ts#L534)
-- **属性字面量** [`allow-drag`](../src/tree.ts#L103)、[`animated`](../src/tree.ts#L104)、[`animation-duration`](../src/tree.ts#L104)、[`arrow-animated`](../src/tree.ts#L104)、[`arrow-animation-duration`](../src/tree.ts#L104)、[`check-linked`](../src/tree.ts#L103)、[`checkable`](../src/tree.ts#L103)、[`data`](../src/tree.ts#L103)、[`filter-text`](../src/tree.ts#L103)、[`selected-id`](../src/tree.ts#L103)、[`selected-ids`](../src/tree.ts#L103)
+- **属性** [`allowDrag`](../src/tree.ts#L368)、[`animated`](../src/tree.ts#L377)、[`animationDuration`](../src/tree.ts#L379)、[`arrowAnimated`](../src/tree.ts#L381)、[`arrowAnimationDuration`](../src/tree.ts#L383)、[`canDrag`](../src/tree.ts#L108)、[`canDrop`](../src/tree.ts#L109)、[`checkable`](../src/tree.ts#L391)、[`checkedKeys`](../src/tree.ts#L395)、[`checkLinked`](../src/tree.ts#L393)、[`data`](../src/tree.ts#L281)、[`defaultExpandedKeys`](../src/tree.ts#L302)、[`expandedKeys`](../src/tree.ts#L297)、[`filterOption`](../src/tree.ts#L402)、[`filterText`](../src/tree.ts#L390)、[`halfCheckedKeys`](../src/tree.ts#L397)、[`loadChildren`](../src/tree.ts#L342)、[`renderIcon`](../src/tree.ts#L287)、[`renderNode`](../src/tree.ts#L289)、[`renderTitle`](../src/tree.ts#L285)、[`selectedId`](../src/tree.ts#L351)、[`selectedIds`](../src/tree.ts#L359)
+- **方法** [`collapse`](../src/tree.ts#L427)、[`collapseAll`](../src/tree.ts#L315)、[`copySelection`](../src/tree.ts#L450)、[`cutSelection`](../src/tree.ts#L462)、[`deleteSelection`](../src/tree.ts#L458)、[`expand`](../src/tree.ts#L416)、[`expandAll`](../src/tree.ts#L312)、[`pasteClipboard`](../src/tree.ts#L454)、[`reveal`](../src/tree.ts#L439)、[`toggle`](../src/tree.ts#L434)、[`updateData`](../src/tree.ts#L386)
+- **事件** [`check-change`](../src/tree.ts#L1123)、[`data-change`](../src/tree.ts#L1218)、[`expand-change`](../src/tree.ts#L330)、[`load-error`](../src/tree.ts#L1155)、[`node-context-menu`](../src/tree.ts#L845)、[`selection-change`](../src/tree.ts#L744)
+- **CSS part** [`checkbox`](../src/tree.ts#L609)
+- **属性字面量** [`allow-drag`](../src/tree.ts#L119)、[`animated`](../src/tree.ts#L120)、[`animation-duration`](../src/tree.ts#L120)、[`arrow-animated`](../src/tree.ts#L120)、[`arrow-animation-duration`](../src/tree.ts#L120)、[`check-linked`](../src/tree.ts#L119)、[`checkable`](../src/tree.ts#L119)、[`data`](../src/tree.ts#L119)、[`filter-text`](../src/tree.ts#L119)、[`selected-id`](../src/tree.ts#L119)、[`selected-ids`](../src/tree.ts#L119)
 
 **[`HYTreeDataChangeDetail`](../src/tree-types.ts#L22)**
 
@@ -3876,62 +4043,86 @@
 
 - **属性** [`selectedId`](../src/tree-types.ts#L16)、[`node`](../src/tree-types.ts#L17)、[`selectedIds`](../src/tree-types.ts#L18)、[`nodes`](../src/tree-types.ts#L19)
 
+**[`HYTreeRenderContext`](../src/tree.ts#L24)**
+
+- **属性** [`node`](../src/tree.ts#L25)、[`depth`](../src/tree.ts#L26)、[`expanded`](../src/tree.ts#L27)、[`selected`](../src/tree.ts#L28)、[`hasChildren`](../src/tree.ts#L29)
+
+**[`HYTreeExpandDetail`](../src/tree.ts#L32)**
+
+- **属性** [`expandedKeys`](../src/tree.ts#L32)、[`id`](../src/tree.ts#L32)
+
 ### tree-select
 
 [`@haiyue/ui/tree-select`](../src/tree-select.ts)
 
-**[`HYTreeSelect`](../src/tree-select.ts#L13)** · `hy-tree-select`
+**[`HYTreeSelect`](../src/tree-select.ts#L25)** · `hy-tree-select`
 
-- **属性** [`checkLinked`](../src/tree-select.ts#L160)、[`clearable`](../src/tree-select.ts#L170)、[`disabled`](../src/tree-select.ts#L164)、[`expandedKeys`](../src/tree-select.ts#L176)、[`filterOption`](../src/tree-select.ts#L117)、[`form`](../src/tree-select.ts#L180)、[`loadChildren`](../src/tree-select.ts#L162)、[`loading`](../src/tree-select.ts#L172)、[`multiple`](../src/tree-select.ts#L148)、[`open`](../src/tree-select.ts#L174)、[`options`](../src/tree-select.ts#L115)、[`placeholder`](../src/tree-select.ts#L178)、[`readOnly`](../src/tree-select.ts#L166)、[`renderSelectedLabel`](../src/tree-select.ts#L154)、[`renderTag`](../src/tree-select.ts#L152)、[`searchable`](../src/tree-select.ts#L168)、[`searchDebounce`](../src/tree-select.ts#L119)、[`searchProvider`](../src/tree-select.ts#L121)、[`tokenSeparators`](../src/tree-select.ts#L156)、[`validationMessage`](../src/tree-select.ts#L182)、[`validity`](../src/tree-select.ts#L181)、[`value`](../src/tree-select.ts#L146)、[`values`](../src/tree-select.ts#L131)、[`visibleTagCount`](../src/tree-select.ts#L149)
-- **方法** [`blur`](../src/tree-select.ts#L190)、[`checkValidity`](../src/tree-select.ts#L183)、[`focus`](../src/tree-select.ts#L189)、[`reportValidity`](../src/tree-select.ts#L184)、[`retrySearch`](../src/tree-select.ts#L130)、[`setCustomValidity`](../src/tree-select.ts#L185)
-- **事件** [`change`](../src/tree-select.ts#L354)、[`clear`](../src/tree-select.ts#L99)、[`expand-change`](../src/tree-select.ts#L401)、[`load-error`](../src/tree-select.ts#L429)、[`open-change`](../src/tree-select.ts#L305)、[`search`](../src/tree-select.ts#L322)、[`search-error`](../src/tree-select.ts#L333)、[`value-change`](../src/tree-select.ts#L353)
-- **插槽** [`popup-footer`](../src/tree-select.ts#L63)
-- **CSS part** [`clear`](../src/tree-select.ts#L60)、[`control`](../src/tree-select.ts#L58)、[`input`](../src/tree-select.ts#L59)、[`option`](../src/tree-select.ts#L205)、[`panel`](../src/tree-select.ts#L61)、[`popup-footer`](../src/tree-select.ts#L63)、[`status`](../src/tree-select.ts#L62)、[`tag`](../src/tree-select.ts#L238)、[`tags`](../src/tree-select.ts#L58)、[`toggle`](../src/tree-select.ts#L206)、[`tree`](../src/tree-select.ts#L61)
-- **属性字面量** [`aria-label`](../src/tree-select.ts#L47)、[`check-linked`](../src/tree-select.ts#L47)、[`clearable`](../src/tree-select.ts#L47)、[`disabled`](../src/tree-select.ts#L47)、[`expanded-keys`](../src/tree-select.ts#L47)、[`loading`](../src/tree-select.ts#L47)、[`multiple`](../src/tree-select.ts#L47)、[`name`](../src/tree-select.ts#L47)、[`not-found-content`](../src/tree-select.ts#L47)、[`open`](../src/tree-select.ts#L47)、[`options`](../src/tree-select.ts#L47)、[`placeholder`](../src/tree-select.ts#L47)、[`readonly`](../src/tree-select.ts#L47)、[`required`](../src/tree-select.ts#L47)、[`searchable`](../src/tree-select.ts#L47)、[`value`](../src/tree-select.ts#L47)、[`visible-tag-count`](../src/tree-select.ts#L47)
+- **属性** [`checkLinked`](../src/tree-select.ts#L183)、[`clearable`](../src/tree-select.ts#L193)、[`disabled`](../src/tree-select.ts#L187)、[`expandedKeys`](../src/tree-select.ts#L199)、[`filterOption`](../src/tree-select.ts#L140)、[`form`](../src/tree-select.ts#L220)、[`loadChildren`](../src/tree-select.ts#L185)、[`loading`](../src/tree-select.ts#L195)、[`multiple`](../src/tree-select.ts#L171)、[`open`](../src/tree-select.ts#L197)、[`options`](../src/tree-select.ts#L138)、[`placeholder`](../src/tree-select.ts#L218)、[`readOnly`](../src/tree-select.ts#L189)、[`renderSelectedLabel`](../src/tree-select.ts#L177)、[`renderTag`](../src/tree-select.ts#L175)、[`searchable`](../src/tree-select.ts#L191)、[`searchDebounce`](../src/tree-select.ts#L142)、[`searchProvider`](../src/tree-select.ts#L144)、[`tokenSeparators`](../src/tree-select.ts#L179)、[`validationMessage`](../src/tree-select.ts#L222)、[`validity`](../src/tree-select.ts#L221)、[`value`](../src/tree-select.ts#L169)、[`values`](../src/tree-select.ts#L154)、[`virtual`](../src/tree-select.ts#L200)、[`visibleTagCount`](../src/tree-select.ts#L172)
+- **方法** [`blur`](../src/tree-select.ts#L230)、[`checkValidity`](../src/tree-select.ts#L223)、[`focus`](../src/tree-select.ts#L229)、[`reportValidity`](../src/tree-select.ts#L224)、[`retrySearch`](../src/tree-select.ts#L153)、[`reveal`](../src/tree-select.ts#L202)、[`setCustomValidity`](../src/tree-select.ts#L225)
+- **事件** [`change`](../src/tree-select.ts#L466)、[`clear`](../src/tree-select.ts#L122)、[`expand-change`](../src/tree-select.ts#L513)、[`load-error`](../src/tree-select.ts#L541)、[`open-change`](../src/tree-select.ts#L417)、[`search`](../src/tree-select.ts#L434)、[`search-error`](../src/tree-select.ts#L445)、[`value-change`](../src/tree-select.ts#L465)
+- **插槽** [`popup-footer`](../src/tree-select.ts#L86)
+- **CSS part** [`clear`](../src/tree-select.ts#L81)、[`control`](../src/tree-select.ts#L79)、[`input`](../src/tree-select.ts#L80)、[`option`](../src/tree-select.ts#L258)、[`panel`](../src/tree-select.ts#L82)、[`popup-footer`](../src/tree-select.ts#L86)、[`status`](../src/tree-select.ts#L85)、[`tag`](../src/tree-select.ts#L311)、[`tags`](../src/tree-select.ts#L79)、[`toggle`](../src/tree-select.ts#L262)、[`tree`](../src/tree-select.ts#L82)
+- **属性字面量** [`aria-label`](../src/tree-select.ts#L66)、[`check-linked`](../src/tree-select.ts#L66)、[`clearable`](../src/tree-select.ts#L66)、[`disabled`](../src/tree-select.ts#L66)、[`expanded-keys`](../src/tree-select.ts#L66)、[`loading`](../src/tree-select.ts#L66)、[`multiple`](../src/tree-select.ts#L66)、[`name`](../src/tree-select.ts#L66)、[`not-found-content`](../src/tree-select.ts#L66)、[`open`](../src/tree-select.ts#L66)、[`options`](../src/tree-select.ts#L66)、[`placeholder`](../src/tree-select.ts#L66)、[`readonly`](../src/tree-select.ts#L66)、[`required`](../src/tree-select.ts#L66)、[`searchable`](../src/tree-select.ts#L66)、[`value`](../src/tree-select.ts#L66)、[`virtual`](../src/tree-select.ts#L66)、[`visible-tag-count`](../src/tree-select.ts#L66)
 
-**[`HYTreeSelectOption`](../src/tree-select.ts#L5)**
+**[`HYTreeSelectOption`](../src/tree-select.ts#L6)**
 
-- **属性** [`value`](../src/tree-select.ts#L5)、[`label`](../src/tree-select.ts#L5)、[`disabled`](../src/tree-select.ts#L5)、[`selectable`](../src/tree-select.ts#L5)、[`expanded`](../src/tree-select.ts#L5)、[`hasChildren`](../src/tree-select.ts#L5)、[`children`](../src/tree-select.ts#L5)
+- **属性** [`value`](../src/tree-select.ts#L6)、[`label`](../src/tree-select.ts#L6)、[`disabled`](../src/tree-select.ts#L6)、[`selectable`](../src/tree-select.ts#L6)、[`expanded`](../src/tree-select.ts#L6)、[`hasChildren`](../src/tree-select.ts#L6)、[`children`](../src/tree-select.ts#L6)
 
-**[`HYTreeSelectChangeDetail`](../src/tree-select.ts#L8)**
+**[`HYTreeSelectChangeDetail`](../src/tree-select.ts#L9)**
 
-- **属性** [`value`](../src/tree-select.ts#L8)、[`values`](../src/tree-select.ts#L8)、[`options`](../src/tree-select.ts#L8)
+- **属性** [`value`](../src/tree-select.ts#L9)、[`values`](../src/tree-select.ts#L9)、[`options`](../src/tree-select.ts#L9)
 
-**[`HYTreeSelectExpandDetail`](../src/tree-select.ts#L9)**
+**[`HYTreeSelectExpandDetail`](../src/tree-select.ts#L10)**
 
-- **属性** [`expandedKeys`](../src/tree-select.ts#L9)
+- **属性** [`expandedKeys`](../src/tree-select.ts#L10)
+
+### typography
+
+[`@haiyue/ui/typography`](../src/typography.ts)
+
+**[`HYTypography`](../src/typography.ts#L7)** · `hy-typography`
+
+- **属性** [`as`](../src/typography.ts#L83)、[`copyable`](../src/typography.ts#L89)、[`editable`](../src/typography.ts#L87)、[`expanded`](../src/typography.ts#L91)、[`lines`](../src/typography.ts#L85)、[`value`](../src/typography.ts#L58)
+- **方法** [`beginEdit`](../src/typography.ts#L93)、[`cancelEdit`](../src/typography.ts#L106)、[`commitEdit`](../src/typography.ts#L98)、[`copy`](../src/typography.ts#L107)
+- **事件** [`before-edit-commit`](../src/typography.ts#L101)、[`copy-error`](../src/typography.ts#L117)、[`copy-success`](../src/typography.ts#L113)、[`edit-change`](../src/typography.ts#L103)、[`expand-change`](../src/typography.ts#L46)
+- **CSS part** [`actions`](../src/typography.ts#L38)、[`editor`](../src/typography.ts#L36)、[`text`](../src/typography.ts#L124)
+- **属性字面量** [`as`](../src/typography.ts#L8)、[`copyable`](../src/typography.ts#L8)、[`editable`](../src/typography.ts#L8)、[`expanded`](../src/typography.ts#L8)、[`lines`](../src/typography.ts#L8)、[`tone`](../src/typography.ts#L8)、[`value`](../src/typography.ts#L8)
+
+**[`HYTypographyEditDetail`](../src/typography.ts#L5)**
+
+- **属性** [`value`](../src/typography.ts#L5)、[`previous`](../src/typography.ts#L5)
 
 ### upload
 
 [`@haiyue/ui/upload`](../src/upload.ts)
 
-**[`HYUpload`](../src/upload.ts#L28)** · `hy-upload`
+**[`HYUpload`](../src/upload.ts#L30)** · `hy-upload`
 
-- **属性** [`accept`](../src/upload.ts#L130)、[`autoUpload`](../src/upload.ts#L142)、[`beforeUpload`](../src/upload.ts#L126)、[`disabled`](../src/upload.ts#L134)、[`drag`](../src/upload.ts#L136)、[`fileList`](../src/upload.ts#L116)、[`files`](../src/upload.ts#L123)、[`form`](../src/upload.ts#L167)、[`listType`](../src/upload.ts#L148)、[`maxConcurrent`](../src/upload.ts#L144)、[`maxCount`](../src/upload.ts#L138)、[`maxSize`](../src/upload.ts#L140)、[`multiple`](../src/upload.ts#L132)、[`name`](../src/upload.ts#L128)、[`renderFile`](../src/upload.ts#L153)、[`request`](../src/upload.ts#L124)、[`showFileList`](../src/upload.ts#L146)、[`validationMessage`](../src/upload.ts#L169)、[`validity`](../src/upload.ts#L168)
-- **方法** [`abort`](../src/upload.ts#L209)、[`checkValidity`](../src/upload.ts#L170)、[`focus`](../src/upload.ts#L174)、[`openFileDialog`](../src/upload.ts#L175)、[`previewFile`](../src/upload.ts#L155)、[`removeFile`](../src/upload.ts#L250)、[`reportValidity`](../src/upload.ts#L171)、[`selectFiles`](../src/upload.ts#L177)、[`upload`](../src/upload.ts#L200)
-- **事件** [`change`](../src/upload.ts#L276)、[`file-preview`](../src/upload.ts#L157)、[`file-reject`](../src/upload.ts#L278)、[`file-remove`](../src/upload.ts#L253)、[`file-render-error`](../src/upload.ts#L343)、[`upload-change`](../src/upload.ts#L277)
-- **CSS part** [`dropzone`](../src/upload.ts#L84)、[`file`](../src/upload.ts#L294)、[`file-name`](../src/upload.ts#L294)、[`file-presentation`](../src/upload.ts#L299)、[`file-preview`](../src/upload.ts#L300)、[`file-status`](../src/upload.ts#L295)、[`file-thumbnail`](../src/upload.ts#L301)、[`input`](../src/upload.ts#L83)、[`list`](../src/upload.ts#L85)、[`message`](../src/upload.ts#L86)、[`progress`](../src/upload.ts#L296)、[`remove`](../src/upload.ts#L297)、[`retry`](../src/upload.ts#L298)、[`trigger`](../src/upload.ts#L84)
-- **属性字面量** [`accept`](../src/upload.ts#L59)、[`aria-label`](../src/upload.ts#L59)、[`auto-upload`](../src/upload.ts#L59)、[`disabled`](../src/upload.ts#L59)、[`drag`](../src/upload.ts#L59)、[`label`](../src/upload.ts#L59)、[`list-type`](../src/upload.ts#L59)、[`max-concurrent`](../src/upload.ts#L59)、[`max-count`](../src/upload.ts#L59)、[`max-size`](../src/upload.ts#L59)、[`multiple`](../src/upload.ts#L59)、[`name`](../src/upload.ts#L59)、[`required`](../src/upload.ts#L59)、[`show-file-list`](../src/upload.ts#L59)
+- **属性** [`accept`](../src/upload.ts#L140)、[`autoUpload`](../src/upload.ts#L156)、[`beforeRemove`](../src/upload.ts#L136)、[`beforeUpload`](../src/upload.ts#L134)、[`directory`](../src/upload.ts#L148)、[`disabled`](../src/upload.ts#L144)、[`drag`](../src/upload.ts#L146)、[`fileList`](../src/upload.ts#L123)、[`files`](../src/upload.ts#L131)、[`form`](../src/upload.ts#L181)、[`listType`](../src/upload.ts#L162)、[`maxConcurrent`](../src/upload.ts#L158)、[`maxCount`](../src/upload.ts#L152)、[`maxSize`](../src/upload.ts#L154)、[`multiple`](../src/upload.ts#L142)、[`name`](../src/upload.ts#L138)、[`pastable`](../src/upload.ts#L150)、[`renderFile`](../src/upload.ts#L167)、[`request`](../src/upload.ts#L132)、[`showFileList`](../src/upload.ts#L160)、[`validationMessage`](../src/upload.ts#L183)、[`validity`](../src/upload.ts#L182)
+- **方法** [`abort`](../src/upload.ts#L282)、[`checkValidity`](../src/upload.ts#L184)、[`focus`](../src/upload.ts#L188)、[`openFileDialog`](../src/upload.ts#L189)、[`previewFile`](../src/upload.ts#L169)、[`removeFile`](../src/upload.ts#L347)、[`reportValidity`](../src/upload.ts#L185)、[`requestRemoveFile`](../src/upload.ts#L323)、[`selectFiles`](../src/upload.ts#L246)、[`upload`](../src/upload.ts#L273)
+- **事件** [`change`](../src/upload.ts#L374)、[`directory-error`](../src/upload.ts#L231)、[`file-preview`](../src/upload.ts#L171)、[`file-reject`](../src/upload.ts#L376)、[`file-remove`](../src/upload.ts#L350)、[`file-remove-error`](../src/upload.ts#L334)、[`file-render-error`](../src/upload.ts#L442)、[`upload-change`](../src/upload.ts#L375)
+- **CSS part** [`dropzone`](../src/upload.ts#L88)、[`file`](../src/upload.ts#L393)、[`file-name`](../src/upload.ts#L393)、[`file-presentation`](../src/upload.ts#L398)、[`file-preview`](../src/upload.ts#L399)、[`file-status`](../src/upload.ts#L394)、[`file-thumbnail`](../src/upload.ts#L400)、[`input`](../src/upload.ts#L87)、[`list`](../src/upload.ts#L89)、[`message`](../src/upload.ts#L90)、[`progress`](../src/upload.ts#L395)、[`remove`](../src/upload.ts#L396)、[`retry`](../src/upload.ts#L397)、[`trigger`](../src/upload.ts#L88)
+- **属性字面量** [`accept`](../src/upload.ts#L63)、[`aria-label`](../src/upload.ts#L63)、[`auto-upload`](../src/upload.ts#L63)、[`directory`](../src/upload.ts#L63)、[`disabled`](../src/upload.ts#L63)、[`drag`](../src/upload.ts#L63)、[`label`](../src/upload.ts#L63)、[`list-type`](../src/upload.ts#L63)、[`max-concurrent`](../src/upload.ts#L63)、[`max-count`](../src/upload.ts#L63)、[`max-size`](../src/upload.ts#L63)、[`multiple`](../src/upload.ts#L63)、[`name`](../src/upload.ts#L63)、[`pastable`](../src/upload.ts#L63)、[`required`](../src/upload.ts#L63)、[`show-file-list`](../src/upload.ts#L63)
 
 **[`HYUploadFile`](../src/upload.ts#L7)**
 
-- **属性** [`uid`](../src/upload.ts#L8)、[`name`](../src/upload.ts#L9)、[`status`](../src/upload.ts#L10)、[`percent`](../src/upload.ts#L11)、[`size`](../src/upload.ts#L12)、[`type`](../src/upload.ts#L13)、[`file`](../src/upload.ts#L14)、[`response`](../src/upload.ts#L15)、[`error`](../src/upload.ts#L16)、[`url`](../src/upload.ts#L17)、[`thumbnailUrl`](../src/upload.ts#L18)
+- **属性** [`uid`](../src/upload.ts#L8)、[`name`](../src/upload.ts#L9)、[`status`](../src/upload.ts#L10)、[`percent`](../src/upload.ts#L11)、[`size`](../src/upload.ts#L12)、[`type`](../src/upload.ts#L13)、[`file`](../src/upload.ts#L14)、[`relativePath`](../src/upload.ts#L15)、[`response`](../src/upload.ts#L16)、[`error`](../src/upload.ts#L17)、[`url`](../src/upload.ts#L18)、[`thumbnailUrl`](../src/upload.ts#L19)
 
-**[`HYUploadChangeDetail`](../src/upload.ts#L20)**
+**[`HYUploadChangeDetail`](../src/upload.ts#L21)**
 
-- **属性** [`file`](../src/upload.ts#L20)、[`fileList`](../src/upload.ts#L20)、[`reason`](../src/upload.ts#L20)
+- **属性** [`file`](../src/upload.ts#L21)、[`fileList`](../src/upload.ts#L21)、[`reason`](../src/upload.ts#L21)
 
-**[`HYUploadRejectDetail`](../src/upload.ts#L21)**
+**[`HYUploadRejectDetail`](../src/upload.ts#L22)**
 
-- **属性** [`file`](../src/upload.ts#L21)、[`reason`](../src/upload.ts#L21)、[`message`](../src/upload.ts#L21)
+- **属性** [`file`](../src/upload.ts#L22)、[`reason`](../src/upload.ts#L22)、[`message`](../src/upload.ts#L22)
 
-**[`HYUploadRemoveDetail`](../src/upload.ts#L22)**
+**[`HYUploadRemoveDetail`](../src/upload.ts#L23)**
 
-- **属性** [`file`](../src/upload.ts#L22)
+- **属性** [`file`](../src/upload.ts#L23)
 
-**[`HYUploadRequestOptions`](../src/upload.ts#L23)**
+**[`HYUploadRequestOptions`](../src/upload.ts#L24)**
 
-- **属性** [`file`](../src/upload.ts#L23)、[`signal`](../src/upload.ts#L23)、[`onProgress`](../src/upload.ts#L23)
+- **属性** [`file`](../src/upload.ts#L24)、[`relativePath`](../src/upload.ts#L24)、[`signal`](../src/upload.ts#L24)、[`onProgress`](../src/upload.ts#L24)
 
 ### virtual-keyboard
 

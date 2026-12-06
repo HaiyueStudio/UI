@@ -1,5 +1,7 @@
 import { hyText, watchLocale } from './locale.js';
 import { focusableElements, focusedElement } from './focus.js';
+import { dragTargetAllowed, HYPointerDrag } from './pointer-drag.js';
+import { finiteNumber } from './numbers.js';
 export type HYModalCloseReason = 'ok' | 'cancel' | 'close-button' | 'mask' | 'escape' | 'programmatic';
 export interface HYModalActionDetail { readonly reason: Exclude<HYModalCloseReason, 'programmatic'>; }
 export interface HYModalCloseDetail { readonly reason: HYModalCloseReason | string; }
@@ -27,9 +29,12 @@ export class HYModal extends HTMLElement {
   private _session = 0;
   private _closeReason: HYModalCloseDetail['reason'] = 'programmatic';
   private _pointerDownOutside = false;
+  private readonly _drag = new HYPointerDrag();
+  private _dragX = 0;
+  private _dragY = 0;
 
   static get observedAttributes(): string[] {
-    return ['open', 'heading', 'width', 'centered', 'closable', 'mask-closable', 'keyboard', 'confirm-loading', 'confirm-disabled', 'ok-text', 'cancel-text', 'show-footer', 'controlled', 'destroy-on-hidden', 'aria-label'];
+    return ['open', 'heading', 'width', 'centered', 'closable', 'mask-closable', 'keyboard', 'confirm-loading', 'confirm-disabled', 'ok-text', 'cancel-text', 'show-footer', 'controlled', 'destroy-on-hidden', 'aria-label', 'draggable', 'height', 'max-width', 'max-height'];
   }
 
   constructor() {
@@ -44,6 +49,8 @@ export class HYModal extends HTMLElement {
       dialog::backdrop { background: var(--hy-modal-mask-color, var(--hy-dialog-backdrop-color, rgba(3,7,12,.66))); backdrop-filter: blur(var(--hy-modal-mask-blur, 2px)); }
       :host([centered="false"]) dialog { margin: min(var(--hy-space-32, 64px), 10vh) auto auto; max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); }
       .header { display: flex; flex: 0 0 auto; align-items: center; gap: var(--hy-space-6, 12px); min-height: 56px; padding: var(--hy-space-6, 12px) var(--hy-space-8, 16px) var(--hy-space-6, 12px) var(--hy-space-10, 20px); box-sizing: border-box; border-bottom: 1px solid var(--hy-border-color, #343765); }
+      :host([draggable]:not([draggable="false"])) .header { cursor: move; touch-action: none; user-select: none; }
+      dialog { translate: var(--_modal-x, 0px) var(--_modal-y, 0px); z-index: var(--hy-popup-z-index, auto); }
       h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--hy-font-size-lg, 16px); font-weight: calc(var(--hy-font-weight-semibold, 600) + 50); overflow-wrap: anywhere; }
       .body { flex: 1 1 auto; min-height: 0; padding: var(--hy-modal-body-padding, var(--hy-space-10, 20px)); overflow: auto; color: var(--hy-secondary-text-color, #a9add4); }
       .footer { flex: 0 0 auto; padding: var(--hy-space-6, 12px) var(--hy-space-10, 20px); border-top: 1px solid var(--hy-border-color, #343765); background: var(--hy-modal-footer-bg-color, var(--hy-surface-color, #10132f)); }
@@ -76,6 +83,23 @@ export class HYModal extends HTMLElement {
     this._spinner.className = 'spinner'; this._spinner.part.add('spinner'); this._spinner.setAttribute('aria-hidden', 'true');
     this._okButton.append(this._spinner, this._okLabel); actions.append(this._cancelButton, this._okButton); footerSlot.append(actions); this._footer.append(footerSlot);
     this._dialog.append(header, body, this._footer); root.append(style, this._dialog);
+    header.addEventListener('dragstart', event => { if (this.draggable) event.preventDefault(); });
+    header.addEventListener('pointerdown', event => {
+      if (!this.draggable || !this._shown || !dragTargetAllowed(event, header)) return;
+      const x = this._dragX; const y = this._dragY;
+      this._drag.start(event, header, {
+        start: () => this._shown && this.draggable,
+        move: move => this._moveTo(x + move.clientX - event.clientX, y + move.clientY - event.clientY),
+        end: (_event, cancelled) => { if (cancelled) this._moveTo(x, y); },
+      }, 3);
+    });
+    header.addEventListener('keydown', event => {
+      if (!this.draggable || event.target !== header || !event.key.startsWith('Arrow')) return;
+      event.preventDefault();
+      const step = event.shiftKey ? 24 : 8;
+      this._moveTo(this._dragX + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0),
+        this._dragY + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0));
+    });
     this._closeButton.addEventListener('click', () => this._requestAction('close-button'));
     this._cancelButton.addEventListener('click', () => this._requestAction('cancel'));
     this._okButton.addEventListener('click', () => this._requestAction('ok'));
@@ -106,11 +130,14 @@ export class HYModal extends HTMLElement {
     this._stopLocale?.();
     this._stopLocale = watchLocale(this, () => this._syncView());
     this._contentObserver.observe(this, { childList: true });
+    this.ownerDocument.defaultView?.addEventListener('resize', this._reposition);
     this._syncView(); this._syncOpen();
     if (!this._shown && this.destroyOnHidden) this._stashContent();
   }
 
   disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null;
+    this._drag.cancel();
+    this.ownerDocument.defaultView?.removeEventListener('resize', this._reposition);
     this._contentObserver.disconnect(); this._shown = false; this._session++; this._pointerDownOutside = false;
     if (this._dialog.open) this._dialog.close();
     this._unlockScroll(); this._restoreFocus();
@@ -131,6 +158,28 @@ export class HYModal extends HTMLElement {
   set heading(value: string) { this.setAttribute('heading', value); }
   get width(): number { const number = Number(this.getAttribute('width') ?? 520); return Number.isFinite(number) ? Math.max(240, Math.min(2000, number)) : 520; }
   set width(value: number) { this.setAttribute('width', String(Number.isFinite(value) ? Math.max(240, Math.min(2000, value)) : 520)); }
+  override get draggable(): boolean { return this.hasAttribute('draggable') && this.getAttribute('draggable') !== 'false'; }
+  override set draggable(value: boolean) { this.toggleAttribute('draggable', value); }
+  get height(): number { return Math.max(0, finiteNumber(this.getAttribute('height'), 0)); }
+  set height(value: number) { this.setAttribute('height', String(value)); }
+  get maxWidth(): number { return Math.max(0, finiteNumber(this.getAttribute('max-width'), 0)); }
+  set maxWidth(value: number) { this.setAttribute('max-width', String(value)); }
+  get maxHeight(): number { return Math.max(0, finiteNumber(this.getAttribute('max-height'), 0)); }
+  set maxHeight(value: number) { this.setAttribute('max-height', String(value)); }
+  resetPosition(): void { this._drag.cancel(); this._moveTo(0, 0); }
+  private _reposition = (): void => { if (this._shown && (this._dragX || this._dragY)) this._moveTo(this._dragX, this._dragY); };
+
+  private _moveTo(x: number, y: number): void {
+    const view = this.ownerDocument.defaultView;
+    if (!view) return;
+    const box = this._dialog.getBoundingClientRect();
+    const left = box.left - this._dragX;
+    const top = box.top - this._dragY;
+    this._dragX = this._shown ? Math.max(8 - left, Math.min(x, view.innerWidth - 8 - left - box.width)) : 0;
+    this._dragY = this._shown ? Math.max(8 - top, Math.min(y, view.innerHeight - 8 - top - box.height)) : 0;
+    this._dialog.style.setProperty('--_modal-x', `${this._dragX}px`);
+    this._dialog.style.setProperty('--_modal-y', `${this._dragY}px`);
+  }
   get centered(): boolean { return this.getAttribute('centered') !== 'false'; }
   set centered(value: boolean) { this.setAttribute('centered', String(Boolean(value))); }
   get closable(): boolean { return this.getAttribute('closable') !== 'false'; }
@@ -168,6 +217,14 @@ export class HYModal extends HTMLElement {
     if (label) { this._dialog.setAttribute('aria-label', label); this._dialog.removeAttribute('aria-labelledby'); }
     else { this._dialog.removeAttribute('aria-label'); this._dialog.setAttribute('aria-labelledby', 'modal-heading'); }
     if (this.hasAttribute('width')) this._dialog.style.setProperty('--_hy-modal-width', `${this.width}px`); else this._dialog.style.removeProperty('--_hy-modal-width');
+    const panel = this._dialog.style;
+    panel.height = this.height ? `${this.height}px` : '';
+    panel.maxWidth = this.maxWidth ? `min(${this.maxWidth}px, calc(100vw - 32px))` : '';
+    panel.maxHeight = this.maxHeight ? `min(${this.maxHeight}px, calc(100dvh - 32px))` : '';
+    const header = this._dialog.querySelector('header')!;
+    if (this.draggable) header.tabIndex = 0;
+    else { header.removeAttribute('tabindex'); if (this._dragX || this._dragY) this.resetPosition(); }
+    if (this._shown && (this._dragX || this._dragY)) this._moveTo(this._dragX, this._dragY);
     this._closeButton.hidden = !this.closable; this._closeButton.disabled = this.confirmLoading;
     this._footer.hidden = !this.showFooter;
     this._cancelButton.textContent = this.cancelText; this._okLabel.textContent = this.okText;
@@ -195,6 +252,7 @@ export class HYModal extends HTMLElement {
 
   private _finalizeClose(reason: HYModalCloseDetail['reason']): void {
     this._shown = false; this._closeReason = 'programmatic'; this._pointerDownOutside = false;
+    this.resetPosition();
     this.removeAttribute('open'); this._unlockScroll();
     if (this.destroyOnHidden) this._stashContent();
     this._restoreFocus();

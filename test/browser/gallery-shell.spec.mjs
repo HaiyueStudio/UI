@@ -54,18 +54,44 @@ test('design skins update inherited component styles and retain local overrides'
   await expect(design.locator('.cm-content').first()).toContainText('--hy-accent-color: #a44932');
 });
 
-test('Haiyue component search filters navigation and command results', async ({ page }) => {
-  const search = page.locator('#component-search').locator('input');
+test('Haiyue component search filters and clears navigation and command results', async ({ page }) => {
+  const field = page.locator('#component-search');
+  const search = field.locator('input');
+  const clear = field.getByRole('button', { name: 'Clear input' });
+  await expect(clear).toBeHidden();
   await search.fill('resizable');
   await expect(page.locator('#component-nav a[href="#resizable"]')).toBeVisible();
   await expect(page.locator('#component-nav a[href="#button"]')).toBeHidden();
+  await clear.click();
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await expect(clear).toBeHidden();
+  await expect(page.locator('#component-nav a[href="#button"]')).toBeVisible();
 
   await page.keyboard.press('Control+K');
   await expect(page.locator('#command')).toBeVisible();
-  await expect(page.locator('#command-input')).toHaveJSProperty('tagName', 'HY-INPUT');
-  await page.locator('#command-input').locator('input').fill('input');
+  const command = page.locator('#command-input');
+  await expect(command).toHaveJSProperty('tagName', 'HY-INPUT');
+  await command.locator('input').fill('input');
   await expect(page.locator('#command-results hy-button')).toHaveCount(1);
   await expect(page.locator('#command-results hy-button')).toContainText('Input');
+  await command.getByRole('button', { name: 'Clear input' }).press('Enter');
+  await expect(page.locator('#command')).toBeVisible();
+  await expect(command.locator('input')).toHaveValue('');
+  await expect(command.locator('input')).toBeFocused();
+  await expect(page.locator('#command-results hy-button').first()).toBeVisible();
+});
+
+test('Input demo clears the preview field and synchronizes the value control', async ({ page }) => {
+  const preview = page.locator('#input-text');
+  const input = preview.getByRole('textbox');
+  const clear = preview.getByRole('button', { name: 'Clear input' });
+  await expect(input).toHaveValue('Ocean scene');
+  await clear.click();
+  await expect(input).toHaveValue('');
+  await expect(input).toBeFocused();
+  await expect(page.locator('#input-value')).toHaveValue('');
+  await expect(clear).toBeHidden();
 });
 
 test('gallery shell and demo cards use adjustable Split panes', async ({ page }) => {

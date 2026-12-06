@@ -2,6 +2,9 @@ import { setScopedMessages } from './internal/locale.js';
 import { HYModal, type HYModalCloseDetail } from './internal/modal.js';
 import { HYNotification } from './internal/notification.js';
 import { HYToast } from './internal/toast.js';
+import { finiteNumber } from './internal/numbers.js';
+import { resolvePopupContainer, setPopupContainer, type HYPopupContainer } from './internal/popup-position.js';
+export type { HYPopupContainer } from './internal/popup-position.js';
 
 export type HYControlSize = 'small' | 'medium' | 'large';
 export type HYDirection = 'ltr' | 'rtl' | 'auto';
@@ -15,16 +18,33 @@ export interface HYConfirmOptions {
   readonly maskClosable?: boolean;
   readonly signal?: AbortSignal;
 }
+export interface HYPromptOptions extends Omit<HYConfirmOptions, 'content'> {
+  readonly content?: string | Node;
+  readonly inputLabel?: string;
+  readonly initialValue?: string;
+  readonly placeholder?: string;
+  readonly required?: boolean;
+  readonly validate?: (value: string, signal: AbortSignal) => string | void | Promise<string | void>;
+}
+export type HYPromptResult = { readonly accepted: true; readonly value: string } | { readonly accepted: false };
 export interface HYFeedback {
   readonly toast: HYToast;
   readonly notification: HYNotification;
   confirm(options: HYConfirmOptions): Promise<boolean>;
 }
+export interface HYScopedFeedback extends HYFeedback {
+  prompt(options?: HYPromptOptions): Promise<HYPromptResult>;
+}
+const feedbackHosts = new WeakMap<HTMLElement, HYScopedFeedback>();
 
 /** Resolve the nearest provider from a control, including controls in slots and shadow roots. */
-export function getHYFeedback(origin: Node): HYFeedback | undefined {
+export function getHYFeedback(origin: Node): HYScopedFeedback | undefined {
   for (let node: Node | null = origin; node;) {
     if (node instanceof HYConfigProvider) return node.feedback;
+    if (node instanceof HTMLElement) {
+      const feedback = feedbackHosts.get(node);
+      if (feedback) return feedback;
+    }
     node = (node instanceof Element ? node.assignedSlot : null) ?? node.parentNode
       ?? (node instanceof ShadowRoot ? node.host : null);
   }
@@ -32,13 +52,16 @@ export function getHYFeedback(origin: Node): HYFeedback | undefined {
 }
 
 export class HYConfigProvider extends HTMLElement {
-  static readonly observedAttributes = ['locale'];
+  static readonly observedAttributes = ['locale', 'popup-z-index', 'dir', 'size'];
   private _messages: HYLocaleMessages = {};
   private _tokens: HYComponentTokens = {};
   private _toast: HYToast | null = null;
   private _notification: HYNotification | null = null;
   private readonly _confirmations = new Set<() => void>();
-  readonly feedback: HYFeedback;
+  private readonly _feedbackHosts = new Map<HTMLElement, HTMLElement>();
+  private _previousPopupZIndex: string | null = null;
+  private _popupContainer: HYPopupContainer = null;
+  readonly feedback: HYScopedFeedback;
 
   constructor() {
     super();
@@ -55,24 +78,63 @@ export class HYConfigProvider extends HTMLElement {
     const provider = this;
     this.feedback = {
       get toast() {
-        if (!provider._toast) {
-          provider._toast = provider._feedbackElement('hy-toast', HYToast);
-          root.append(provider._toast);
-        }
+        provider._toast ??= provider._feedbackElement('hy-toast', HYToast);
+        const host = provider._feedbackHost();
+        if (provider._toast.parentNode !== host) host.append(provider._toast);
         return provider._toast;
       },
       get notification() {
-        if (!provider._notification) {
-          provider._notification = provider._feedbackElement('hy-notification', HYNotification);
-          root.append(provider._notification);
-        }
+        provider._notification ??= provider._feedbackElement('hy-notification', HYNotification);
+        const host = provider._feedbackHost();
+        if (provider._notification.parentNode !== host) host.append(provider._notification);
         return provider._notification;
       },
       confirm: options => this._confirm(options),
+      prompt: options => this._prompt(options ?? {}),
     };
   }
 
-  disconnectedCallback(): void { for (const cancel of [...this._confirmations]) cancel(); }
+  connectedCallback(): void {
+    if (this._toast) this._feedbackHost().append(this._toast);
+    if (this._notification) this._feedbackHost().append(this._notification);
+  }
+  disconnectedCallback(): void {
+    for (const cancel of [...this._confirmations]) cancel();
+    for (const host of this._feedbackHosts.values()) host.remove();
+    this._feedbackHosts.clear();
+  }
+
+  private _feedbackHost(): ShadowRoot | HTMLElement {
+    for (const [container, host] of this._feedbackHosts) {
+      if (!host.isConnected || host.parentNode !== container) {
+        this._feedbackHosts.delete(container);
+        host.remove();
+      }
+    }
+    const container = resolvePopupContainer(this);
+    if (!container || !this.isConnected) return this.shadowRoot!;
+    let host = this._feedbackHosts.get(container);
+    if (!host) {
+      host = this.ownerDocument.createElement('div');
+      host.style.display = 'contents';
+      this._feedbackHosts.set(container, host);
+      feedbackHosts.set(host, this.feedback);
+      setPopupContainer(host, container);
+      container.append(host);
+    }
+    this._syncFeedbackHost(host);
+    return host;
+  }
+  private _syncFeedbackHost(host: HTMLElement): void {
+    const style = this.ownerDocument.defaultView?.getComputedStyle(this);
+    if (style) {
+      const tokens = new Set([...Array.from(style), ...Array.from(host.style)].filter(name => name.startsWith('--hy-')));
+      for (const name of tokens) host.style.setProperty(name, style.getPropertyValue(name));
+    }
+    host.dir = this.direction || style?.direction || '';
+    if (this.locale) host.setAttribute('data-hy-locale', this.locale); else host.removeAttribute('data-hy-locale');
+    setScopedMessages(host, this._messages);
+  }
 
   private _feedbackElement<T extends HTMLElement>(tag: string, constructor: new () => T): T {
     if (!customElements.get(tag)) customElements.define(tag, constructor);
@@ -80,16 +142,77 @@ export class HYConfigProvider extends HTMLElement {
   }
 
   private _confirm(options: HYConfirmOptions): Promise<boolean> {
+    return this._openFeedback(options, options.content);
+  }
+
+  private async _prompt(options: HYPromptOptions): Promise<HYPromptResult> {
+    if (!this.isConnected || options.signal?.aborted) return { accepted: false };
+    const form = this.ownerDocument.createElement('form');
+    const label = this.ownerDocument.createElement('label');
+    const input = this.ownerDocument.createElement('input');
+    const error = this.ownerDocument.createElement('div');
+    form.noValidate = true;
+    if (options.content !== undefined) form.append(options.content);
+    label.textContent = options.inputLabel ?? 'Value'; label.style.display = 'grid';
+    input.value = options.initialValue ?? ''; input.placeholder = options.placeholder ?? ''; input.required = options.required ?? false;
+    error.setAttribute('role', 'alert');
+    label.append(input); form.append(label, error);
+    let value = input.value;
+    const accepted = await this._openFeedback(options, form, (modal, signal) => {
+      let pending: AbortController | null = null;
+      const validate = async (): Promise<void> => {
+        if (pending || signal.aborted) return;
+        value = input.value;
+        if (!input.checkValidity()) { error.textContent = input.validationMessage; input.focus(); return; }
+        const request = new AbortController(); pending = request;
+        modal.confirmDisabled = true; input.setAttribute('aria-busy', 'true');
+        try {
+          const result = await options.validate?.(value, request.signal);
+          if (signal.aborted || request.signal.aborted || input.value !== value) return;
+          if (result) { error.textContent = result; input.setAttribute('aria-invalid', 'true'); input.focus(); }
+          else modal.close('ok');
+        } catch (cause) {
+          if (!request.signal.aborted) { error.textContent = cause instanceof Error ? cause.message : 'Validation failed'; input.setAttribute('aria-invalid', 'true'); }
+        } finally {
+          if (pending === request) { pending = null; modal.confirmDisabled = false; input.removeAttribute('aria-busy'); }
+        }
+      };
+      const invalidate = () => { pending?.abort(); pending = null; modal.confirmDisabled = false; input.removeAttribute('aria-busy'); input.removeAttribute('aria-invalid'); error.textContent = ''; };
+      signal.addEventListener('abort', () => pending?.abort(), { once: true });
+      input.addEventListener('input', invalidate, { signal });
+      modal.addEventListener('modal-ok', event => { event.preventDefault(); void validate(); }, { signal });
+      form.addEventListener('submit', event => { event.preventDefault(); event.stopPropagation(); void validate(); }, { signal });
+      return () => input.focus({ preventScroll: true });
+    });
+    return accepted ? { accepted: true, value } : { accepted: false };
+  }
+
+  private _openFeedback(options: Omit<HYConfirmOptions, 'content'>, content: string | Node, setup?: (modal: HYModal, signal: AbortSignal) => () => void): Promise<boolean> {
     if (!this.isConnected || options.signal?.aborted) return Promise.resolve(false);
     const modal = this._feedbackElement('hy-modal', HYModal);
     if (options.heading !== undefined) modal.heading = options.heading;
     if (options.okText !== undefined) modal.okText = options.okText;
     if (options.cancelText !== undefined) modal.cancelText = options.cancelText;
     modal.maskClosable = options.maskClosable ?? false;
-    modal.append(options.content);
+    modal.append(content);
     return new Promise(resolve => {
       const listeners = new AbortController();
+      const focus = setup?.(modal, listeners.signal);
+      const host = this._feedbackHost();
+      const outer = host instanceof HTMLElement ? host.parentNode : null;
+      const observer = new MutationObserver(() => {
+        if (!modal.isConnected || modal.parentNode !== host || outer && host.parentNode !== outer) cancel();
+        else watchHost();
+      });
+      const watchHost = () => {
+        observer.disconnect();
+        for (let scope: Node | null = host; scope; scope = scope.parentNode ?? (scope instanceof ShadowRoot ? scope.host : null)) {
+          observer.observe(scope, { childList: true });
+        }
+      };
       const finish = (accepted: boolean) => {
+        if (listeners.signal.aborted) return;
+        observer.disconnect();
         listeners.abort();
         this._confirmations.delete(cancel);
         modal.remove();
@@ -102,14 +225,34 @@ export class HYConfigProvider extends HTMLElement {
       this._confirmations.add(cancel);
       options.signal?.addEventListener('abort', cancel, { once: true, signal: listeners.signal });
       modal.addEventListener('modal-close', event => finish((event as CustomEvent<HYModalCloseDetail>).detail.reason === 'ok'), { signal: listeners.signal });
-      this.shadowRoot!.append(modal);
+      host.append(modal);
+      watchHost();
       modal.showModal();
+      focus?.();
     });
   }
-  attributeChangedCallback(): void {
+  attributeChangedCallback(name: string): void {
     if (this.locale) this.setAttribute('data-hy-locale', this.locale);
     else this.removeAttribute('data-hy-locale');
+    if (name === 'popup-z-index') this._syncPopupZIndex();
+    for (const host of this._feedbackHosts.values()) this._syncFeedbackHost(host);
   }
+
+  private _syncPopupZIndex(): void {
+    const name = '--hy-popup-z-index';
+    if (this.hasAttribute('popup-z-index')) {
+      this._previousPopupZIndex ??= this.style.getPropertyValue(name);
+      this.style.setProperty(name, String(this.popupZIndex));
+    } else if (this._previousPopupZIndex !== null) {
+      this.style.setProperty(name, this._tokens[name] ?? this._previousPopupZIndex);
+      this._previousPopupZIndex = null;
+    }
+  }
+
+  get popupContainer(): HYPopupContainer { return this._popupContainer; }
+  set popupContainer(value: HYPopupContainer) { this._popupContainer = value; setPopupContainer(this, value); }
+  get popupZIndex(): number { return Math.max(0, Math.min(2_147_483_647, Math.floor(finiteNumber(this.getAttribute('popup-z-index'), 1050)))); }
+  set popupZIndex(value: number) { this.setAttribute('popup-z-index', String(value)); }
 
   get locale(): string { return this.getAttribute('locale') ?? ''; }
   set locale(value: string) { if (value) this.setAttribute('locale', value); else this.removeAttribute('locale'); }
@@ -127,12 +270,19 @@ export class HYConfigProvider extends HTMLElement {
   set messages(value: HYLocaleMessages) {
     this._messages = { ...value };
     setScopedMessages(this, this._messages);
+    for (const host of this._feedbackHosts.values()) setScopedMessages(host, this._messages);
   }
   get componentTokens(): HYComponentTokens { return { ...this._tokens }; }
   set componentTokens(value: HYComponentTokens) {
-    for (const key of Object.keys(this._tokens)) this.style.removeProperty(key);
+    if (this._previousPopupZIndex !== null && Object.hasOwn(this._tokens, '--hy-popup-z-index')) this._previousPopupZIndex = '';
+    for (const key of Object.keys(this._tokens)) {
+      this.style.removeProperty(key);
+      for (const host of this._feedbackHosts.values()) host.style.removeProperty(key);
+    }
     this._tokens = { ...value };
     for (const [key, token] of Object.entries(value)) if (key.startsWith('--hy-')) this.style.setProperty(key, token);
+    this._syncPopupZIndex();
+    for (const host of this._feedbackHosts.values()) this._syncFeedbackHost(host);
   }
 }
 

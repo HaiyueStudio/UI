@@ -1,14 +1,26 @@
 import { HY_TOKEN_SEPARATORS, matchToken, readTokenSeparators, splitTokens } from './internal/selection-tokens.js';
 import { hyText, watchLocale } from './internal/locale.js';
 import { foldTags, readVisibleTagCount } from './internal/tag-overflow.js';
+import { calculateVirtualListRange } from './internal/virtual-range.js';
 import { focusComboboxFooter, footerContains, HYAnchoredPopup, HY_COMBOBOX_STYLES, keepComboboxFocus, readSearchDebounce } from './internal/anchored-popup.js';
 export interface HYTreeSelectOption { value: string; label: string; disabled?: boolean; selectable?: boolean; expanded?: boolean; hasChildren?: boolean; children?: HYTreeSelectOption[]; }
 export type HYTreeSelectLoadChildren = (option: HYTreeSelectOption, signal: AbortSignal) => Promise<readonly HYTreeSelectOption[]>;
 export type HYTreeSelectSearchProvider = (query: string, signal: AbortSignal) => Promise<readonly HYTreeSelectOption[]>;
 export interface HYTreeSelectChangeDetail { value: string | string[]; values: string[]; options: HYTreeSelectOption[]; }
 export interface HYTreeSelectExpandDetail { expandedKeys: string[]; }
-interface TreeEntry { option: HYTreeSelectOption; parent: string | null; depth: number; disabled: boolean; row: HTMLElement; toggle: HTMLButtonElement; }
+interface TreeRow { row: HTMLElement; toggle: HTMLButtonElement; check: HTMLElement; }
+interface TreeEntry {
+  option: HYTreeSelectOption;
+  parent: string | null;
+  depth: number;
+  disabled: boolean;
+  id: string;
+  position: number;
+  siblings: number;
+  ui?: TreeRow;
+}
 let treeSelectId = 0;
+const TREE_SELECT_ROW_HEIGHT = 32;
 
 export class HYTreeSelect extends HTMLElement {
   static readonly formAssociated = true;
@@ -20,6 +32,12 @@ export class HYTreeSelect extends HTMLElement {
   private readonly _clear = document.createElement('button');
   private readonly _panel = document.createElement('div');
   private readonly _tree = document.createElement('div');
+  private readonly _virtualTop = document.createElement('div');
+  private readonly _virtualBottom = document.createElement('div');
+  private _windowSignature = '';
+  private _renderedEntries: TreeEntry[] = [];
+  private _selectedKeys = new Set<string>();
+  private _searchExpands = false;
   private readonly _status = document.createElement('div');
   private readonly _footer = document.createElement('slot');
   private readonly _id = `hy-tree-select-${++treeSelectId}`;
@@ -29,6 +47,7 @@ export class HYTreeSelect extends HTMLElement {
   private _expanded = new Set<string>();
   private _visible: TreeEntry[] = [];
   private _active = '';
+  private _pendingReveal: string | null = null;
   private _query = '';
   private _filterOption: ((query: string, option: HYTreeSelectOption) => boolean) | null = null;
   private _searchProvider: HYTreeSelectSearchProvider | null = null;
@@ -44,13 +63,15 @@ export class HYTreeSelect extends HTMLElement {
   private _customError = '';
   private _loadChildren: HYTreeSelectLoadChildren | null = null;
   private readonly _requests = new Map<string, AbortController>();
-  static get observedAttributes(): string[] { return ['options', 'value', 'multiple', 'check-linked', 'expanded-keys', 'open', 'disabled', 'readonly', 'searchable', 'clearable', 'required', 'loading', 'name', 'placeholder', 'aria-label', 'not-found-content', 'visible-tag-count']; }
+  static get observedAttributes(): string[] { return ['options', 'value', 'multiple', 'check-linked', 'expanded-keys', 'open', 'disabled', 'readonly', 'searchable', 'clearable', 'required', 'loading', 'name', 'placeholder', 'aria-label', 'not-found-content', 'visible-tag-count', 'virtual']; }
   constructor() {
     super(); const root = this.attachShadow({ mode: 'open' }); const style = document.createElement('style');
     style.textContent = HY_COMBOBOX_STYLES + `
       .control { flex-wrap: wrap; cursor: text; } .tags { display: contents; } .tag { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; margin-block: 3px; padding-inline: 5px; border-radius: var(--hy-radius-xs, 2px); background: var(--hy-hover-bg-color, #273241); }
       .tag-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tag button { border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; }
       .option { display: flex; align-items: center; gap: 4px; padding-inline-start: calc(var(--_depth, 0) * 16px + 4px); }
+      :host([virtual]) [part="tree"] { max-height: min(240px, 45vh); overflow: auto; }
+      :host([virtual]) .option { box-sizing: border-box; height: ${TREE_SELECT_ROW_HEIGHT}px; }
       .toggle { width: 22px; flex: 0 0 22px; height: 24px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
       .check { flex: 0 0 14px; width: 14px; height: 14px; display: grid; place-items: center; border: 1px solid var(--hy-border-color, #303746); border-radius: 2px; }
       [aria-checked="true"] .check { background: var(--hy-accent-strong-color, #554cc6); color: var(--hy-selected-text-color, #fff); } .label { min-width: 0; overflow-wrap: anywhere; }
@@ -59,6 +80,8 @@ export class HYTreeSelect extends HTMLElement {
     this._input.type = 'text'; this._input.autocomplete = 'off'; this._input.part.add('input'); this._input.setAttribute('role', 'combobox'); this._input.setAttribute('aria-haspopup', 'tree'); this._input.setAttribute('aria-controls', this._id); this._input.setAttribute('aria-autocomplete', 'list');
     this._clear.type = 'button'; this._clear.className = 'clear'; this._clear.textContent = '×'; this._clear.part.add('clear'); this._clear.setAttribute('aria-label', hyText(this, 'Clear selection'));
     this._panel.className = 'panel'; this._panel.part.add('panel'); this._tree.id = this._id; this._tree.setAttribute('role', 'tree'); this._tree.part.add('tree');
+    for (const spacer of [this._virtualTop, this._virtualBottom]) spacer.setAttribute('aria-hidden', 'true');
+    this._tree.addEventListener('scroll', () => this._renderWindow(), { passive: true });
     this._status.className = 'status'; this._status.part.add('status'); this._status.setAttribute('role', 'status');
     this._footer.name = 'popup-footer'; this._footer.part.add('popup-footer');
     this._panel.append(this._tree, this._status, this._footer); this._control.append(this._tags, this._input, this._clear); root.append(style, this._control, this._panel);
@@ -174,6 +197,23 @@ export class HYTreeSelect extends HTMLElement {
   get open(): boolean { return this.hasAttribute('open'); }
   set open(value: boolean) { this._setOpen(value); }
   get expandedKeys(): string[] { return [...this._expanded]; }
+  get virtual(): boolean { return this.hasAttribute('virtual'); }
+  set virtual(value: boolean) { this.toggleAttribute('virtual', value); }
+  reveal(value: string): boolean {
+    const entry = this._entries.get(value);
+    if (!entry || entry.disabled) return false;
+    if (!this._query) {
+      const keys = new Set(this._expanded);
+      for (let parent = entry.parent; parent; parent = this._entries.get(parent)?.parent ?? null) keys.add(parent);
+      this.expandedKeys = [...keys];
+    }
+    const index = this._visible.indexOf(entry);
+    if (index < 0) return false;
+    this._active = entry.option.value;
+    if (this.open) this._scrollActive(entry, index);
+    else this._pendingReveal = value;
+    return true;
+  }
   set expandedKeys(value: string[]) { this.setAttribute('expanded-keys', JSON.stringify(value)); }
   get placeholder(): string { return this.getAttribute('placeholder') ?? hyText(this, 'Select an item'); }
   set placeholder(value: string) { this.setAttribute('placeholder', value); }
@@ -201,15 +241,48 @@ export class HYTreeSelect extends HTMLElement {
   private _canExpand(option: HYTreeSelectOption): boolean { return Boolean(option.children?.length || option.hasChildren && this._loadChildren); }
   private _buildRows(applyDefaults = false): void {
     this._entries.clear();
-    const build = (options: HYTreeSelectOption[], parent: string | null, depth: number, disabled: boolean): HTMLElement[] => options.flatMap((option, position) => {
-      const row = document.createElement('div'); row.className = 'option'; row.part.add('option'); row.id = `${this._id}-${this._entries.size}`; row.dataset.value = option.value; row.setAttribute('role', 'treeitem'); row.style.setProperty('--_depth', String(depth)); row.setAttribute('aria-level', String(depth + 1)); row.setAttribute('aria-posinset', String(position + 1)); row.setAttribute('aria-setsize', String(options.length));
-      const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'toggle'; toggle.part.add('toggle'); toggle.tabIndex = -1; toggle.dataset.toggle = option.value; toggle.textContent = this._canExpand(option) ? '›' : ''; toggle.setAttribute('aria-label', `Expand ${option.label}`); toggle.disabled = !this._canExpand(option) || disabled || Boolean(option.disabled);
-      const check = document.createElement('span'); check.className = 'check'; check.setAttribute('aria-hidden', 'true');
-      const label = document.createElement('span'); label.className = 'label'; label.textContent = option.label; row.append(toggle, check, label);
-      const entry: TreeEntry = { option, parent, depth, disabled: disabled || Boolean(option.disabled), row, toggle }; this._entries.set(option.value, entry); if (applyDefaults && option.expanded) this._expanded.add(option.value);
-      return [row, ...build(option.children ?? [], option.value, depth + 1, entry.disabled)];
-    });
-    this._tree.replaceChildren(...build(this._options, null, 0, false));
+    this._renderedEntries = [];
+    this._windowSignature = '';
+    const build = (options: readonly HYTreeSelectOption[], parent: string | null, depth: number, disabled: boolean): void => {
+      for (const [position, option] of options.entries()) {
+        const entry: TreeEntry = { option, parent, depth, disabled: disabled || Boolean(option.disabled),
+          id: `${this._id}-${this._entries.size}`, position: position + 1, siblings: options.length };
+        this._entries.set(option.value, entry);
+        if (applyDefaults && option.expanded) this._expanded.add(option.value);
+        if (option.children?.length) build(option.children, option.value, depth + 1, entry.disabled);
+      }
+    };
+    build(this._options, null, 0, false);
+  }
+  private _createTreeRow(entry: TreeEntry): TreeRow {
+    const row = document.createElement('div'); row.className = 'option'; row.part.add('option'); row.id = entry.id;
+    row.dataset.value = entry.option.value; row.setAttribute('role', 'treeitem'); row.setAttribute('aria-label', entry.option.label);
+    row.style.setProperty('--_depth', String(entry.depth)); row.setAttribute('aria-level', String(entry.depth + 1));
+    row.setAttribute('aria-posinset', String(entry.position)); row.setAttribute('aria-setsize', String(entry.siblings));
+    const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'toggle'; toggle.part.add('toggle');
+    toggle.tabIndex = -1; toggle.dataset.toggle = entry.option.value;
+    const check = document.createElement('span'); check.className = 'check'; check.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span'); label.className = 'label'; label.textContent = entry.option.label;
+    row.append(toggle, check, label);
+    return { row, toggle, check };
+  }
+  private _syncTreeRow(entry: TreeEntry, ui: TreeRow): void {
+    const { row, toggle, check } = ui;
+    const expandable = this._canExpand(entry.option);
+    const expanded = this._searchExpands || this._expanded.has(entry.option.value);
+    const loading = this._requests.has(entry.option.value);
+    row.setAttribute('aria-disabled', String(entry.disabled || entry.option.selectable === false && !expandable));
+    const checkState = this.multiple && this.checkLinked ? this._checkState(entry, this._selectedKeys) : String(this._selectedKeys.has(entry.option.value));
+    row.setAttribute(this.multiple ? 'aria-checked' : 'aria-selected', checkState);
+    row.removeAttribute(this.multiple ? 'aria-selected' : 'aria-checked');
+    check.hidden = !this.multiple;
+    check.textContent = checkState === 'true' ? '✓' : checkState === 'mixed' ? '−' : '';
+    if (expandable) row.setAttribute('aria-expanded', String(expanded)); else row.removeAttribute('aria-expanded');
+    row.setAttribute('aria-busy', String(loading));
+    toggle.disabled = !expandable || entry.disabled;
+    toggle.setAttribute('aria-hidden', String(!expandable));
+    toggle.textContent = loading ? '…' : expandable ? expanded ? '⌄' : '›' : '';
+    toggle.setAttribute('aria-label', `${expanded ? 'Collapse' : 'Expand'} ${entry.option.label}`);
   }
   private _sync(): void {
     if (this._input.disabled !== this._disabled) this._input.disabled = this._disabled;
@@ -265,8 +338,9 @@ export class HYTreeSelect extends HTMLElement {
   }
   private _render(): void {
     const query = this._searchProvider ? '' : this._query.toLocaleLowerCase(); const matches = new Set<string>();
-    const selectedKeys = new Set(this.values);
+    this._selectedKeys = new Set(this.values);
     const searching = Boolean(this._searchProvider && this._query);
+    this._searchExpands = Boolean(query) || searching;
     const waiting = this.loading || searching && (this._searchTimer !== undefined || this._searchRequest !== null);
     if (query) for (const entry of this._entries.values()) if (this._filterOption?.(this._query, cloneOption(entry.option))
       ?? (entry.option.label.toLocaleLowerCase().includes(query) || entry.option.value.toLocaleLowerCase().includes(query))) {
@@ -276,29 +350,67 @@ export class HYTreeSelect extends HTMLElement {
     const visible = new Set<string>(); this._visible = [];
     for (const entry of this._entries.values()) {
       const show = !waiting && !this._searchError && (query ? matches.has(entry.option.value) : !entry.parent || visible.has(entry.parent) && (searching || this._expanded.has(entry.parent)));
-      entry.row.hidden = !show; if (show) { visible.add(entry.option.value); this._visible.push(entry); }
-      const expandable = this._canExpand(entry.option);
-      entry.row.setAttribute('aria-disabled', String(entry.disabled || entry.option.selectable === false && !expandable));
-      const checkState = this.multiple && this.checkLinked ? this._checkState(entry, selectedKeys) : String(selectedKeys.has(entry.option.value));
-      entry.row.setAttribute(this.multiple ? 'aria-checked' : 'aria-selected', checkState); entry.row.removeAttribute(this.multiple ? 'aria-selected' : 'aria-checked');
-      const check = entry.row.querySelector<HTMLElement>('.check')!;
-      check.hidden = !this.multiple; const mark = checkState === 'true' ? '✓' : checkState === 'mixed' ? '−' : '';
-      if (check.textContent !== mark) check.textContent = mark;
-      const expanded = Boolean(query) || searching || this._expanded.has(entry.option.value);
-      if (expandable) entry.row.setAttribute('aria-expanded', String(expanded)); else entry.row.removeAttribute('aria-expanded');
-      const loading = this._requests.has(entry.option.value);
-      entry.row.setAttribute('aria-busy', String(loading));
-      const symbol = loading ? '…' : expandable ? expanded ? '⌄' : '›' : '';
-      if (entry.toggle.textContent !== symbol) entry.toggle.textContent = symbol;
-      entry.toggle.setAttribute('aria-label', `${expanded ? 'Collapse' : 'Expand'} ${entry.option.label}`);
+      if (show) { visible.add(entry.option.value); this._visible.push(entry); }
     }
     if (!this._visible.some(entry => entry.option.value === this._active && !entry.disabled)) this._active = this._visible.find(entry => !entry.disabled)?.option.value ?? '';
     const message = waiting ? hyText(this, 'Loading…') : this._searchError ? hyText(this, 'Could not load data') : this.getAttribute('not-found-content') ?? 'No results'; if (this._status.textContent !== message) this._status.textContent = message; this._status.hidden = this._visible.length > 0;
     this._tree.setAttribute('aria-label', this.getAttribute('aria-label') || 'Options'); this._tree.setAttribute('aria-multiselectable', String(this.multiple)); this._tree.setAttribute('aria-busy', String(waiting));
     const show = this.open && !this._disabled && !this.readOnly && this.isConnected; this._input.setAttribute('aria-expanded', String(show)); if (show) this._popup.show(); else this._popup.hide();
+    this._renderWindow(true);
+    if (show && this._pendingReveal !== null) {
+      const entry = this._entries.get(this._pendingReveal);
+      this._pendingReveal = null;
+      if (entry && !entry.disabled && this._visible.includes(entry)) {
+        this._active = entry.option.value;
+        this._scrollActive(entry);
+      }
+    }
+  }
+  private _renderWindow(sync = false): void {
+    const count = this._visible.length;
+    const { startIndex, endIndex } = this.virtual
+      ? calculateVirtualListRange(count, TREE_SELECT_ROW_HEIGHT, this._tree.clientHeight || 240, this._tree.scrollTop, 4)
+      : { startIndex: 0, endIndex: count };
+    const entries = this._visible.slice(startIndex, endIndex);
+    const signature = `${this.virtual}:${startIndex}:${endIndex}:${count}:${entries.map(entry => entry.id).join(',')}`;
+    const changed = signature !== this._windowSignature;
+    if (changed || sync) {
+      const rows = entries.map(entry => {
+        const ui = entry.ui ??= this._createTreeRow(entry);
+        this._syncTreeRow(entry, ui);
+        return ui.row;
+      });
+      if (changed) {
+        if (this.virtual) {
+          const visible = new Set(entries);
+          for (const entry of this._renderedEntries) if (!visible.has(entry)) delete entry.ui;
+          this._virtualTop.style.height = `${startIndex * TREE_SELECT_ROW_HEIGHT}px`;
+          this._virtualBottom.style.height = `${(count - endIndex) * TREE_SELECT_ROW_HEIGHT}px`;
+          this._tree.replaceChildren(this._virtualTop, ...rows, this._virtualBottom);
+        } else this._tree.replaceChildren(...rows);
+        this._renderedEntries = entries;
+        this._windowSignature = signature;
+      }
+    }
     this._syncActive();
   }
-  private _syncActive(): void { for (const entry of this._entries.values()) entry.row.classList.toggle('active', entry.option.value === this._active); const active = this._entries.get(this._active); if (this.open && active && !active.row.hidden) this._input.setAttribute('aria-activedescendant', active.row.id); else this._input.removeAttribute('aria-activedescendant'); }
+  private _syncActive(): void {
+    this._tree.querySelector('.active')?.classList.remove('active');
+    const active = this._entries.get(this._active)?.ui?.row;
+    if (this.open && active?.parentNode === this._tree && !active.hidden) {
+      active.classList.add('active'); this._input.setAttribute('aria-activedescendant', active.id);
+    } else this._input.removeAttribute('aria-activedescendant');
+  }
+  private _scrollActive(entry: TreeEntry, index = this._visible.indexOf(entry)): void {
+    if (this.virtual) {
+      if (index < 0 || !this.open) return;
+      const start = index * TREE_SELECT_ROW_HEIGHT;
+      const end = start + TREE_SELECT_ROW_HEIGHT;
+      if (start < this._tree.scrollTop) this._tree.scrollTop = start;
+      else if (end > this._tree.scrollTop + this._tree.clientHeight) this._tree.scrollTop = end - this._tree.clientHeight;
+      this._renderWindow();
+    } else { this._syncActive(); entry.ui?.row.scrollIntoView({ block: 'nearest' }); }
+  }
   private _setOpen(open: boolean): void {
     if (open && (this._disabled || this.readOnly) || this.open === open) return;
     this.toggleAttribute('open', open);
@@ -480,7 +592,7 @@ export class HYTreeSelect extends HTMLElement {
     else if (event.key === 'ArrowRight' && !this._query && current && this._canExpand(current.option)) { event.preventDefault(); if (!this._expanded.has(current.option.value) || current.option.hasChildren) this._toggle(current.option.value, true); else target = entries.find(entry => entry.parent === current.option.value); }
     else if (event.key === 'ArrowLeft' && !this._query && current) { event.preventDefault(); if (this._expanded.has(current.option.value)) this._toggle(current.option.value, false); else if (current.parent) target = this._entries.get(current.parent); }
     else if (event.key === 'Enter' && current && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) { event.preventDefault(); event.stopPropagation(); if (current.option.selectable === false && !this.checkLinked) this._toggle(current.option.value); else this._select(current.option.value); }
-    if (target) { event.preventDefault(); this._active = target.option.value; this._syncActive(); target.row.scrollIntoView({ block: 'nearest' }); }
+    if (target) { event.preventDefault(); this._active = target.option.value; this._scrollActive(target); }
   };
 }
 function cloneOption(option: HYTreeSelectOption): HYTreeSelectOption { return { ...option, ...(option.children ? { children: option.children.map(cloneOption) } : {}) }; }

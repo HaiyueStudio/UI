@@ -7,6 +7,7 @@ import { initializeAdvancedControls } from './advanced-controls.js';
 import { initializeBusinessControls } from './business-controls.js';
 import { initializeWorkflowControls } from './workflow-controls.js';
 import { initializeDragDropExamples } from './drag-drop-examples.js';
+import { initializeComparisonExamples } from './comparison-examples.js';
 
 defineHaiyueUI();
 initializeGalleryThemes();
@@ -284,11 +285,12 @@ function selectCommand(section) {
 
 commandInput.addEventListener('input', () => { commandIndex = 0; renderCommand(); });
 commandInput.addEventListener('keydown', event => {
+  if (event.key === 'Escape') { closeCommand(); return; }
+  if (!(event.composedPath()[0] instanceof HTMLInputElement)) return;
   const items = getCommandItems();
   if (event.key === 'ArrowDown') { event.preventDefault(); commandIndex = (commandIndex + 1) % Math.max(items.length, 1); renderCommand(); }
   if (event.key === 'ArrowUp') { event.preventDefault(); commandIndex = (commandIndex - 1 + Math.max(items.length, 1)) % Math.max(items.length, 1); renderCommand(); }
   if (event.key === 'Enter' && items[commandIndex]) { event.preventDefault(); selectCommand(items[commandIndex]); }
-  if (event.key === 'Escape') closeCommand();
 });
 command.querySelector('.command-backdrop').addEventListener('click', closeCommand);
 
@@ -537,6 +539,7 @@ byId('image-fallback').addEventListener('change', event => { imageLive.fallback 
 byId('image-break').addEventListener('click', () => { imageLive.src = 'data:image/png;base64,broken'; });
 byId('image-restore').addEventListener('click', () => { imageLive.src = imageScenes[0].src; });
 const imagePreviewLive = byId('image-preview-live'); imagePreviewLive.images = imageScenes;
+initializeComparisonExamples(imageScenes);
 byId('image-preview-open').addEventListener('click', () => imagePreviewLive.show(Number(byId('image-preview-index').value)));
 byId('image-preview-thumbnails').addEventListener('click', event => { const button = event.target.closest('[data-preview-index]'); if (button) imagePreviewLive.show(Number(button.dataset.previewIndex)); });
 for (const name of ['open-change', 'preview-change']) imagePreviewLive.addEventListener(name, event => writeEvent(byId('image-preview-event'), name, { open: imagePreviewLive.open, index: event.detail.index }));

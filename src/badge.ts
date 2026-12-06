@@ -21,6 +21,9 @@ export class HYBadge extends HTMLElement {
   private readonly _slot = document.createElement('slot');
   private readonly _badge = document.createElement('sup');
   private readonly _badgeContent = document.createElement('span');
+  private readonly _badgeSlot = document.createElement('slot');
+  private readonly _badgeObserver = new MutationObserver(() => this._render());
+  private _formatCount: ((count: number, overflowCount: number) => string) | null = null;
   private readonly _status = document.createElement('span');
   private readonly _statusDot = document.createElement('span');
   private readonly _statusText = document.createElement('span');
@@ -58,7 +61,9 @@ export class HYBadge extends HTMLElement {
     `;
     this._wrapper.className = 'wrapper'; this._wrapper.part.add('wrapper');
     this._badge.className = 'badge'; this._badge.part.add('badge'); this._badge.setAttribute('role', 'status'); this._badge.setAttribute('aria-live', 'polite');
-    this._badgeContent.part.add('badge-content'); this._badge.append(this._badgeContent);
+    this._badgeSlot.name = 'badge'; this._badgeSlot.append(this._badgeContent);
+    this._badgeContent.part.add('badge-content'); this._badge.append(this._badgeSlot);
+    this._badgeSlot.addEventListener('slotchange', this._observeBadge);
     this._status.className = 'status'; this._status.part.add('status'); this._status.setAttribute('role', 'status');
     this._statusDot.className = 'status-dot'; this._statusDot.part.add('status-dot');
     this._statusText.className = 'status-text'; this._statusText.part.add('status-text'); this._status.append(this._statusDot, this._statusText);
@@ -73,9 +78,15 @@ export class HYBadge extends HTMLElement {
     this.addEventListener('click', event => { if (this._suppressClick) { this._suppressClick = false; event.preventDefault(); event.stopImmediatePropagation(); } }, { capture: true });
   }
 
-  connectedCallback(): void { this._render(); }
-  disconnectedCallback(): void { this._pointer.cancel(); this._stopRemoveEffect?.(); this._suppressClick = false; }
+  connectedCallback(): void { this._observeBadge(); }
+  disconnectedCallback(): void { this._badgeObserver.disconnect(); this._pointer.cancel(); this._stopRemoveEffect?.(); this._suppressClick = false; }
   attributeChangedCallback(): void { this._pointer.cancel(); this._render(); }
+
+  private _observeBadge = (): void => {
+    this._badgeObserver.disconnect();
+    if (this.isConnected) for (const node of this._badgeSlot.assignedNodes()) this._badgeObserver.observe(node, { childList: true, subtree: true, characterData: true });
+    this._render();
+  };
 
   /** Opt-in literal label; preserve zeros and bypass numeric overflow formatting. */
   get literal(): boolean { return this.hasAttribute('literal'); }
@@ -88,6 +99,8 @@ export class HYBadge extends HTMLElement {
     return value;
   }
   set count(value: HYBadgeCount) { if (value == null) this.removeAttribute('count'); else this.setAttribute('count', String(value)); }
+  get formatCount(): ((count: number, overflowCount: number) => string) | null { return this._formatCount; }
+  set formatCount(value: ((count: number, overflowCount: number) => string) | null) { this._formatCount = value; this._render(); }
   get overflowCount(): number { return boundedInteger(this.getAttribute('overflow-count'), 99, 0, 999999); }
   set overflowCount(value: number) { this.setAttribute('overflow-count', String(boundedInteger(value, 99, 0, 999999))); }
   get showZero(): boolean { return this.hasAttribute('show-zero'); }
@@ -244,14 +257,16 @@ export class HYBadge extends HTMLElement {
     const statusLabel = this.getAttribute('aria-label') || this.text || status || '';
     if (statusLabel) this._status.setAttribute('aria-label', statusLabel); else this._status.removeAttribute('aria-label');
     const value = this.count; const numeric = typeof value === 'number'; const hiddenByZero = numeric && value === 0 && !this.showZero;
-    const showBadge = !showStatus && (this.dot || (value != null && value !== '')) && !hiddenByZero;
-    const display = this.dot ? '' : numeric && value > this.overflowCount ? `${this.overflowCount}+` : String(value ?? '');
+    const rich = !this.dot && this._badgeSlot.assignedNodes().some(node => node instanceof Element || Boolean(node.textContent?.trim()));
+    const showBadge = !showStatus && (rich || (this.dot || (value != null && value !== '')) && !hiddenByZero);
+    const display = this.dot ? '' : numeric && this._formatCount ? this._formatCount(value, this.overflowCount) : numeric && value > this.overflowCount ? `${this.overflowCount}+` : String(value ?? '');
+    this._badgeSlot.hidden = this.dot;
     this._badge.hidden = !showBadge || this.removed; this._badge.classList.toggle('dot', this.dot); this._badgeContent.textContent = display;
     const removable = this.dragRemovable && showBadge && !this.removed;
     this._badge.classList.toggle('removable', removable); this._badge.tabIndex = removable ? 0 : -1;
     if (removable) { this._badge.setAttribute('aria-description', `Drag ${this.removeDistance} pixels away and release, or press Delete to dismiss.`); this._badge.setAttribute('aria-keyshortcuts', 'Delete Backspace'); }
     else { this._badge.removeAttribute('aria-description'); this._badge.removeAttribute('aria-keyshortcuts'); }
-    const badgeLabel = this.getAttribute('aria-label') || (this.dot ? 'Notification' : display);
+    const badgeLabel = this.getAttribute('aria-label') || (rich ? this._badgeSlot.assignedNodes().map(node => node.textContent).join(' ').trim() : this.dot ? 'Notification' : display);
     if (badgeLabel) { this._badge.setAttribute('aria-label', badgeLabel); this._badge.title = this.getAttribute('title') || (this.dot ? '' : String(value ?? '')); }
     else { this._badge.removeAttribute('aria-label'); this._badge.removeAttribute('title'); }
   }

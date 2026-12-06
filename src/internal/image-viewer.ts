@@ -1,6 +1,7 @@
 export interface HYImagePreviewItem { src: string; alt?: string; caption?: string; }
 export interface HYImagePreviewChangeDetail { index: number; item: HYImagePreviewItem; }
 export interface HYImagePreviewOpenDetail { open: boolean; index: number; }
+export interface HYImageViewerOptions { initialZoom: number; zoomStep: number; loop: boolean; wheelZoom: boolean; closeOnMask: boolean; }
 
 /** Native modal image viewer shared by isolated Image and ImagePreview entries. */
 export class HYImageViewer {
@@ -23,6 +24,7 @@ export class HYImageViewer {
   private _returnFocus: HTMLElement | null = null;
   private _drag: { id: number; x: number; y: number; originX: number; originY: number } | null = null;
   private _maskDown = false;
+  private _options: HYImageViewerOptions = { initialZoom: 1, zoomStep: .2, loop: true, wheelZoom: true, closeOnMask: true };
 
   constructor(private readonly _host: HTMLElement, root: ShadowRoot, private readonly _onOpen: (detail: HYImagePreviewOpenDetail) => void, private readonly _onChange: (detail: HYImagePreviewChangeDetail) => void) {
     const style = document.createElement('style'); style.textContent = `
@@ -52,15 +54,28 @@ export class HYImageViewer {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); this.close(); }
       else if (!event.ctrlKey && !event.metaKey && !event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) { event.preventDefault(); event.stopPropagation(); this.navigate(event.key === 'ArrowLeft' ? -1 : 1); }
     });
-    this._stage.addEventListener('wheel', event => { if (this._open) { event.preventDefault(); this._zoom = clamp(this._zoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2), .2, 5); this._transform(); } }, { passive: false });
+    this._stage.addEventListener('wheel', event => {
+      if (!this._open) return;
+      event.preventDefault();
+      if (!this._options.wheelZoom || !event.deltaY) return;
+      const rate = 1 + this._options.zoomStep;
+      this._zoom = clamp(this._zoom * (event.deltaY < 0 ? rate : 1 / rate), .2, 5);
+      this._transform();
+    }, { passive: false });
     this.dialog.addEventListener('pointerdown', event => { this._maskDown = event.target === this.dialog || event.target === this._stage; });
-    this.dialog.addEventListener('click', event => { if (this._maskDown && (event.target === this.dialog || event.target === this._stage)) this.close(); this._maskDown = false; });
+    this.dialog.addEventListener('click', event => { if (this._options.closeOnMask && this._maskDown && (event.target === this.dialog || event.target === this._stage)) this.close(); this._maskDown = false; });
     this._stage.addEventListener('pointerdown', event => { if (event.button !== 0 || this._zoom <= 1 || event.target !== this._image) return; event.preventDefault(); this._drag = { id: event.pointerId, x: event.clientX, y: event.clientY, originX: this._x, originY: this._y }; this._stage.setPointerCapture(event.pointerId); this.dialog.classList.add('dragging'); });
     this._stage.addEventListener('pointermove', event => { if (this._drag?.id === event.pointerId) { this._x = clamp(this._drag.originX + event.clientX - this._drag.x, -5000, 5000); this._y = clamp(this._drag.originY + event.clientY - this._drag.y, -5000, 5000); this._transform(); } });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) this._stage.addEventListener(type, () => this._endDrag());
   }
   get open(): boolean { return this._open; }
   get index(): number { return this._index; }
+  configure(options: HYImageViewerOptions): void {
+    if (options.initialZoom !== this._options.initialZoom) this._zoom = options.initialZoom;
+    this._options = options;
+    this._syncNavigation();
+    this._transform();
+  }
   setItems(items: HYImagePreviewItem[], index: number): void {
     index = Math.max(0, Math.min(items.length - 1, Number.isFinite(index) ? Math.floor(index) : 0));
     const changed = index !== this._index || JSON.stringify(items) !== JSON.stringify(this._items); this._items = items.map(item => ({ ...item })); this._index = index;
@@ -81,16 +96,22 @@ export class HYImageViewer {
     if (notify && this._host.isConnected) this._onOpen({ open: false, index: this._index });
   }
   dispose(): void { this.close(false); this._imageListeners?.abort(); this._imageListeners = null; }
-  navigate(delta: number): void { if (this._items.length <= 1) return; this._index = (this._index + delta + this._items.length) % this._items.length; this._render(); this._onChange({ index: this._index, item: { ...this._items[this._index]! } }); }
+  navigate(delta: number): void {
+    if (this._items.length <= 1) return;
+    const length = this._items.length;
+    const next = this._options.loop ? (this._index + delta + length) % length : clamp(this._index + delta, 0, length - 1);
+    if (next === this._index) return;
+    this._index = next; this._render(); this._onChange({ index: this._index, item: { ...this._items[this._index]! } });
+  }
   private _act(action: string): void {
     if (action === 'close') this.close(); else if (action === 'previous' || action === 'next') this.navigate(action === 'previous' ? -1 : 1);
-    else { if (action === 'in') this._zoom = clamp(this._zoom + .2, .2, 5); else if (action === 'out') this._zoom = clamp(this._zoom - .2, .2, 5); else if (action === 'left') this._rotation -= 90; else if (action === 'right') this._rotation += 90; else if (action === 'reset') { this._zoom = 1; this._rotation = 0; this._x = this._y = 0; } this._transform(); }
+    else { if (action === 'in') this._zoom = clamp(this._zoom + this._options.zoomStep, .2, 5); else if (action === 'out') this._zoom = clamp(this._zoom - this._options.zoomStep, .2, 5); else if (action === 'left') this._rotation -= 90; else if (action === 'right') this._rotation += 90; else if (action === 'reset') { this._zoom = this._options.initialZoom; this._rotation = 0; this._x = this._y = 0; } this._transform(); }
   }
   private _render(): void {
     const item = this._items[this._index]; if (!item) return;
-    this._endDrag(); this._zoom = 1; this._rotation = this._x = this._y = 0;
+    this._endDrag(); this._zoom = this._options.initialZoom; this._rotation = this._x = this._y = 0;
     this._counter.textContent = `${this._index + 1} / ${this._items.length}`; this._caption.textContent = item.caption ?? ''; this._caption.hidden = !item.caption;
-    this._buttons.get('previous')!.disabled = this._buttons.get('next')!.disabled = this._items.length <= 1;
+    this._syncNavigation();
     this._imageListeners?.abort(); this._imageListeners = new AbortController(); const { signal } = this._imageListeners;
     const image = document.createElement('img'); image.className = 'preview-image'; image.part.add('preview-image'); image.alt = item.alt ?? ''; image.draggable = false;
     this._image = image; this._status.textContent = 'Loading image…'; this._status.hidden = false;
@@ -98,7 +119,20 @@ export class HYImageViewer {
     image.addEventListener('error', () => { image.hidden = true; this._status.textContent = 'Image unavailable'; this._status.hidden = false; }, { signal });
     this._imageHost.replaceChildren(image); image.src = item.src; this._transform();
   }
-  private _transform(): void { if (this._image) this._image.style.transform = `translate(${this._x}px, ${this._y}px) rotate(${this._rotation}deg) scale(${this._zoom})`; this.dialog.classList.toggle('zoomed', this._zoom > 1); this._buttons.get('in')!.disabled = this._zoom >= 5; this._buttons.get('out')!.disabled = this._zoom <= .2; }
+  private _syncNavigation(): void {
+    const previous = this._buttons.get('previous')!;
+    const next = this._buttons.get('next')!;
+    previous.disabled = this._items.length <= 1 || !this._options.loop && this._index === 0;
+    next.disabled = this._items.length <= 1 || !this._options.loop && this._index >= this._items.length - 1;
+    const focused = (this.dialog.getRootNode() as ShadowRoot).activeElement;
+    if (previous.disabled && focused === previous || next.disabled && focused === next) this._buttons.get('close')!.focus();
+  }
+  private _transform(): void {
+    if (this._zoom <= 1) { this._endDrag(); this._x = this._y = 0; }
+    if (this._image) this._image.style.transform = `translate(${this._x}px, ${this._y}px) rotate(${this._rotation}deg) scale(${this._zoom})`;
+    this.dialog.classList.toggle('zoomed', this._zoom > 1);
+    this._buttons.get('in')!.disabled = this._zoom >= 5; this._buttons.get('out')!.disabled = this._zoom <= .2;
+  }
   private _endDrag(): void { const drag = this._drag; this._drag = null; if (drag && this._stage.hasPointerCapture(drag.id)) this._stage.releasePointerCapture(drag.id); this.dialog.classList.remove('dragging'); }
 }
 export function normalizePreviewItems(value: unknown): HYImagePreviewItem[] { return Array.isArray(value) ? value.flatMap(item => typeof item === 'string' && item ? [{ src: item }] : item && typeof item.src === 'string' && item.src ? [{ src: item.src, ...(typeof item.alt === 'string' ? { alt: item.alt } : {}), ...(typeof item.caption === 'string' ? { caption: item.caption } : {}) }] : []) : []; }

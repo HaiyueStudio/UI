@@ -1,5 +1,5 @@
 import { hyText, watchLocale } from './internal/locale.js';
-import { captureFormFields, captureScopedFormFields, equalFieldValue, fieldPath, isCheckable, readFormValues, resolveFieldName, usesCommittedValueEvents, usesMultipleDates, usesPluralValue, validateFormItem, type FormValidation } from './internal/form-control.js';
+import { captureFormFields, captureFormValidation, captureScopedFormFields, equalFieldValue, fieldPath, formNormalizerChanged, isCheckable, readFieldValue, readFormValues, resolveFieldName, usesCommittedValueEvents, usesMultipleDates, usesPluralValue, validateFormItem, type FormValidation } from './internal/form-control.js';
 
 export type HYFormValue = FormDataEntryValue | FormDataEntryValue[];
 type SettableFormValue = string | number | boolean | readonly (string | number)[] | readonly (readonly (string | number)[])[];
@@ -36,9 +36,20 @@ interface FieldSubscription {
   listener: (snapshot: HYFormFieldSnapshot) => void;
 }
 interface ListRow extends HYFormListRow { defaults: HYFormInitialValues; }
+type FormField = HTMLElement & { value?: unknown; checked?: boolean; fileList?: unknown; disabled?: boolean };
+type PreservedField = { name: string; normalizer?: FormItem['normalizeValue'] };
+type DetachedField = {
+  source: WeakRef<FormField>;
+  kind: string;
+  choice?: unknown;
+  raw: unknown;
+  entries: FormDataEntryValue[];
+};
 interface FormItem extends HTMLElement {
   name: string;
   readonly value?: unknown;
+  readonly preserve?: boolean;
+  normalizeValue?: ((value: unknown) => FormDataEntryValue | readonly FormDataEntryValue[] | undefined) | null;
   error: string;
   validate(): Promise<boolean>;
   clearValidation(): void;
@@ -76,6 +87,7 @@ function equalSubscribedValue(left: HYFormValue | undefined, right: HYFormValue 
 /** Owns a real light-DOM form so native and form-associated custom controls share one owner. */
 export class HYForm extends HTMLElement {
   private readonly _form = document.createElement('form');
+  private readonly _disabledFields = document.createElement('fieldset');
   private readonly _observer = new MutationObserver(() => this._adoptChildren());
   private _listeners: AbortController | null = null;
   private _revision = 0;
@@ -88,11 +100,14 @@ export class HYForm extends HTMLElement {
   private readonly _subscriptions = new Set<FieldSubscription>();
   private readonly _lists = new Map<HTMLElement, HYFormFieldList>();
   private readonly _fieldObserver = new MutationObserver(() => this._scheduleFields());
+  private readonly _preserveObserver = new MutationObserver(() => this._updatePreserved());
+  private _preserveItems = new Map<FormField, PreservedField>();
+  private readonly _preservedValues = new Map<string, DetachedField[]>();
   private _fieldsScheduled = false;
   private _initialValues: HYFormInitialValues = {};
   private _applyInitialOnConnect = false;
   private _hostReset: { event?: Event } | null = null;
-  static get observedAttributes(): string[] { return ['layout', 'aria-label', 'autocomplete']; }
+  static get observedAttributes(): string[] { return ['layout', 'aria-label', 'autocomplete', 'disabled', 'preserve', 'label-width', 'label-align', 'required-mark']; }
   constructor() {
     super(); const root = this.attachShadow({ mode: 'open' }); const style = document.createElement('style');
     style.textContent = `
@@ -100,13 +115,17 @@ export class HYForm extends HTMLElement {
       ::slotted(form) { display: flex; flex-direction: column; gap: var(--hy-form-gap, var(--hy-space-8, 16px)); margin: 0; }
       :host([layout="inline"]) ::slotted(form) { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
     `;
-    this._form.noValidate = true; this._form.setAttribute('part', 'form'); root.append(style, document.createElement('slot'));
+    this._form.noValidate = true; this._form.setAttribute('part', 'form');
+    this._disabledFields.disabled = true; this._disabledFields.inert = true; this._disabledFields.style.display = 'contents';
+    root.append(style, document.createElement('slot'));
   }
   private _stopLocale: (() => void) | null = null;
   connectedCallback(): void {
     this._stopLocale?.();
     this._stopLocale = watchLocale(this, () => this._sync());
     this._adoptChildren(); this._observer.observe(this, { childList: true });
+    this._observer.observe(this._form, { childList: true });
+    this._preserveObserver.observe(this._form, { childList: true, subtree: true, attributes: true, attributeFilter: ['preserve', 'name'] });
     this._listeners?.abort(); this._listeners = new AbortController(); const { signal } = this._listeners;
     this._form.addEventListener('submit', this._onSubmit, { signal }); this._form.addEventListener('reset', this._onReset, { signal });
     this._form.addEventListener('input', this._onInput, { signal }); this._form.addEventListener('change', this._onInput, { signal });
@@ -121,14 +140,35 @@ export class HYForm extends HTMLElement {
       this._resetInitialFieldStates();
     }
     if (this._subscriptions.size) this._observeFields();
+    this._updatePreserved();
     this._scheduleFields();
   }
-  disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null; this._observer.disconnect(); this._fieldObserver.disconnect(); this._listeners?.abort(); this._listeners = null; this._submission++; this._revision++; this._fieldEpoch++; }
-  attributeChangedCallback(): void { this._sync(); }
+  disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null; this._observer.disconnect(); this._fieldObserver.disconnect(); this._preserveObserver.disconnect(); this._listeners?.abort(); this._listeners = null; this._submission++; this._revision++; this._fieldEpoch++; }
+  attributeChangedCallback(name: string): void {
+    if (name === 'disabled') {
+      this._revision++;
+      this._fieldEpoch++;
+      this._syncDisabled();
+      if (this.disabled) this.clearValidation();
+      this._scheduleFields();
+    }
+    if (name === 'preserve' && this.isConnected) this._updatePreserved();
+    this._sync();
+  }
+  get disabled(): boolean { return this.hasAttribute('disabled'); }
+  set disabled(value: boolean) { this.toggleAttribute('disabled', value); }
   get layout(): HYFormLayout { const value = this.getAttribute('layout'); return value === 'horizontal' || value === 'inline' ? value : 'vertical'; }
   set layout(value: HYFormLayout) { this.setAttribute('layout', value); }
+  get preserve(): boolean { return this.hasAttribute('preserve') && this.getAttribute('preserve') !== 'false'; }
+  set preserve(value: boolean) { if (value) this.setAttribute('preserve', ''); else this.removeAttribute('preserve'); }
+  get labelWidth(): string { return this.getAttribute('label-width') ?? ''; }
+  set labelWidth(value: string | number) { this.setAttribute('label-width', typeof value === 'number' ? `${value}px` : value); }
+  get labelAlign(): 'start' | 'center' | 'end' { const value = this.getAttribute('label-align'); return value === 'end' || value === 'center' ? value : 'start'; }
+  set labelAlign(value: 'start' | 'center' | 'end') { this.setAttribute('label-align', value); }
+  get requiredMark(): boolean { return this.getAttribute('required-mark') !== 'false'; }
+  set requiredMark(value: boolean) { this.setAttribute('required-mark', String(value)); }
   get formElement(): HTMLFormElement { return this._form; }
-  get formData(): FormData { return new FormData(this._form); }
+  get formData(): FormData { return this._captureFormData().formData; }
   get values(): Record<string, HYFormValue> { return readFormValues(this.formData); }
   getFieldValue(path: HYFormPath): HYFormValue | undefined {
     const values = this.values;
@@ -377,6 +417,7 @@ export class HYForm extends HTMLElement {
       }
     }
     this._revision++;
+    this._updatePreserved(new Set(normalized.keys()));
     for (const [item, value] of before) if (!equalFieldValue(value, item.value)) item.setServerError?.('');
     for (const name of normalized.keys()) this._queueDependencies(name);
     this._scheduleFields();
@@ -433,6 +474,7 @@ export class HYForm extends HTMLElement {
     return true;
   }
   async submit(): Promise<boolean> {
+    if (this.disabled) return false;
     const submission = ++this._submission;
     const run = this._captureValidation();
     if (!await this._validate(run) || submission !== this._submission || !run.current()) return false;
@@ -450,6 +492,7 @@ export class HYForm extends HTMLElement {
   resetFields(paths?: readonly HYFormPath[]): void {
     if (!paths) { this.reset(); return; }
     if (!paths.length) return;
+    this._updatePreserved();
     this._revision++;
     this._submission++;
     const elements = [...this._form.elements].filter((element): element is HTMLElement => element instanceof HTMLElement);
@@ -457,7 +500,9 @@ export class HYForm extends HTMLElement {
       ...elements.map(element => element.getAttribute('name') ?? ''),
       ...this._items().map(item => item.name),
       ...[...this._lists.values()].map(list => list.path),
+      ...this._preservedValues.keys(),
     ]);
+    for (const name of this._preservedValues.keys()) if (matches(name)) this._preservedValues.delete(name);
     const fields = elements.filter(element => matches(element.getAttribute('name') ?? ''));
     for (const field of fields) {
       const resettable = field as HTMLElement & { formResetCallback?: () => void };
@@ -568,22 +613,89 @@ export class HYForm extends HTMLElement {
     if (row.parentNode === container && movable.moveBefore) movable.moveBefore(row, before);
     else container.insertBefore(row, before);
   }
-  private _captureFormData(): FormData {
-    // A native formdata listener may retain its argument. Keep the validation
-    // and submit snapshot independent of any later edits to that object.
+  private _captureFormData(): { normalized: NonNullable<FormValidation['normalized']>; formData: FormData } {
+    this._updatePreserved();
+    const data = new FormData(this._form);
     const formData = new FormData();
-    for (const [name, value] of this.formData) formData.append(name, value);
-    return formData;
+    const normalized = new Map<HTMLElement, { value: unknown } | { error: unknown }>();
+    if (this.disabled) {
+      for (const [name, value] of data) formData.append(name, value);
+      return { formData, normalized };
+    }
+
+    // Index successful controls by their contribution to each name. Rebuilding
+    // from the native snapshot preserves order and entries added by formdata listeners.
+    const indices = new Map<string, number>();
+    const replacements = new Map<string, Map<number, readonly FormDataEntryValue[]>>();
+    const applied = new Set<FormItem>();
+    for (const field of this._form.elements) {
+      if (!(field instanceof HTMLElement)) continue;
+      const name = field.getAttribute('name');
+      if (!name) continue;
+      const index = indices.get(name) ?? 0;
+      const count = this._entryCount(field);
+      indices.set(name, index + count);
+      const item = field.closest<FormItem>('hy-form-item');
+      if (!count || !item?.normalizeValue || item.name !== name || item.closest('hy-form') !== this || applied.has(item)) continue;
+      applied.add(item);
+      try {
+        const value = item.normalizeValue(item.value);
+        normalized.set(item, { value });
+        const at = replacements.get(name) ?? new Map();
+        at.set(index, this._normalizeEntries(value));
+        for (let offset = 1; offset < count; offset++) at.set(index + offset, []);
+        replacements.set(name, at);
+      } catch (error) { normalized.set(item, { error }); }
+    }
+
+    indices.clear();
+    for (const [name, value] of data) {
+      const index = indices.get(name) ?? 0;
+      indices.set(name, index + 1);
+      for (const entry of replacements.get(name)?.get(index) ?? [value]) formData.append(name, entry);
+    }
+    for (const [name, fields] of this._preservedValues) {
+      for (const field of fields) for (const entry of field.entries) formData.append(name, entry);
+    }
+    return { formData, normalized };
+  }
+  private _entryCount(field: FormField): number {
+    if (field.disabled || field.matches(':disabled') || field instanceof HTMLFieldSetElement || field instanceof HTMLButtonElement || field instanceof HTMLOutputElement) return 0;
+    if (isCheckable(field)) return Number(Boolean(field.checked));
+    if (field instanceof HTMLInputElement) {
+      if (['submit', 'button', 'reset', 'image'].includes(field.type)) return 0;
+      if (field.type === 'file') return Math.max(1, field.files?.length ?? 0);
+    }
+    if (field instanceof HTMLSelectElement) return [...field.selectedOptions].filter(option => !option.matches(':disabled')).length;
+    if (field.matches('hy-upload')) return (Reflect.get(field, 'files') as File[] | undefined)?.length ?? 0;
+    if (field.matches('hy-select[multiple],hy-tree-select[multiple],hy-transfer,hy-input-tag')) {
+      const value = readFieldValue(field);
+      return Array.isArray(value) ? value.length : 0;
+    }
+    return 1;
+  }
+  private _normalizeEntries(value: ReturnType<NonNullable<FormItem['normalizeValue']>>): readonly FormDataEntryValue[] {
+    return value === undefined ? [] : typeof value === 'string' || value instanceof File ? [value] : value;
+  }
+  [formNormalizerChanged](): void {
+    this._revision++;
+    this._fieldEpoch++;
+    this._scheduleFields();
+  }
+  [captureFormValidation](fieldsUnchanged: () => boolean): FormValidation & { formData: FormData } {
+    const epoch = this._fieldEpoch;
+    const snapshot = this._captureFormData();
+    return {
+      ...snapshot,
+      values: readFormValues(snapshot.formData),
+      current: () => this.isConnected && epoch === this._fieldEpoch && fieldsUnchanged(),
+    };
   }
   private _captureValidation(): FormValidation & { formData: FormData } {
+    this._updatePreserved();
     const revision = this._revision;
     const fieldsUnchanged = captureFormFields(this._form);
-    const formData = this._captureFormData();
-    return {
-      formData,
-      values: readFormValues(formData),
-      current: () => this.isConnected && revision === this._revision && fieldsUnchanged(),
-    };
+    return this[captureFormValidation](() => this._revision === revision && fieldsUnchanged());
   }
   private _validateItem(item: FormItem, run: FormValidation): Promise<boolean> {
     return item[validateFormItem]?.(run) ?? item.validate();
@@ -593,12 +705,13 @@ export class HYForm extends HTMLElement {
     if (!pending.length) return true;
     const epoch = this._fieldEpoch;
     const snapshots = pending.map(item => captureScopedFormFields(this._form, () => [item.name, ...(item.dependencies ?? [])]));
-    const values = readFormValues(this._captureFormData());
+    const { formData, normalized } = this._captureFormData();
+    const values = readFormValues(formData);
     const results = await Promise.all(pending.map(async (item, index) => {
       const current = () => this.isConnected && epoch === this._fieldEpoch && snapshots[index]!();
       if (automatic) this._dependencyRuns.set(item, current);
       try {
-        return await this._validateItem(item, { values, current, only: validateOnly }) && current();
+        return await this._validateItem(item, { values, current, normalized, only: validateOnly }) && current();
       } finally {
         if (this._dependencyRuns.get(item) === current) this._dependencyRuns.delete(item);
       }
@@ -609,12 +722,92 @@ export class HYForm extends HTMLElement {
     const nodes = [...this.childNodes].filter(node => node !== this._form);
     if (nodes.length) this._form.append(...nodes);
     if (this._form.parentNode !== this) this.append(this._form);
+    this._syncDisabled();
+  }
+  private _updatePreserved(overwritten?: ReadonlySet<string>): void {
+    if (this.disabled || !this.isConnected) return;
+    if (!this.preserve && !this._preserveItems.size && !this._form.querySelector('hy-form-item[preserve]:not([preserve="false"])')) return;
+    const current = new Map<FormField, PreservedField>();
+    for (const field of this._form.elements) {
+      if (!(field instanceof HTMLElement)) continue;
+      const item = field.closest<FormItem>('hy-form-item');
+      const name = field.getAttribute('name');
+      if (!name || !item || !(item.preserve ?? this.preserve) || item.closest('hy-form') !== this) continue;
+      current.set(field, { name, normalizer: item.normalizeValue });
+    }
+    for (const [field, snapshot] of this._preserveItems) {
+      if (current.has(field) || this._form.contains(field)) continue;
+      const { name, normalizer } = snapshot;
+      const raw = readFieldValue(field);
+      const entries = this._detachedEntries(field, raw);
+      let normalized = entries;
+      if (normalizer && entries.length) {
+        try { normalized = [...this._normalizeEntries(normalizer(raw))]; } catch { /* retain the raw entries */ }
+      }
+      const saved = this._preservedValues.get(name) ?? [];
+      const kind = field instanceof HTMLInputElement ? `INPUT:${field.type}` : field.tagName;
+      saved.push({ source: new WeakRef(field), kind, choice: isCheckable(field) ? field.value : undefined, raw, entries: normalized });
+      this._preservedValues.set(name, saved);
+    }
+    for (const [field, { name }] of current) {
+      if (this._preserveItems.has(field)) continue;
+      const saved = this._preservedValues.get(name);
+      if (!saved) continue;
+      const same = saved.findIndex(record => record.source.deref() === field);
+      const kind = field instanceof HTMLInputElement ? `INPUT:${field.type}` : field.tagName;
+      const choice = isCheckable(field) ? field.value : undefined;
+      const index = same >= 0 ? same : saved.findIndex(record => record.kind === kind && record.choice === choice);
+      if (index < 0 || !overwritten?.has(name) && !this._restoreField(field, saved[index]!.raw)) continue;
+      saved.splice(index, 1);
+      if (!saved.length) this._preservedValues.delete(name);
+    }
+    this._preserveItems = current;
+  }
+  private _detachedEntries(field: FormField, raw: unknown): FormDataEntryValue[] {
+    if (field.disabled || field.matches(':disabled')) return [];
+    if (isCheckable(field)) return raw ? [String(field.value ?? 'on')] : [];
+    if (field.matches('hy-upload')) return [...(Reflect.get(field, 'files') as File[] ?? [])];
+    if (field instanceof HTMLInputElement && field.type === 'file' && Array.isArray(raw) && !raw.length) return [new File([], '', { type: 'application/octet-stream' })];
+    if (field.matches('hy-cascader,hy-date-picker[range],hy-date-picker-panel[range],hy-time-picker[range],hy-range[range]') || usesMultipleDates(field)) return [JSON.stringify(raw)];
+    const values = field instanceof HTMLSelectElement ? [...field.selectedOptions].filter(option => !option.matches(':disabled')).map(option => option.value) : raw;
+    return (Array.isArray(values) ? values : [values]).flatMap<FormDataEntryValue>(value =>
+      value instanceof File ? [value] : typeof value === 'string' || typeof value === 'number' ? [String(value)] : []);
+  }
+  private _restoreField(field: FormField, raw: unknown): boolean {
+    if (field.matches('hy-upload') && Array.isArray(raw)) field.fileList = raw;
+    else if (isCheckable(field)) field.checked = Boolean(raw);
+    else if (field instanceof HTMLInputElement && field.type === 'file') {
+      if (!Array.isArray(raw) || raw.some(file => !(file instanceof File))) return false;
+      const transfer = new DataTransfer();
+      for (const file of raw) transfer.items.add(file);
+      field.files = transfer.files;
+    } else if (field instanceof HTMLSelectElement && field.multiple && Array.isArray(raw)) {
+      for (const option of field.options) option.selected = raw.includes(option.value);
+    } else if (usesMultipleDates(field)) Reflect.set(field, 'multipleValues', raw);
+    else if (usesPluralValue(field) || field.matches('hy-input-tag,hy-transfer,hy-tree-select[multiple]')) {
+      Reflect.set(field, 'values', raw);
+    } else if ('value' in field && raw !== undefined) field.value = field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement ? String(raw ?? '') : raw;
+    else return false;
+    return true;
+  }
+  private _syncDisabled(): void {
+    if (this.disabled) {
+      const fields = [...this._form.childNodes].filter(node => node !== this._disabledFields);
+      if (this._disabledFields.parentNode !== this._form) this._form.append(this._disabledFields);
+      if (fields.length) this._disabledFields.append(...fields);
+    } else if (this._disabledFields.parentNode === this._form) {
+      this._disabledFields.replaceWith(...this._disabledFields.childNodes);
+    }
+    this._form.setAttribute('aria-disabled', String(this.disabled));
   }
   private _sync(): void {
     this._form.setAttribute('aria-label', this.getAttribute('aria-label') || hyText(this, 'Form'));
     this._form.autocomplete = this.getAttribute('autocomplete') === 'off' ? 'off' : 'on';
     this._form.style.setProperty('--hy-form-item-columns', this.layout === 'horizontal' ? 'var(--hy-form-label-width, 120px) minmax(0,1fr)' : 'minmax(0,1fr)');
     this._form.style.setProperty('--hy-form-control-column', this.layout === 'horizontal' ? '2' : '1');
+    this._form.style.setProperty('--hy-form-label-width', CSS.supports('width', this.labelWidth) ? this.labelWidth : '');
+    this._form.style.setProperty('--hy-form-label-align', this.labelAlign);
+    this._form.style.setProperty('--hy-form-required-mark', this.requiredMark ? '' : 'none');
   }
   private _queueDependencies(name: string): void {
     if (!name) return;
@@ -633,8 +826,10 @@ export class HYForm extends HTMLElement {
   private _onInput = (event: Event): void => {
     if (event.type !== 'value-change' && usesCommittedValueEvents(event.target)) return;
     this._revision++;
+    const name = event.target instanceof HTMLElement ? event.target.getAttribute('name') ?? '' : '';
+    this._updatePreserved(name ? new Set([name]) : undefined);
     this._scheduleFields();
-    if (event.target instanceof HTMLElement) this._queueDependencies(event.target.getAttribute('name') ?? '');
+    this._queueDependencies(name);
   };
   private _onSubmit = (event: SubmitEvent): void => { event.preventDefault(); void this.submit(); };
   private _onReset = (event: Event): void => {
@@ -645,20 +840,25 @@ export class HYForm extends HTMLElement {
   };
   private _finishReset(): void {
     this._revision++; this._fieldEpoch++; this._submission++;
+    this._preservedValues.clear();
+    this._preserveItems.clear();
     for (const [container, list] of this._lists) if (this.contains(container)) list.reset();
     if (Object.keys(this._initialValues).length) this.setValues(this._initialValues);
     this._dependencyChanges.clear();
     for (const item of this._items()) item.resetFieldState ? item.resetFieldState(true) : item.clearValidation();
+    this._updatePreserved();
     this._scheduleFields();
     this.dispatchEvent(new Event('form-reset', { bubbles: true, composed: true }));
   }
   private _onButtonClick = (event: MouseEvent): void => {
+    if (this.disabled) return;
     const button = event.composedPath().find(node => node instanceof HTMLElement && node.tagName === 'HY-BUTTON') as HTMLElement | undefined;
     if (!button || event.defaultPrevented || button.hasAttribute('disabled') || button.hasAttribute('loading')) return;
     if (button.getAttribute('type') === 'submit') { event.preventDefault(); this._form.requestSubmit(); }
     else if (button.getAttribute('type') === 'reset') { event.preventDefault(); this.reset(); }
   };
   private _onKeydown = (event: KeyboardEvent): void => {
+    if (this.disabled) return;
     if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || event.defaultPrevented || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
     const target = event.composedPath()[0];
     const root = target instanceof HTMLInputElement ? target.getRootNode() : null;

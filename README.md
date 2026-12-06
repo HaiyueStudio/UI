@@ -1760,8 +1760,8 @@ Escape restores the focused container. Disconnect closes the panel and releases 
 
 | 自定义元素 | 子路径 | 常用配置 |
 | --- | --- | --- |
-| `hy-config-provider` | `@haiyue/ui/config-provider` | 可嵌套的 `locale`、`messages`、`size`、`dir` 及 `componentTokens`。尺寸作用于常用输入和选择控件，局部组件令牌可覆盖主题值。 |
-| `hy-color-picker` | `@haiyue/ui/color-picker` | HEX、RGB(A)、预设颜色、`alpha`、`format`、`compact`。通过 `value-change` 读取颜色。 |
+| `hy-config-provider` | `@haiyue/ui/config-provider` | 可嵌套的 `locale`、`messages`、`size`、`dir` 及 `componentTokens`。`feedback` 和 `getHYFeedback()` 提供含 `prompt()` 的 `HYScopedFeedback`。 |
+| `hy-color-picker` | `@haiyue/ui/color-picker` | HEX、RGB(A)、预设颜色、`alpha`、`format`、`compact`。用 `displayFormat` 读取和设置 HEX / RGB / HSV 格式。通过 `value-change` 读取颜色。 |
 | `hy-transfer` | `@haiyue/ui/transfer` | 传入 `options` 与 `values`，支持两侧搜索、批量移动、禁用选项、`renderItem` 和 `filterMethod`。 |
 | `hy-calendar` | `@haiyue/ui/calendar` | 支持独立月视图、年视图、`header` 插槽、`viewDate`、`weekStart`、`disabledDate`、`renderCell` 和 `view-change`。选中值为本地 ISO 日期。 |
 | `hy-input-tag` | `@haiyue/ui/input-tag` | `values`、`maxCount`、`tokenSeparators`。支持 Enter、批量粘贴、退格和逐个移除。 |

@@ -1,4 +1,7 @@
 import { finiteNumber } from './internal/numbers.js';
+import { constrainPopup, popupBounds, readPopupOffset } from './internal/popup-position.js';
+
+export type HYTooltipTrigger = 'hover' | 'focus' | 'click' | 'manual';
 
 export type HYTooltipPlacement =
   | 'top'
@@ -48,7 +51,7 @@ export class HYTooltip extends HTMLElement {
   private readonly _observer = new MutationObserver(() => this._syncDescriptions());
 
   static get observedAttributes(): string[] {
-    return ['label', 'placement', 'delay', 'disabled', 'arrow', 'no-arrow'];
+    return ['label', 'placement', 'delay', 'disabled', 'arrow', 'no-arrow', 'open', 'trigger', 'controlled', 'offset', 'fallback-placements'];
   }
 
   constructor() {
@@ -62,9 +65,10 @@ export class HYTooltip extends HTMLElement {
       }
       .tooltip {
         position: fixed;
-        z-index: 10001;
+        z-index: var(--hy-popup-z-index, 10001);
         box-sizing: border-box;
-        max-width: min(280px, calc(100vw - 16px));
+        max-width: min(280px, var(--_hy-popup-width, calc(100vw - 16px)));
+        max-height: var(--_hy-popup-height, calc(100dvh - 16px));
         padding: calc(var(--hy-space-2, 4px) + 1px) var(--hy-space-4, 8px);
         border-radius: var(--hy-radius-sm, 4px);
         color: var(--hy-tooltip-text-color, #f4f7fb);
@@ -116,8 +120,10 @@ export class HYTooltip extends HTMLElement {
     this.addEventListener('focusin', this._onEnter);
     this.addEventListener('focusout', this._onLeave);
     this.addEventListener('keydown', this._onKeyDown);
+    this.addEventListener('click', this._onClick);
     this._observer.observe(this, { childList: true, subtree: true });
     this._syncLabel();
+    if (this.open) this._show();
   }
 
   disconnectedCallback(): void {
@@ -126,17 +132,24 @@ export class HYTooltip extends HTMLElement {
     this.removeEventListener('focusin', this._onEnter);
     this.removeEventListener('focusout', this._onLeave);
     this.removeEventListener('keydown', this._onKeyDown);
+    this.removeEventListener('click', this._onClick);
     this._clearShowTimer();
     this._hide();
+    if (this._transientOpen && !this.controlled) this.open = false;
     this._observer.disconnect();
     this._clearDescriptions();
   }
 
   attributeChangedCallback(name: string): void {
+    if (name === 'trigger') {
+      this._clearShowTimer();
+      if (this._transientOpen && !this.controlled) this.open = false;
+    }
     if (name === 'label') this._syncLabel();
-    if (name === 'disabled') { this._clearShowTimer(); this._hide(); this._syncDescriptions(); }
+    if (name === 'disabled') { this._clearShowTimer(); if (this.hasAttribute('disabled')) this._hide(); else if (this.open) this._show(); this._syncDescriptions(); }
     if (name === 'arrow' || name === 'no-arrow') this._syncArrow();
-    if ((name === 'placement' || name === 'disabled' || name === 'arrow' || name === 'no-arrow') && this._visible) {
+    if (name === 'open') { this._clearShowTimer(); if (this.open) this._show(); else this._hide(); }
+    if (['placement', 'disabled', 'arrow', 'no-arrow', 'offset', 'fallback-placements'].includes(name) && this._visible) {
       this._syncPosition();
     }
   }
@@ -157,6 +170,20 @@ export class HYTooltip extends HTMLElement {
   set placement(value: HYTooltipPlacement) {
     this.setAttribute('placement', value);
   }
+  get open(): boolean { return this.hasAttribute('open'); }
+  set open(value: boolean) { this._transientOpen = false; this.toggleAttribute('open', value); }
+  get controlled(): boolean { return this.hasAttribute('controlled'); }
+  set controlled(value: boolean) { this.toggleAttribute('controlled', value); }
+  get triggers(): readonly HYTooltipTrigger[] {
+    return (this.getAttribute('trigger') ?? 'hover focus').split(/[,\s]+/).filter((value): value is HYTooltipTrigger => ['hover', 'focus', 'click', 'manual'].includes(value));
+  }
+  set triggers(value: readonly HYTooltipTrigger[]) { this.setAttribute('trigger', value.join(' ')); }
+  get offset(): number { return readPopupOffset(this, TRIGGER_GAP); }
+  set offset(value: number) { this.setAttribute('offset', String(value)); }
+  get fallbackPlacements(): readonly HYTooltipPlacement[] {
+    return (this.getAttribute('fallback-placements') ?? '').split(/[,\s]+/).filter((value): value is HYTooltipPlacement => TOOLTIP_PLACEMENTS.has(value as HYTooltipPlacement));
+  }
+  set fallbackPlacements(value: readonly HYTooltipPlacement[]) { this.setAttribute('fallback-placements', value.join(',')); }
 
   get delay(): number {
     const value = finiteNumber(this.getAttribute('delay'), DEFAULT_DELAY);
@@ -182,21 +209,31 @@ export class HYTooltip extends HTMLElement {
     }
   }
 
-  private _onEnter = (): void => {
+  private _onEnter = (event: Event): void => {
+    if (!this.triggers.includes(event.type === 'focusin' ? 'focus' : 'hover')) return;
     if (this.hasAttribute('disabled') || !this.label) return;
     this._syncDescriptions();
     this._clearShowTimer();
-    this._showTimer = window.setTimeout(() => this._show(), this.delay);
+    this._showTimer = window.setTimeout(() => { this._showTimer = null; this._requestOpen(true); }, this.delay);
   };
 
-  private _onLeave = (): void => {
+  private _onLeave = (event: Event): void => {
+    if (!this.triggers.includes(event.type === 'focusout' ? 'focus' : 'hover')) return;
     this._clearShowTimer();
-    this._hide();
+    this._requestOpen(false);
   };
 
   private _onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') { this._clearShowTimer(); this._hide(); }
+    if (event.key === 'Escape') { this._clearShowTimer(); this._requestOpen(false); }
   };
+
+  private _onClick = (event: MouseEvent): void => { if (!event.defaultPrevented && this.triggers.includes('click')) this._requestOpen(!this.open); };
+  private _transientOpen = false;
+  private _requestOpen(open: boolean): void {
+    if (open === this.open || open && (this.hasAttribute('disabled') || !this.label)) return;
+    if (!this.controlled) { this.open = open; this._transientOpen = open; }
+    this.dispatchEvent(new CustomEvent('open-change', { detail: { open }, bubbles: true, composed: true }));
+  }
 
   private _show(): void {
     this._showTimer = null;
@@ -226,6 +263,7 @@ export class HYTooltip extends HTMLElement {
   private _syncLabel(): void {
     this._content.textContent = this.label;
     if (!this.label) { this._clearShowTimer(); this._hide(); }
+    else if (this.open) this._show();
     this._syncDescriptions();
   }
 
@@ -284,18 +322,25 @@ export class HYTooltip extends HTMLElement {
 
   private _syncPosition(): void {
     const hostRect = this.getBoundingClientRect();
+    const bounds = popupBounds(this);
+    constrainPopup(this._tooltip, bounds);
     const tooltipRect = this._measureTooltip();
-    const placement = this.placement;
-    let top = getAlignedTop(hostRect, tooltipRect, placement);
-    let left = getAlignedLeft(hostRect, tooltipRect, placement);
-
-    if (placement.startsWith('top')) top = hostRect.top - tooltipRect.height - TRIGGER_GAP;
-    else if (placement.startsWith('bottom')) top = hostRect.bottom + TRIGGER_GAP;
-    else if (placement.startsWith('left')) left = hostRect.left - tooltipRect.width - TRIGGER_GAP;
-    else if (placement.startsWith('right')) left = hostRect.right + TRIGGER_GAP;
-
-    top = clamp(top, VIEWPORT_PADDING, window.innerHeight - tooltipRect.height - VIEWPORT_PADDING);
-    left = clamp(left, VIEWPORT_PADDING, window.innerWidth - tooltipRect.width - VIEWPORT_PADDING);
+    const gap = this.offset;
+    const positions = [this.placement, ...this.fallbackPlacements].map(placement => {
+      let top = getAlignedTop(hostRect, tooltipRect, placement);
+      let left = getAlignedLeft(hostRect, tooltipRect, placement);
+      if (placement.startsWith('top')) top = hostRect.top - tooltipRect.height - gap;
+      else if (placement.startsWith('bottom')) top = hostRect.bottom + gap;
+      else if (placement.startsWith('left')) left = hostRect.left - tooltipRect.width - gap;
+      else if (placement.startsWith('right')) left = hostRect.right + gap;
+      const overflow = Math.max(0, bounds.top + VIEWPORT_PADDING - top) + Math.max(0, top + tooltipRect.height + VIEWPORT_PADDING - bounds.bottom)
+        + Math.max(0, bounds.left + VIEWPORT_PADDING - left) + Math.max(0, left + tooltipRect.width + VIEWPORT_PADDING - bounds.right);
+      return { placement, top, left, overflow };
+    });
+    const best = positions.reduce((best, position) => position.overflow < best.overflow ? position : best);
+    const { placement } = best;
+    const top = clamp(best.top, bounds.top + VIEWPORT_PADDING, bounds.bottom - tooltipRect.height - VIEWPORT_PADDING);
+    const left = clamp(best.left, bounds.left + VIEWPORT_PADDING, bounds.right - tooltipRect.width - VIEWPORT_PADDING);
     this._tooltip.style.top = `${top}px`;
     this._tooltip.style.left = `${left}px`;
     this._syncArrowPosition(hostRect, tooltipRect, top, left, placement);

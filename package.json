@@ -256,6 +256,10 @@
       "types": "./dist/color-picker.d.ts",
       "import": "./dist/color-picker.js"
     },
+    "./color-picker-panel": {
+      "types": "./dist/color-picker-panel.d.ts",
+      "import": "./dist/color-picker-panel.js"
+    },
     "./config-provider": {
       "types": "./dist/config-provider.d.ts",
       "import": "./dist/config-provider.js"
@@ -328,6 +332,14 @@
     "./descriptions": { "types": "./dist/descriptions.d.ts", "import": "./dist/descriptions.js" },
     "./themes/light.css": "./themes/haiyue-light.css",
     "./themes/dark.css": "./themes/haiyue-dark.css",
+    "./backtop": { "types": "./dist/backtop.d.ts", "import": "./dist/backtop.js" },
+    "./float-button": { "types": "./dist/float-button.d.ts", "import": "./dist/float-button.js" },
+    "./layout": { "types": "./dist/layout.d.ts", "import": "./dist/layout.js" },
+    "./listy": { "types": "./dist/listy.d.ts", "import": "./dist/listy.js" },
+    "./page-header": { "types": "./dist/page-header.d.ts", "import": "./dist/page-header.js" },
+    "./splitter": { "types": "./dist/splitter.d.ts", "import": "./dist/splitter.js" },
+    "./time-select": { "types": "./dist/time-select.d.ts", "import": "./dist/time-select.js" },
+    "./typography": { "types": "./dist/typography.d.ts", "import": "./dist/typography.js" },
     "./package.json": "./package.json",
     "./expandable": {
       "types": "./dist/expandable.d.ts",

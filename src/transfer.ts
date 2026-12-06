@@ -1,5 +1,6 @@
 import { HYEditableValue, HY_EDITOR_STYLES, HY_VALUE_ATTRIBUTES, decodeStringList, encodeStringList } from './internal/editable-value.js';
 import { hyText } from './internal/locale.js';
+import { finiteNumber } from './internal/numbers.js';
 
 export interface HYTransferOption {
   readonly value: string;
@@ -23,11 +24,16 @@ interface TransferPanel {
   readonly list: HTMLUListElement;
   readonly status: HTMLElement;
   readonly picked: Set<string>;
+  readonly pagination: HTMLElement;
+  readonly previous: HTMLButtonElement;
+  readonly next: HTMLButtonElement;
+  readonly pageLabel: HTMLElement;
+  page: number;
   visible: HYTransferOption[];
 }
 
 export class HYTransfer extends HYEditableValue<string[], HTMLButtonElement> {
-  static get observedAttributes(): string[] { return [...HY_VALUE_ATTRIBUTES, 'searchable', 'source-label', 'target-label', 'target-order']; }
+  static get observedAttributes(): string[] { return [...HY_VALUE_ATTRIBUTES, 'searchable', 'source-label', 'target-label', 'target-order', 'one-way', 'page-size']; }
   private _options: HYTransferOption[] = [];
   private readonly _remove = document.createElement('button');
   private readonly _panels: Record<HYTransferSide, TransferPanel>;
@@ -85,6 +91,10 @@ export class HYTransfer extends HYEditableValue<string[], HTMLButtonElement> {
     this.renderValue();
   }
   get searchable(): boolean { return this.hasAttribute('searchable'); }
+  get oneWay(): boolean { return this.hasAttribute('one-way'); }
+  set oneWay(value: boolean) { this.toggleAttribute('one-way', value); }
+  get pageSize(): number { return Math.max(0, Math.floor(finiteNumber(this.getAttribute('page-size'), 0))); }
+  set pageSize(value: number) { this.setAttribute('page-size', String(value)); }
   set searchable(value: boolean) { this.toggleAttribute('searchable', value); }
   get filterMethod(): ((query: string, option: HYTransferOption, side: HYTransferSide) => boolean) | null { return this._filterMethod; }
   set filterMethod(value: ((query: string, option: HYTransferOption, side: HYTransferSide) => boolean) | null) { this._filterMethod = value; this.renderValue(); }
@@ -107,10 +117,17 @@ export class HYTransfer extends HYEditableValue<string[], HTMLButtonElement> {
     const bulkLabel = document.createElement('label'); bulkLabel.append(toggle, document.createElement('span'));
     const list = document.createElement('ul'); list.part.add('list'); list.tabIndex = -1;
     const status = document.createElement('span'); status.part.add('status'); status.setAttribute('role', 'status');
+    const pagination = document.createElement('nav'); pagination.part.add('pagination');
+    const previous = document.createElement('button'); const next = document.createElement('button');
+    previous.type = next.type = 'button'; previous.textContent = '‹'; next.textContent = '›';
+    const pageLabel = document.createElement('span'); pageLabel.setAttribute('aria-live', 'polite');
+    pagination.append(previous, pageLabel, next);
     const footer = document.createElement('slot'); footer.name = `${side}-footer`; footer.part.add('footer');
-    section.append(heading, filter, bulkLabel, list, status, footer);
-    const panel: TransferPanel = { heading, filter, toggle, bulkLabel, list, status, picked: new Set(), visible: [] };
-    filter.addEventListener('input', () => { this._renderPanel(side); this._syncActions(); });
+    section.append(heading, filter, bulkLabel, list, pagination, status, footer);
+    const panel: TransferPanel = { heading, filter, toggle, bulkLabel, list, status, picked: new Set(), visible: [], pagination, previous, next, pageLabel, page: 1 };
+    filter.addEventListener('input', () => { panel.page = 1; this._renderPanel(side); this._syncActions(); });
+    previous.addEventListener('click', () => { panel.page--; this._renderPanel(side); });
+    next.addEventListener('click', () => { panel.page++; this._renderPanel(side); });
     toggle.addEventListener('change', () => {
       const picked = new Set(panel.picked);
       for (const item of panel.visible) if (!item.disabled) {
@@ -121,7 +138,7 @@ export class HYTransfer extends HYEditableValue<string[], HTMLButtonElement> {
     return panel;
   }
   private _move(side: HYTransferSide): void {
-    if (this.disabled || this.readOnly) return;
+    if (this.disabled || this.readOnly || this.oneWay && side === 'target') return;
     const panel = this._panels[side];
     const selected = new Set(this.value);
     const keys = this._options.filter(item => !item.disabled && panel.picked.has(item.value) && selected.has(item.value) === (side === 'target')).map(item => item.value);
@@ -149,7 +166,8 @@ export class HYTransfer extends HYEditableValue<string[], HTMLButtonElement> {
   private _syncActions(): void {
     const inactive = this.disabled || this.readOnly;
     this.anchor.disabled = inactive || this._panels.source.picked.size === 0;
-    this._remove.disabled = inactive || this._panels.target.picked.size === 0;
+    this._remove.disabled = inactive || this.oneWay || this._panels.target.picked.size === 0;
+    this._remove.hidden = this.oneWay;
   }
   private _syncPanelState(panel: TransferPanel): void {
     const available = panel.visible.filter(item => !item.disabled);
@@ -172,14 +190,27 @@ export class HYTransfer extends HYEditableValue<string[], HTMLButtonElement> {
     if (this._checkedKeys) { panel.picked.clear(); for (const key of this._checkedKeys[side]) panel.picked.add(key); }
     for (const key of panel.picked) if (!keys.has(key)) panel.picked.delete(key);
     const query = this.searchable ? panel.filter.value.trim() : '';
-    panel.visible = query ? available.filter(item => this._filterMethod?.(query, { ...item }, side)
+    const matching = query ? available.filter(item => this._filterMethod?.(query, { ...item }, side)
       ?? `${item.label} ${item.value}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())) : available;
+    const size = this.pageSize || Math.max(1, matching.length);
+    const pages = Math.max(1, Math.ceil(matching.length / size));
+    panel.page = Math.max(1, Math.min(pages, panel.page));
+    panel.visible = matching.slice((panel.page - 1) * size, panel.page * size);
+    panel.pagination.hidden = pages <= 1;
+    panel.previous.setAttribute('aria-label', hyText(this, 'Previous page'));
+    panel.next.setAttribute('aria-label', hyText(this, 'Next page'));
+    panel.previous.disabled = this.disabled || panel.page <= 1;
+    panel.next.disabled = this.disabled || panel.page >= pages;
+    panel.pageLabel.textContent = `${panel.page} / ${pages}`;
+    const locked = this.oneWay && side === 'target';
+    panel.bulkLabel.hidden = locked;
     panel.list.replaceChildren(...panel.visible.map(item => {
       const row = document.createElement('li'); row.part.add('item');
       const label = document.createElement('label');
       const check = document.createElement('input'); check.type = 'checkbox';
       check.dataset.option = item.value;
-      check.disabled = this.disabled || this.readOnly || Boolean(item.disabled);
+      check.disabled = this.disabled || this.readOnly || locked || Boolean(item.disabled);
+      check.hidden = locked;
       check.checked = panel.picked.has(item.value);
       check.setAttribute('aria-label', item.label);
       check.addEventListener('change', () => {
@@ -189,9 +220,26 @@ export class HYTransfer extends HYEditableValue<string[], HTMLButtonElement> {
       });
       label.append(check, this._renderItem?.({ ...item }, side) ?? item.label);
       row.append(label);
+      if (locked) {
+        const remove = document.createElement('button');
+        remove.type = 'button'; remove.part.add('remove-item'); remove.textContent = '×';
+        remove.disabled = this.disabled || this.readOnly || Boolean(item.disabled);
+        remove.setAttribute('aria-label', hyText(this, 'Remove {0}', item.label));
+        remove.addEventListener('click', () => {
+          this.commit(this.value.filter(key => key !== item.value));
+          this._focusPanel(panel, '');
+        });
+        row.append(remove);
+      }
       return row;
     }));
     this._syncPanelState(panel);
+    if (active === panel.previous && (panel.previous.disabled || panel.pagination.hidden) ||
+        active === panel.next && (panel.next.disabled || panel.pagination.hidden)) {
+      const alternative = active === panel.previous ? panel.next : panel.previous;
+      if (!panel.pagination.hidden && !alternative.disabled) alternative.focus({ preventScroll: true });
+      else this._focusPanel(panel, '', { preventScroll: true });
+    }
     if (focused !== undefined && !this.shadowRoot?.activeElement) this._focusPanel(panel, focused, { preventScroll: true });
   }
   protected renderValue(): void {

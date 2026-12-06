@@ -1,5 +1,7 @@
+import { constrainPopup, placePopup, popupBounds, resolvePopupContainer, type HYFloatingPlacement } from './popup-position.js';
+
 export const HY_ANCHORED_POPUP_STYLES = `
-  .panel { position: fixed; inset: auto; margin: 0; box-sizing: border-box; max-width: calc(100vw - 16px); max-height: var(--hy-popup-max-height, 280px); overflow: auto; padding: var(--hy-space-2, 4px); border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-sm, 4px); color: var(--hy-text-color, #d8e2f2); background: var(--hy-menu-bg-color, var(--hy-surface-elevated-color, #1b2230)); box-shadow: var(--hy-popup-shadow, 0 8px 24px rgba(0,0,0,.24)); font: inherit; z-index: var(--hy-popup-z-index, 1050); }
+  .panel { position: fixed; inset: auto; margin: 0; box-sizing: border-box; max-width: var(--_hy-popup-width, calc(100vw - 16px)); max-height: min(var(--_hy-popup-height, calc(100dvh - 16px)), var(--hy-popup-max-height, 280px)); overflow: auto; padding: var(--hy-space-2, 4px); border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-sm, 4px); color: var(--hy-text-color, #d8e2f2); background: var(--hy-menu-bg-color, var(--hy-surface-elevated-color, #1b2230)); box-shadow: var(--hy-popup-shadow, 0 8px 24px rgba(0,0,0,.24)); font: inherit; z-index: var(--hy-popup-z-index, 1050); }
 `;
 
 export const HY_COMBOBOX_STYLES = `
@@ -55,7 +57,8 @@ export class HYAnchoredPopup {
   private _above = false;
   private _opacity = 1;
   private _preference: MediaQueryList | null = null;
-  constructor(private readonly _host: HTMLElement, private readonly _anchor: HTMLElement, readonly panel: HTMLElement, private readonly _dismiss: () => void, private readonly _side: 'bottom' | 'right' = 'bottom', private readonly _matchWidth = true, private readonly _motion?: () => HYPopupAnimationOptions) {
+  constructor(private readonly _host: HTMLElement, private readonly _anchor: HTMLElement, readonly panel: HTMLElement, private readonly _dismiss: () => void, private readonly _side: 'bottom' | 'right' = 'bottom', private readonly _matchWidth = true, private readonly _motion?: () => HYPopupAnimationOptions,
+    private readonly _placement?: () => { placement: HYFloatingPlacement; offset: number }) {
     panel.setAttribute('popover', 'manual'); panel.hidden = true;
   }
   private _observe(): void {
@@ -85,6 +88,8 @@ export class HYAnchoredPopup {
       this._preference?.addEventListener('change', this.finishAnimation, { signal });
     }
     this._observer = new ResizeObserver(this.position); this._observer.observe(this._anchor); this._observer.observe(this.panel);
+    const scope = resolvePopupContainer(this._host);
+    if (scope) this._observer.observe(scope);
   }
   dispose(): void { this.hide(true); }
   show(): void {
@@ -133,21 +138,18 @@ export class HYAnchoredPopup {
     const view = this._host.ownerDocument.defaultView; if (!view) return;
     const anchor = this._anchor.getBoundingClientRect();
     if (anchor.bottom < 0 || anchor.top > view.innerHeight || anchor.right < 0 || anchor.left > view.innerWidth) { this._dismiss(); return; }
-    const width = Math.min(Math.max(anchor.width, 180), view.innerWidth - 16);
+    const bounds = popupBounds(this._host);
+    constrainPopup(this.panel, bounds);
+    const width = Math.min(Math.max(anchor.width, 180), Math.max(1, bounds.width - 16));
     if (this._side === 'bottom' && this._matchWidth) this.panel.style.width = `${width}px`;
     const panel = this.panel.getBoundingClientRect();
     const rtl = view.getComputedStyle(this._anchor).direction === 'rtl';
-    let left = rtl ? anchor.right - panel.width : anchor.left;
-    let top = anchor.bottom + 4; this._above = false;
-    if (this._side === 'right') {
-      const toRight = anchor.right + 4;
-      const toLeft = anchor.left - panel.width - 4;
-      left = rtl ? toLeft < 8 ? toRight : toLeft : toRight + panel.width > view.innerWidth - 8 ? toLeft : toRight;
-      top = anchor.top;
-    }
-    else if (top + panel.height > view.innerHeight - 8 && anchor.top > view.innerHeight - anchor.bottom) { top = anchor.top - panel.height - 4; this._above = true; }
-    this.panel.style.left = `${Math.max(8, Math.min(left, view.innerWidth - panel.width - 8))}px`;
-    this.panel.style.top = `${Math.max(8, Math.min(top, view.innerHeight - panel.height - 8))}px`;
+    const settings = this._placement?.();
+    const preferred = settings?.placement ?? (this._side === 'right' ? rtl ? 'left-start' : 'right-start' : 'bottom-start');
+    const { x, y, side } = placePopup(anchor, panel, bounds, preferred, settings?.offset ?? 4, undefined, rtl);
+    this._above = side === 'top';
+    this.panel.style.left = `${x}px`;
+    this.panel.style.top = `${y}px`;
   };
   private _outside = (event: PointerEvent): void => { if (!this.panel.hidden && !event.composedPath().includes(this._host)) this._dismiss(); };
   private _scroll = (event: Event): void => { if (!event.composedPath().includes(this.panel)) this.position(); };

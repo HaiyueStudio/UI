@@ -1,4 +1,6 @@
 type HYPaginationSource = 'page' | 'size' | 'jump';
+export type HYPaginationRegion = 'total' | 'previous' | 'pages' | 'next' | 'sizes' | 'jumper';
+export const HY_PAGINATION_LAYOUT: readonly HYPaginationRegion[] = ['total', 'previous', 'pages', 'next', 'sizes', 'jumper'];
 
 interface HYPaginationState {
   page: number;
@@ -12,6 +14,8 @@ interface HYPaginationState {
   showTotal?: boolean;
   showSizeChanger?: boolean;
   showQuickJumper?: boolean;
+  layout?: readonly HYPaginationRegion[];
+  pagerCount?: number;
 }
 
 export const HY_PAGINATION_STYLES = `
@@ -43,6 +47,8 @@ export class HYPaginationControls {
   private readonly _size = document.createElement('select');
   private readonly _jump = document.createElement('input');
   private readonly _jumpLabel = document.createElement('label');
+  private readonly _regions = { total: this._summary, previous: this._previous, pages: this._pages, next: this._next, sizes: this._size, jumper: this._jumpLabel };
+  private _layoutSignature = '';
   private _state: HYPaginationState = { page: 1, pageSize: 10, total: 0, pageSizeOptions: [] };
 
   constructor(
@@ -85,6 +91,9 @@ export class HYPaginationControls {
     this._state = state;
     const { page, pageSize, total, disabled = false } = state;
     const pageCount = Math.max(1, Math.ceil(total / pageSize));
+    const root = this.element.getRootNode();
+    const active = root instanceof ShadowRoot ? root.activeElement : this.element.ownerDocument.activeElement;
+    const hadFocus = this.element.contains(active);
     this.element.hidden = Boolean(state.hidden);
     this.element.setAttribute('aria-label', state.label || 'Pagination');
     this._previous.setAttribute('aria-label', hyText(this.element, 'Previous page'));
@@ -92,8 +101,6 @@ export class HYPaginationControls {
     this._size.setAttribute('aria-label', hyText(this.element, this._variant === 'table' ? 'Rows per page' : 'Items per page'));
     this._jump.setAttribute('aria-label', hyText(this.element, 'Go to page'));
     this._jumpLabel.firstChild!.textContent = hyText(this.element, 'Go to');
-    const root = this.element.getRootNode();
-    const active = root instanceof ShadowRoot ? root.activeElement : this.element.ownerDocument.activeElement;
     this._previous.disabled = disabled || page <= 1;
     this._next.disabled = disabled || page >= pageCount;
     const focusedPage = this._pages.contains(active) || active === this._previous && this._previous.disabled || active === this._next && this._next.disabled;
@@ -127,10 +134,36 @@ export class HYPaginationControls {
     for (const option of this._size.options) option.textContent = hyText(this.element, '{0} / page', Number(option.value));
     this._size.value = String(pageSize); this._size.disabled = disabled; this._size.hidden = !state.showSizeChanger;
     this._jump.disabled = disabled; this._jump.max = String(pageCount); this._jump.value = String(page); this._jumpLabel.hidden = !state.showQuickJumper;
+    const layout = state.layout ?? HY_PAGINATION_LAYOUT;
+    const signature = layout.join(',');
+    if (signature !== this._layoutSignature) {
+      const focus = root instanceof ShadowRoot ? root.activeElement : this.element.ownerDocument.activeElement;
+      this.element.replaceChildren(...layout.map(region => this._regions[region]));
+      if (focus instanceof HTMLElement && this.element.contains(focus)) focus.focus({ preventScroll: true });
+      this._layoutSignature = signature;
+    }
+    if (hadFocus && this.element.hidden && this._variant === 'pagination' && root instanceof ShadowRoot && root.host instanceof HTMLElement) {
+      if (!root.host.hasAttribute('tabindex')) root.host.tabIndex = -1;
+      root.host.focus({ preventScroll: true });
+    } else if (hadFocus && !this.element.hidden) {
+      const focus = root instanceof ShadowRoot ? root.activeElement : this.element.ownerDocument.activeElement;
+      if (!this.element.contains(focus) || focus?.matches(':disabled') || focus?.closest('[hidden]')) {
+        const fallback = this.element.querySelector<HTMLElement>('[aria-current="page"]:not(:disabled), button:not(:disabled):not([hidden]), select:not(:disabled):not([hidden])');
+        if (!fallback) this.element.tabIndex = -1;
+        (fallback ?? this.element).focus({ preventScroll: true });
+      }
+    }
   }
 
   private _pageNumbers(pageCount: number): number[] {
     const page = this._state.page;
+    const count = this._state.pagerCount;
+    if (count !== undefined) {
+      if (pageCount <= count) return Array.from({ length: pageCount }, (_, index) => index + 1);
+      const middle = count - 2;
+      const start = Math.max(2, Math.min(pageCount - middle, page - Math.floor(middle / 2)));
+      return [1, ...Array.from({ length: middle }, (_, index) => start + index), pageCount];
+    }
     if (this._variant === 'table') {
       if (pageCount <= 7) return Array.from({ length: pageCount }, (_, index) => index + 1);
       const start = Math.max(1, Math.min(pageCount - 4, page - 2));

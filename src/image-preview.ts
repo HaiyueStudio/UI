@@ -1,11 +1,12 @@
 import { HYImageViewer, normalizePreviewItems } from './internal/image-viewer.js';
+import { finiteNumber } from './internal/numbers.js';
 import type { HYImagePreviewItem, HYImagePreviewOpenDetail, HYImagePreviewChangeDetail } from './internal/image-viewer.js';
 export type { HYImagePreviewItem, HYImagePreviewOpenDetail, HYImagePreviewChangeDetail } from './internal/image-viewer.js';
 export class HYImagePreview extends HTMLElement {
   private readonly _viewer: HYImageViewer;
   private _images: HYImagePreviewItem[] = [];
   private _reflecting = false;
-  static get observedAttributes(): string[] { return ['images', 'open', 'current', 'aria-label']; }
+  static get observedAttributes(): string[] { return ['images', 'open', 'current', 'aria-label', 'initial-zoom', 'zoom-step', 'loop', 'wheel-zoom', 'close-on-mask', 'toolbar-position']; }
   constructor() {
     super(); const root = this.attachShadow({ mode: 'open' });
     this._viewer = new HYImageViewer(this, root, detail => { this._reflecting = true; this.toggleAttribute('open', detail.open); this._reflecting = false; this.dispatchEvent(new CustomEvent<HYImagePreviewOpenDetail>('open-change', { detail, bubbles: true, composed: true })); }, detail => { this._reflecting = true; this.setAttribute('current', String(detail.index)); this._reflecting = false; this.dispatchEvent(new CustomEvent<HYImagePreviewChangeDetail>('preview-change', { detail, bubbles: true, composed: true })); });
@@ -19,8 +20,27 @@ export class HYImagePreview extends HTMLElement {
   set current(value: number) { this.setAttribute('current', String(value)); }
   get open(): boolean { return this.hasAttribute('open'); }
   set open(value: boolean) { this.toggleAttribute('open', value); }
+  get initialZoom(): number { return Math.min(5, Math.max(.2, finiteNumber(this.getAttribute('initial-zoom'), 1))); }
+  set initialZoom(value: number) { this.setAttribute('initial-zoom', String(value)); }
+  get zoomStep(): number { return Math.min(2, Math.max(.01, finiteNumber(this.getAttribute('zoom-step'), .2))); }
+  set zoomStep(value: number) { this.setAttribute('zoom-step', String(value)); }
+  get loop(): boolean { return this.getAttribute('loop') !== 'false'; }
+  set loop(value: boolean) { this.setAttribute('loop', String(value)); }
+  get wheelZoom(): boolean { return this.getAttribute('wheel-zoom') !== 'false'; }
+  set wheelZoom(value: boolean) { this.setAttribute('wheel-zoom', String(value)); }
+  get closeOnMask(): boolean { return this.getAttribute('close-on-mask') !== 'false'; }
+  set closeOnMask(value: boolean) { this.setAttribute('close-on-mask', String(value)); }
+  get toolbarPosition(): 'top' | 'bottom' { return this.getAttribute('toolbar-position') === 'bottom' ? 'bottom' : 'top'; }
+  set toolbarPosition(value: 'top' | 'bottom') { this.setAttribute('toolbar-position', value); }
   show(index = this.current): void { this.current = index; this.open = true; }
   hide(): void { this.open = false; }
-  private _sync(): void { this._viewer.setItems(this._images, this.current); this._viewer.dialog.setAttribute('aria-label', this.getAttribute('aria-label') || 'Image preview'); if (this.isConnected && this.open && this._images.length) this._viewer.show(); else this._viewer.close(); }
+  private _sync(): void {
+    this._viewer.configure({ initialZoom: this.initialZoom, zoomStep: this.zoomStep, loop: this.loop, wheelZoom: this.wheelZoom, closeOnMask: this.closeOnMask });
+    this._viewer.setItems(this._images, this.current);
+    const dialog = this._viewer.dialog;
+    dialog.querySelector<HTMLElement>('[part="toolbar"]')!.style.order = this.toolbarPosition === 'bottom' ? '1' : '';
+    dialog.setAttribute('aria-label', this.getAttribute('aria-label') || 'Image preview');
+    if (this.isConnected && this.open && this._images.length) this._viewer.show(); else this._viewer.close();
+  }
 }
 export function defineImagePreviewComponents(): void { if (!customElements.get('hy-image-preview')) customElements.define('hy-image-preview', HYImagePreview); }

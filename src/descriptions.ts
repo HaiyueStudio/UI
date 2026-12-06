@@ -8,10 +8,23 @@ export interface HYDescriptionItem {
   label: string;
   value?: string | number | boolean | null;
   span?: number | 'filled';
+  rowSpan?: number;
+  className?: string;
+  labelClass?: string;
+  valueClass?: string;
+  labelStyle?: Readonly<Record<string, string>>;
+  valueStyle?: Readonly<Record<string, string>>;
+  labelAttrs?: Readonly<Record<string, string>>;
+  valueAttrs?: Readonly<Record<string, string>>;
   labelAlign?: 'start' | 'center' | 'end';
   valueAlign?: 'start' | 'center' | 'end';
 }
 interface DescriptionRow { element: HTMLDivElement; label: HTMLSlotElement; value: HTMLSlotElement; }
+const semanticAttribute = /^(?:title|(?:aria|data)-[a-z][a-z0-9_.:-]*)$/u;
+
+function textRecord(value: unknown): Record<string, string> {
+  return value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([, entry]) => typeof entry === 'string')) : {};
+}
 
 /** Semantic definition list with responsive columns, spans and rich value slots. */
 export class HYDescriptions extends HTMLElement {
@@ -62,7 +75,7 @@ export class HYDescriptions extends HTMLElement {
     }
     this._render();
   }
-  get items(): HYDescriptionItem[] { return this._items.map(item => ({ ...item })); }
+  get items(): HYDescriptionItem[] { return this._items.map(item => structuredClone(item)); }
   set items(value: readonly HYDescriptionItem[]) { this._items = this._normalize(value); this._render(); }
   get heading(): string { return this.getAttribute('heading') ?? ''; }
   set heading(value: string) { this.setAttribute('heading', value); }
@@ -104,6 +117,14 @@ export class HYDescriptions extends HTMLElement {
       return { key, label: String(raw?.label ?? ''), value: typeof itemValue === 'string' || typeof itemValue === 'number' || typeof itemValue === 'boolean' ? itemValue : null,
         ...(raw?.labelAlign ? { labelAlign: raw.labelAlign } : {}),
         ...(raw?.valueAlign ? { valueAlign: raw.valueAlign } : {}),
+        ...(typeof raw?.className === 'string' ? { className: raw.className } : {}),
+        ...(typeof raw?.labelClass === 'string' ? { labelClass: raw.labelClass } : {}),
+        ...(typeof raw?.valueClass === 'string' ? { valueClass: raw.valueClass } : {}),
+        ...(raw?.labelStyle ? { labelStyle: textRecord(raw.labelStyle) } : {}),
+        ...(raw?.valueStyle ? { valueStyle: textRecord(raw.valueStyle) } : {}),
+        ...(raw?.labelAttrs ? { labelAttrs: textRecord(raw.labelAttrs) } : {}),
+        ...(raw?.valueAttrs ? { valueAttrs: textRecord(raw.valueAttrs) } : {}),
+        rowSpan: Math.max(1, Math.min(32, Math.floor(Number(raw?.rowSpan)) || 1)),
         span: raw?.span === 'filled' ? 'filled' : Math.max(1, Math.min(6, Math.floor(Number(raw?.span)) || 1)) };
     });
   }
@@ -112,13 +133,25 @@ export class HYDescriptions extends HTMLElement {
     const automatic = this._width < 480 ? 1 : this._width < 720 ? Math.min(2, this.column) : this.column;
     const columns = this.responsive ? configured ?? automatic : this.column;
     this._list.style.setProperty('--_columns', String(columns));
-    let occupied = 0;
+    const columnsFree = Array<number>(columns).fill(1);
+    let track = 1;
+    let cursor = 0;
     for (const item of this._items) {
-      let span = item.span === 'filled' ? columns - occupied : Math.min(columns, Number(item.span) || 1);
-      if (occupied + span > columns) occupied = 0;
-      span = Math.max(1, span);
-      this._rows.get(item.key!)?.element.style.setProperty('grid-column', `${occupied + 1} / span ${span}`);
-      occupied = (occupied + span) % columns;
+      const requested = item.span === 'filled' ? 1 : Math.min(columns, Number(item.span) || 1);
+      let available = 0;
+      while (available < requested) {
+        if (cursor >= columns) { cursor = 0; track++; }
+        available = 0;
+        while (cursor + available < columns && columnsFree[cursor + available]! <= track) available++;
+        if (available < requested) cursor += Math.max(1, available);
+      }
+      const span = item.span === 'filled' ? available : requested;
+      const rows = item.rowSpan ?? 1;
+      const style = this._rows.get(item.key!)?.element.style;
+      style?.setProperty('grid-column', `${cursor + 1} / span ${span}`);
+      style?.setProperty('grid-row', `${track} / span ${rows}`);
+      columnsFree.fill(track + rows, cursor, cursor + span);
+      cursor += span;
     }
   }
   private _render = (): void => {
@@ -144,8 +177,18 @@ export class HYDescriptions extends HTMLElement {
         element.append(term, definition); row = { element, label, value }; this._rows.set(key, row);
       }
       if (row.label.textContent !== item.label) row.label.textContent = item.label;
-      (row.label.parentElement as HTMLElement).style.textAlign = item.labelAlign ?? '';
-      (row.value.parentElement as HTMLElement).style.textAlign = item.valueAlign ?? '';
+      row.element.className = ['item', item.className].filter(Boolean).join(' ');
+      for (const [cell, name, styles, align, attrs] of [[row.label, item.labelClass, item.labelStyle, item.labelAlign, item.labelAttrs], [row.value, item.valueClass, item.valueStyle, item.valueAlign, item.valueAttrs]] as const) {
+        const element = cell.parentElement!;
+        element.className = name ?? '';
+        element.removeAttribute('style');
+        element.style.textAlign = align ?? '';
+        for (const [property, value] of Object.entries(styles ?? {})) {
+          element.style.setProperty(property.startsWith('--') ? property : property.replace(/[A-Z]/g, char => `-${char.toLowerCase()}`), value);
+        }
+        for (const attribute of element.getAttributeNames()) if (semanticAttribute.test(attribute) && !Object.hasOwn(attrs ?? {}, attribute)) element.removeAttribute(attribute);
+        for (const [attribute, value] of Object.entries(attrs ?? {})) if (semanticAttribute.test(attribute)) element.setAttribute(attribute, value);
+      }
       const value = item.value == null || item.value === '' ? this.emptyText : String(item.value);
       if (row.value.textContent !== value) row.value.textContent = value;
       if (this._list.children[index] !== row.element) this._list.insertBefore(row.element, this._list.children[index] ?? null);

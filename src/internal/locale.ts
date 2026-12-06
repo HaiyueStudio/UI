@@ -4,6 +4,8 @@ const chinese: Readonly<Record<string, string>> = {
   'Page {0}': '第 {0} 页', '{0} / page': '每页 {0} 条', 'Pagination': '分页',
   'Table pagination': '表格分页', 'No data': '暂无数据', 'Loading…': '加载中…',
   'Primary navigation': '主导航',
+  'Back': '返回', 'Back to top': '回到顶部', 'Action': '操作', 'Week': '周',
+  'Copy': '复制', 'Copied': '已复制', 'Copy failed': '复制失败', 'Edit': '编辑', 'Edit text': '编辑文本', 'Save': '保存', 'Expand': '展开', 'Collapse': '收起',
   'Show {0} additional members': '显示另外 {0} 位成员', 'Additional members': '更多成员',
   'Could not load data': '加载失败', 'Scrollable content': '可滚动内容', 'All items loaded': '已加载全部内容',
   'Resize column {0}': '调整{0}列宽', 'Year view': '年视图', 'Month view': '月视图',

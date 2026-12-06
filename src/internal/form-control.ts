@@ -3,11 +3,14 @@ type ControlHost = HTMLElement & { value: string; checked?: boolean; indetermina
 
 type Field = HTMLElement & { value?: unknown; checked?: boolean; fileList?: unknown; disabled?: boolean };
 export const validateFormItem = Symbol('validateFormItem');
+export const captureFormValidation = Symbol('captureFormValidation');
+export const formNormalizerChanged = Symbol('formNormalizerChanged');
 export type FormValues = Record<string, FormDataEntryValue | FormDataEntryValue[]>;
 export interface FormValidation {
   readonly values: FormValues;
   readonly current: () => boolean;
   readonly only?: boolean;
+  readonly normalized?: ReadonlyMap<HTMLElement, { value: unknown } | { error: unknown }>;
 }
 
 export function isCheckable(field: Field): boolean {
@@ -93,7 +96,7 @@ export function resolveFieldName(present: readonly string[], name: string): stri
 }
 
 export function usesCommittedValueEvents(target: EventTarget | null): boolean {
-  return target instanceof Element && target.matches('hy-calendar,hy-color-picker,hy-date-picker-panel,hy-input-otp,hy-input-tag,hy-transfer');
+  return target instanceof Element && target.matches('hy-calendar,hy-color-picker,hy-color-picker-panel,hy-date-picker-panel,hy-input-otp,hy-input-tag,hy-time-select,hy-transfer');
 }
 
 export function captureScopedFormFields(form: HTMLFormElement, scope: () => readonly string[]): () => boolean {

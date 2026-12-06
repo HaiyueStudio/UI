@@ -40,3 +40,29 @@ export function calculateVirtualListRange(
     visibleEndIndex,
   };
 }
+
+/** Offset at each item boundary, including the final content extent. */
+export function measureVirtualOffsets<T>(items: readonly T[], size: (item: T, index: number) => number): number[] {
+  const offsets = [0];
+  for (const [index, item] of items.entries()) offsets.push(offsets[index]! + Math.max(1, finiteNumber(size(item, index), 1)));
+  return offsets;
+}
+
+export function calculateMeasuredRange(offsets: readonly number[], viewport: number, scroll: number, overscan = 0): HYVirtualListRange {
+  const count = offsets.length - 1;
+  const offset = Math.max(0, Math.min(scroll, offsets[count]! - viewport));
+  const boundary = (position: number, inclusive: boolean): number => {
+    let lo = 0;
+    let hi = offsets.length;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      const compare = offsets[mid]! - position;
+      if (compare < 0 || (inclusive && compare === 0)) lo = mid + 1;
+      else hi = mid;
+    }
+    return Math.min(count, lo);
+  };
+  const visibleStartIndex = Math.max(0, offset >= offsets[count]! ? count : boundary(offset, true) - 1);
+  const visibleEndIndex = Math.max(visibleStartIndex, boundary(offset + viewport, false));
+  return { visibleStartIndex, visibleEndIndex, startIndex: Math.max(0, visibleStartIndex - overscan), endIndex: Math.min(count, visibleEndIndex + overscan) };
+}

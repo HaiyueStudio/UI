@@ -21,6 +21,16 @@ export type {
   HYTreeSelectionChangeDetail,
 } from './tree-types.js';
 
+export interface HYTreeRenderContext {
+  readonly node: HYTreeNodeData;
+  readonly depth: number;
+  readonly expanded: boolean;
+  readonly selected: boolean;
+  readonly hasChildren: boolean;
+}
+export type HYTreeRenderer = (context: HYTreeRenderContext) => Node | string | null | undefined;
+export interface HYTreeExpandDetail { readonly expandedKeys: readonly string[]; readonly id: string | null; }
+
 interface RenderedTreeRow {
   row: HTMLElement;
   toggle: HTMLButtonElement;
@@ -33,6 +43,7 @@ interface RenderedTreeRow {
     hasChildren?: boolean;
   };
   rendererTag: string;
+  custom?: { context: HYTreeRenderContext; label: string | undefined; icon: string | undefined } | undefined;
 }
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
@@ -86,6 +97,8 @@ export class HYTree extends HTMLElement {
   private _selectionAnchorId: string | null = null;
   private _activeId: string | null = null;
   private _expandedIds = new Set<string>();
+  private _configuredExpandedKeys: string[] | null = null;
+  private _defaultExpandedKeys: readonly string[] = [];
   private readonly _model = new HYTreeModel(this._expandedIds);
   private _checked = new Set<string>();
   private _checkStates = new Map<string, 'true' | 'false' | 'mixed'>();
@@ -95,6 +108,9 @@ export class HYTree extends HTMLElement {
   canDrag: ((node: HYTreeNodeData) => boolean) | null = null;
   canDrop: ((source: HYTreeNodeData, target: HYTreeNodeData, position: HYTreeDropPosition) => boolean) | null = null;
   private _filterOption: ((query: string, node: HYTreeNodeData) => boolean) | null = null;
+  private _renderTitle: HYTreeRenderer | null = null;
+  private _renderIcon: HYTreeRenderer | null = null;
+  private _renderNode: HYTreeRenderer | null = null;
   private _dragNodeId: string | null = null;
   private _syncingSelectionAttributes = false;
   private _resizeObserver: ResizeObserver | null = null;
@@ -266,13 +282,61 @@ export class HYTree extends HTMLElement {
     return this._data;
   }
 
+  get renderTitle(): HYTreeRenderer | null { return this._renderTitle; }
+  set renderTitle(value: HYTreeRenderer | null) { this._renderTitle = value; this._refreshRenderers(); }
+  get renderIcon(): HYTreeRenderer | null { return this._renderIcon; }
+  set renderIcon(value: HYTreeRenderer | null) { this._renderIcon = value; this._refreshRenderers(); }
+  get renderNode(): HYTreeRenderer | null { return this._renderNode; }
+  set renderNode(value: HYTreeRenderer | null) { this._renderNode = value; this._refreshRenderers(); }
+
+  private _refreshRenderers(): void {
+    for (const row of this._rowCache.values()) row.custom = undefined;
+    this._render();
+  }
+
+  get expandedKeys(): readonly string[] { return [...this._expandedIds]; }
+  set expandedKeys(value: readonly string[]) {
+    this._configuredExpandedKeys = [...new Set(value)];
+    this._replaceExpanded(value, false);
+  }
+  get defaultExpandedKeys(): readonly string[] { return [...this._defaultExpandedKeys]; }
+  set defaultExpandedKeys(value: readonly string[]) {
+    this._defaultExpandedKeys = [...new Set(value)];
+    if (!this._configuredExpandedKeys) {
+      for (const id of this._defaultExpandedKeys) this._expandedIds.add(id);
+      this._model.invalidateVisibility();
+      this._render();
+      this._loadExpandedBranches();
+    }
+  }
+  expandAll(): void {
+    this._replaceExpanded([...this._model.index.values()].filter(({ node }) => node.children?.length || node.hasChildren).map(({ node }) => node.id), true);
+  }
+  collapseAll(): void { this._replaceExpanded([], true); }
+
+  private _replaceExpanded(keys: readonly string[], emit: boolean): void {
+    const wanted = new Set(keys);
+    if (wanted.size === this._expandedIds.size && [...wanted].every(key => this._expandedIds.has(key))) return;
+    this._expandedIds.clear();
+    for (const key of wanted) this._expandedIds.add(key);
+    this._model.invalidateVisibility();
+    this._render(emit);
+    this._loadExpandedBranches();
+    if (emit) this._emitExpand(null);
+  }
+
+  private _emitExpand(id: string | null): void {
+    if (this._configuredExpandedKeys) this._configuredExpandedKeys = [...this._expandedIds];
+    this.dispatchEvent(new CustomEvent<HYTreeExpandDetail>('expand-change', { detail: { id, expandedKeys: this.expandedKeys }, bubbles: true, composed: true }));
+  }
+
   set data(value: HYTreeNodeData[]) {
     this._cancelLoads();
     this._motion.finish();
     this._data = Array.isArray(value) ? value : [];
     this._seedExpanded(this._data);
     this._model.setData(this._data);
-    this._render();
+    this._refreshRenderers();
     this._loadExpandedBranches();
   }
   get loadChildren(): ((node: HYTreeNodeData, signal: AbortSignal) => Promise<HYTreeNodeData[]>) | null { return this._loadChildren; }
@@ -350,18 +414,21 @@ export class HYTree extends HTMLElement {
   }
 
   expand(id: string): void {
+    const changed = !this._expandedIds.has(id);
     this._expandedIds.add(id);
     const node = this._model.getIndexedNode(id)?.node;
     if (node) this._failedLoads.delete(node);
     this._model.invalidateVisibility();
     this._render(true);
     this._loadExpandedBranches();
+    if (changed) this._emitExpand(id);
   }
 
   collapse(id: string): void {
-    this._expandedIds.delete(id);
+    if (!this._expandedIds.delete(id)) return;
     this._model.invalidateVisibility();
     this._render(true);
+    this._emitExpand(id);
   }
 
   toggle(id: string): void {
@@ -415,7 +482,13 @@ export class HYTree extends HTMLElement {
     }
   }
 
-  private _seedExpanded(nodes: HYTreeNodeData[]): void {
+  private _seedExpanded(nodes: HYTreeNodeData[], includeDefaults = true): void {
+    if (this._configuredExpandedKeys) {
+      this._expandedIds.clear();
+      for (const id of this._configuredExpandedKeys) this._expandedIds.add(id);
+      return;
+    }
+    if (includeDefaults) for (const id of this._defaultExpandedKeys) this._expandedIds.add(id);
     const visit = (items: HYTreeNodeData[]) => {
       for (const node of items) {
         if (node.expanded) this._expandedIds.add(node.id);
@@ -524,9 +597,11 @@ export class HYTree extends HTMLElement {
     if (rendered.rendererTag !== rendererTag) {
       rendered.renderer = document.createElement(rendererTag) as RenderedTreeRow['renderer'];
       rendered.rendererTag = rendererTag;
+      rendered.custom = undefined;
       content.replaceChildren(rendered.renderer);
     }
     this._syncRenderer(rendered.renderer, node, depth, expanded, hasChildren, selected);
+    if (rendererTag === 'hy-tree-node') this._syncCustomNode(rendered, { node, depth, expanded, hasChildren, selected });
     let check = row.querySelector<HTMLInputElement>(':scope > input');
     if (!check && this.checkable) {
       check = document.createElement('input');
@@ -544,6 +619,31 @@ export class HYTree extends HTMLElement {
       if (this.checkable) rendered.renderer.setAttribute('aria-checked', this._checkStates.get(node.id) ?? 'false');
       else rendered.renderer.removeAttribute('aria-checked');
     }
+  }
+
+  private _syncCustomNode(row: RenderedTreeRow, context: HYTreeRenderContext): void {
+    const { node, depth, selected, expanded, hasChildren } = context;
+    const previous = row.custom;
+    if (previous?.context.node === node && previous.label === node.label && previous.icon === node.icon &&
+        previous.context.depth === depth && previous.context.selected === selected && previous.context.expanded === expanded && previous.context.hasChildren === hasChildren) return;
+    const { renderer } = row;
+    if (!this._renderNode && !this._renderTitle && !this._renderIcon) {
+      if (renderer.hasChildNodes()) renderer.replaceChildren();
+      return;
+    }
+    row.custom = { context, label: node.label, icon: node.icon };
+    const content = this._renderNode?.(context);
+    if (content != null) { renderer.replaceChildren(content); return; }
+    const nodes: HTMLElement[] = [];
+    const title = this._renderTitle?.(context);
+    const icon = this._renderIcon?.(context);
+    if (icon != null) {
+      const slot = this.ownerDocument.createElement('span'); slot.slot = 'icon'; slot.setAttribute('aria-hidden', 'true'); slot.append(icon); nodes.push(slot);
+    }
+    if (title != null) {
+      const slot = this.ownerDocument.createElement('span'); slot.slot = 'title'; slot.append(title); nodes.push(slot);
+    }
+    renderer.replaceChildren(...nodes);
   }
 
   private _getRendererTag(node: HYTreeNodeData): string {
@@ -583,6 +683,7 @@ export class HYTree extends HTMLElement {
   private _syncRenderedSelection(): void {
     for (const [id, rendered] of this._rowCache) {
       const selected = this._selectedIds.has(id);
+      if (rendered.custom) this._syncCustomNode(rendered, { ...rendered.custom.context, selected });
       rendered.row.classList.toggle('selected', selected);
       rendered.renderer.selected = selected;
       if (selected) {
@@ -1044,7 +1145,7 @@ export class HYTree extends HTMLElement {
       if (!Array.isArray(children)) throw new TypeError('Expected child nodes');
       node.children = children;
       node.hasChildren = false;
-      this._seedExpanded(children);
+      this._seedExpanded(children, false);
       this._model.setData(this._data);
       if (this._refreshChecksAfterEdit()) this._emitChecks(id);
       this._loadExpandedBranches();

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { collectUpstream, upstreams } from './component-comparison-upstream.mjs';
 import { inspectLocal } from './component-comparison-local.mjs';
-import { families, reviewed } from '../review/component-comparison-map.mjs';
+import { families, implemented, implementedFamilies, reviewed } from '../review/component-comparison-map.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const snapshotFile = resolve(root, 'review/component-comparison-upstream.json');
@@ -39,7 +39,8 @@ const normalize = name => name.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 const unpack = component => [...component.classes, ...component.shapes].flatMap(item => item.members).concat(component.functions);
 
 function mapping(id, slug) {
-  const rule = families[slug]?.[id] ?? families[slug];
+  const upgraded = implementedFamilies[slug]?.[id] ?? implementedFamilies[slug];
+  const rule = upgraded?.local?.every(entry => local.components[entry]) ? upgraded : families[slug]?.[id] ?? families[slug];
   if (rule) return { ...rule, local: rule.local ?? [] };
   return local.components[slug] ? { status: '对应', local: [slug] } : { status: '待映射', local: [] };
 }
@@ -65,6 +66,10 @@ for (const [id, library] of Object.entries(snapshot.libraries)) {
 }
 
 const decisions = reviewed.map(([priority, component, capability, reasoning, upstream, localTarget]) => {
+  const implementation = implemented[capability];
+  const applied = implementation && local.components[implementation[0]] && unpack(local.components[implementation[0]]).some(member => member.name === implementation[1]);
+  if (!revision && implementation && !applied) throw new Error(`Missing implementation evidence: ${implementation.slice(0, 2).join('.')}`);
+  const target = applied ? implementation : localTarget;
   let external;
   if (upstream) {
     const [id, slug, name] = upstream;
@@ -76,14 +81,14 @@ const decisions = reviewed.map(([priority, component, capability, reasoning, ups
       url: item?.line ? `${entry.source}#L${item.line}` : entry.url };
   }
   let evidence;
-  if (localTarget) {
-    const [entry, name] = localTarget;
+  if (target) {
+    const [entry, name] = target;
     const candidates = local.components[entry] ? unpack(local.components[entry]).filter(member => member.name === name) : [];
     const match = candidates.find(member => !member.kind || ['property', 'method'].includes(member.kind)) ?? candidates[0];
     if (!match) throw new Error(`Missing local evidence: ${entry}.${name}`);
     evidence = { label: `${entry}.${name}`, path: match.path, line: match.line };
   }
-  return { priority, component, capability, reasoning, external, local: evidence };
+  return { priority, component, capability, reasoning: applied ? implementation[2] : reasoning, ...(applied ? { implemented: true } : {}), external, local: evidence };
 });
 
 const localOnly = Object.keys(local.components).filter(slug => !used.has(slug));
@@ -125,10 +130,10 @@ function render() {
   ]), '');
   lines.push(`官方目录 ${Object.values(report.upstream).map(info => link(info.name, info.catalog)).join(' · ')}`, '',
     '同名标记只表示 API 名称归一化后相同。表格保留属性、事件、方法、插槽、语义区块和设计变量的文档分组。示例索引保留官方示例标识，本地插槽、事件和 CSS part 列出可静态识别的字面量，动态名称需读对应源码。', '',
-    '## 已核对的补充项', '');
-  for (const [priority, title] of [['P1','P1 优先补齐'], ['P2','P2 常用扩展'], ['P3','P3 按需补齐'], ['已有','当前已有的关键能力']]) {
-    lines.push(`### ${title}`, '', ...table(['组件', '能力', '判断与建议', '依据'], decisions.filter(row => row.priority === priority)
-      .map(row => [row.component, row.capability, row.reasoning, [
+    '## 已核对的补充项', '', `原优先级清单共 ${decisions.filter(row => row.priority !== '已有').length} 项。本次基线有 ${decisions.filter(row => row.implemented).length} 项关联到实现。`, '');
+  for (const [priority, title] of [['P1','P1 高优先级'], ['P2','P2 中优先级'], ['P3','P3 低优先级'], ['已有','原有的关键能力']]) {
+    lines.push(`### ${title}`, '', ...table(['组件', '能力', '状态', '说明', '依据'], decisions.filter(row => row.priority === priority)
+      .map(row => [row.component, row.capability, row.implemented || priority === '已有' ? '已支持' : '待补', row.reasoning, [
         row.external && link(row.external.label, row.external.url), row.local && localLink(row.local, row.local.label),
       ].filter(Boolean).join(' · ') || '—'])), '');
   }

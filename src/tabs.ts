@@ -2,6 +2,7 @@ export interface HYTabOption {
   label: string;
   value: string;
   disabled?: boolean;
+  icon?: string;
   closable?: boolean;
 }
 
@@ -48,6 +49,9 @@ export class HYTabs extends HTMLElement {
       .bar { display: flex; min-width: 0; min-height: 0; }
       .bar > select, .bar > button { flex: none; color: inherit; background: var(--hy-tabs-bar-bg-color, #1b2230); }
       .bar > select { max-width: 12ch; }
+      .tab-icon { margin-inline-end: var(--hy-space-2, 4px); }
+      .bar > slot { display:block; flex: 0 1 auto; align-self: center; min-inline-size: 0; max-inline-size: 40%; overflow-wrap:anywhere; }
+      .bar > slot::slotted(*) { box-sizing: border-box; min-inline-size: 0; max-inline-size: 100%; white-space: normal; }
       [hidden] { display: none !important; }
       :host([placement="bottom"]) { grid-template-rows: minmax(0, 1fr) auto; }
       :host([placement="bottom"]) .bar { grid-row: 2; }
@@ -56,6 +60,7 @@ export class HYTabs extends HTMLElement {
       :host([placement="end"]) .bar { grid-column: 2; grid-row: 1; }
       :host([placement="end"]) .panels, :host([placement="bottom"]) .panels { grid-row: 1; grid-column: 1; }
       :host([placement="start"]) .bar, :host([placement="end"]) .bar { flex-direction: column; }
+      :host([placement="start"]) .bar > slot, :host([placement="end"]) .bar > slot { max-inline-size: 100%; max-block-size: 40%; overflow: auto; }
       :host([placement="start"]) .tabs, :host([placement="end"]) .tabs { flex-direction: column; align-items: stretch; overflow-y: auto; }
       .tabs {
         flex: 1;
@@ -121,7 +126,9 @@ export class HYTabs extends HTMLElement {
     this._overflow.addEventListener('change', () => this._select(this._overflow.value));
     this._add.type = 'button'; this._add.textContent = '+'; this._add.part.add('add-button'); this._add.setAttribute('aria-label', 'Add tab');
     this._add.addEventListener('click', () => this.dispatchEvent(new Event('tab-add', { bubbles: true, composed: true })));
-    this._bar.append(this._tabs, this._overflow, this._add);
+    const start = document.createElement('slot'); start.name = 'bar-start'; start.part.add('bar-start');
+    const end = document.createElement('slot'); end.name = 'bar-end'; end.part.add('bar-end');
+    this._bar.append(start, this._tabs, this._overflow, this._add, end);
     root.append(this._style, this._bar, this._panels);
   }
 
@@ -180,7 +187,7 @@ export class HYTabs extends HTMLElement {
   private _syncOverflow = (): void => {
     if (!this.overflowMenu || !this.isConnected) { this._overflow.hidden = true; return; }
     const extent = this._vertical ? this._tabs.scrollHeight : this._tabs.scrollWidth;
-    const space = this._vertical ? this._bar.clientHeight - this._add.offsetHeight : this._bar.clientWidth - this._add.offsetWidth;
+    const space = this._vertical ? this._tabs.clientHeight + this._overflow.offsetHeight : this._tabs.clientWidth + this._overflow.offsetWidth;
     this._overflow.hidden = extent <= space;
   };
 
@@ -215,6 +222,7 @@ export class HYTabs extends HTMLElement {
         label: String(item.label ?? value),
         ...('disabled' in item ? { disabled: Boolean(item.disabled) } : {}),
         ...(typeof item.closable === 'boolean' ? { closable: item.closable } : {}),
+        ...(typeof item.icon === 'string' ? { icon: item.icon } : {}),
       }];
     });
   }
@@ -246,6 +254,11 @@ export class HYTabs extends HTMLElement {
       button.setAttribute('aria-controls', panel.id);
       button.tabIndex = option.value === focusValue && !option.disabled ? 0 : -1;
       button.textContent = option.label;
+      if (option.icon) {
+        const icon = document.createElement('span'); icon.className = 'tab-icon'; icon.part.add('icon');
+        icon.setAttribute('aria-hidden', 'true'); icon.textContent = option.icon;
+        button.prepend(icon);
+      }
       button.disabled = Boolean(option.disabled);
       button.classList.toggle('active', option.value === value);
       button.addEventListener('click', () => this._select(option.value));

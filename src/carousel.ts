@@ -4,6 +4,8 @@ export type HYCarouselIndicatorStyle = 'dot' | 'line' | 'number';
 export type HYCarouselChangeSource = 'api' | 'indicator' | 'arrow' | 'keyboard' | 'drag' | 'autoplay' | 'content';
 export interface HYCarouselChangeDetail { index: number; previousIndex: number; source: HYCarouselChangeSource; }
 export type HYCarouselIndicatorRenderer = (index: number, active: boolean) => Node | string | null;
+export type HYCarouselEffect = 'slide' | 'fade' | 'none';
+export type HYCarouselProgressRenderer = (progress: number, index: number) => Node | string | null;
 
 const properties = ['--_hy-carousel-transform', '--_hy-carousel-visibility'];
 const attributes = ['role', 'aria-roledescription', 'aria-label', 'aria-hidden', 'inert'];
@@ -23,6 +25,8 @@ export class HYCarousel extends HTMLElement {
   private readonly _previous = document.createElement('button');
   private readonly _next = document.createElement('button');
   private readonly _playback = document.createElement('button');
+  private readonly _progress = document.createElement('div');
+  private readonly _meter = document.createElement('progress');
   private readonly _motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly _saved = new Map<HTMLElement, SavedSlide>();
   private readonly _animations = new Set<Animation>();
@@ -32,6 +36,9 @@ export class HYCarousel extends HTMLElement {
   private _reflecting = false;
   private _connected = false;
   private _timer = 0;
+  private _progressFrame = 0;
+  private _timerGeneration = 0;
+  private _progressStart = 0;
   private _paused = false;
   private _hovered = false;
   private _motionOverride = false;
@@ -39,9 +46,10 @@ export class HYCarousel extends HTMLElement {
   private _blockClickUntil = 0;
   private _playbackPointerAction: boolean | null = null;
   private _indicatorRenderer: HYCarouselIndicatorRenderer | null = null;
+  private _progressRenderer: HYCarouselProgressRenderer | null = null;
 
   static get observedAttributes(): string[] {
-    return ['index', 'direction', 'indicator-position', 'indicator-style', 'show-indicators', 'show-arrows', 'autoplay', 'interval', 'draggable', 'loop'];
+    return ['index', 'direction', 'indicator-position', 'indicator-style', 'show-indicators', 'show-arrows', 'autoplay', 'interval', 'draggable', 'loop', 'effect', 'indicator-trigger', 'show-progress'];
   }
 
   constructor() {
@@ -84,6 +92,8 @@ export class HYCarousel extends HTMLElement {
       :host([indicator-style="line"]) .indicator-content { width: var(--hy-carousel-indicator-width, 24px); height: var(--hy-carousel-indicator-thickness, 3px); border-radius: var(--hy-carousel-indicator-radius, var(--hy-radius-xs, 2px)); }
       :host([indicator-style="number"]) .indicator-content { width: 24px; height: 24px; font-size: var(--hy-font-size-sm, 12px); color: var(--hy-carousel-indicator-text-color, var(--hy-text-color, #eef0ff)); }
       .indicators.custom .indicator-content { width: auto; height: auto; background: transparent; }
+      [part="progress"] { position:absolute; inset-inline:0; inset-block-start:0; z-index:2; pointer-events:none; }
+      [part="progress"] progress { display:block; inline-size:100%; block-size:4px; accent-color:var(--hy-accent-color,#79a8ff); }
     `;
     this._viewport.className = 'viewport'; this._viewport.part.add('viewport'); this._viewport.tabIndex = 0;
     this._viewport.append(this._slot);
@@ -104,9 +114,15 @@ export class HYCarousel extends HTMLElement {
     });
     this._indicators.addEventListener('click', event => {
       const button = (event.target as Element).closest<HTMLButtonElement>('button[data-index]');
-      if (button) this._select(Number(button.dataset.index), 'indicator');
+      if (button && this.indicatorTrigger !== 'manual') this._select(Number(button.dataset.index), 'indicator');
     });
-    root.append(style, this._viewport, this._previous, this._next, this._indicators, this._playback);
+    this._indicators.addEventListener('pointerover', event => {
+      const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-index]') : null;
+      if (button && event.pointerType !== 'touch' && this.indicatorTrigger === 'hover') this._select(Number(button.dataset.index), 'indicator');
+    });
+    this._progress.part.add('progress'); this._progress.hidden = true;
+    this._meter.max = 1; this._meter.setAttribute('aria-label', 'Time until next slide'); this._progress.append(this._meter);
+    root.append(style, this._viewport, this._previous, this._next, this._indicators, this._playback, this._progress);
   }
 
   connectedCallback(): void {
@@ -158,7 +174,7 @@ export class HYCarousel extends HTMLElement {
       if (this._connected) this._select(index, 'api'); else this._index = index;
       return;
     }
-    if (name === 'direction' || name === 'draggable') { this._cancelDrag(); this._cancelAnimations(); }
+    if (name === 'direction' || name === 'draggable' || name === 'effect') { this._cancelDrag(); this._cancelAnimations(); }
     if (name === 'autoplay') { this._paused = false; this._motionOverride = false; }
     if (this._connected) { this._render(); this._schedule(); }
   }
@@ -177,6 +193,14 @@ export class HYCarousel extends HTMLElement {
   set indicatorStyle(value: HYCarouselIndicatorStyle) { this.setAttribute('indicator-style', value); }
   get indicatorRenderer(): HYCarouselIndicatorRenderer | null { return this._indicatorRenderer; }
   set indicatorRenderer(value: HYCarouselIndicatorRenderer | null) { this._indicatorRenderer = typeof value === 'function' ? value : null; if (this._connected) this._render(); }
+  get effect(): HYCarouselEffect { const value = this.getAttribute('effect'); return value === 'fade' || value === 'none' ? value : 'slide'; }
+  set effect(value: HYCarouselEffect) { this.setAttribute('effect', value); }
+  get indicatorTrigger(): 'click' | 'hover' | 'manual' { const value = this.getAttribute('indicator-trigger'); return value === 'hover' || value === 'manual' ? value : 'click'; }
+  set indicatorTrigger(value: 'click' | 'hover' | 'manual') { this.setAttribute('indicator-trigger', value); }
+  get showProgress(): boolean { return this.hasAttribute('show-progress'); }
+  set showProgress(value: boolean) { this.toggleAttribute('show-progress', value); }
+  get progressRenderer(): HYCarouselProgressRenderer | null { return this._progressRenderer; }
+  set progressRenderer(value: HYCarouselProgressRenderer | null) { this._progressRenderer = value; this._schedule(); }
   get showIndicators(): boolean { return this.getAttribute('show-indicators') !== 'false'; }
   set showIndicators(value: boolean) { this.setAttribute('show-indicators', String(Boolean(value))); }
   get showArrows(): boolean { return this.getAttribute('show-arrows') !== 'false'; }
@@ -237,10 +261,11 @@ export class HYCarousel extends HTMLElement {
     this._index = index;
     this._reflecting = true; this.setAttribute('index', String(index)); this._reflecting = false;
     this._render();
-    if (animate && index !== previousIndex && previous && next) {
+    if (animate && this.effect !== 'none' && index !== previousIndex && previous && next) {
       const sign = requested > previousIndex ? 1 : -1;
-      this._animate(previous, dragOffset, -sign * 100);
-      this._animate(next, dragOffset + sign * 100, 0);
+      const fade = this.effect === 'fade';
+      this._animate(previous, dragOffset, -sign * 100, fade ? [1, 0] : null);
+      this._animate(next, dragOffset + sign * 100, 0, fade ? [0, 1] : null);
     }
     this._schedule();
     if (index !== previousIndex) this.dispatchEvent(new CustomEvent<HYCarouselChangeDetail>('change', {
@@ -288,13 +313,14 @@ export class HYCarousel extends HTMLElement {
     this._viewport.setAttribute('aria-live', this.autoplay && !paused ? 'off' : 'polite');
   }
 
-  private _animate(slide: HTMLElement, from: number, to: number): void {
+  private _animate(slide: HTMLElement, from: number, to: number, opacity: readonly [number, number] | null = null): void {
     if (this._motion.matches) return;
     const raw = getComputedStyle(this).getPropertyValue('--hy-carousel-duration').trim() || '320ms';
     const duration = numeric(Number.parseFloat(raw) * (raw.endsWith('ms') ? 1 : 1000), 320, 0, 5000);
     if (!duration) return;
     slide.style.setProperty(properties[1]!, 'visible');
-    const animation = slide.animate([{ transform: this._transform(from) }, { transform: this._transform(to) }], { duration, easing: 'ease', fill: 'forwards' });
+    const animation = slide.animate(opacity ? [{ opacity: opacity[0] }, { opacity: opacity[1] }]
+      : [{ transform: this._transform(from) }, { transform: this._transform(to) }], { duration, easing: 'ease', fill: 'forwards' });
     this._animations.add(animation);
     void animation.finished.then(() => {
       if (!this._animations.delete(animation)) return;
@@ -303,12 +329,29 @@ export class HYCarousel extends HTMLElement {
     }, () => { this._animations.delete(animation); });
   }
   private _cancelAnimations(): void { for (const animation of this._animations) animation.cancel(); this._animations.clear(); }
-  private _clearTimer(): void { window.clearTimeout(this._timer); this._timer = 0; }
+  private _clearTimer(): void { this._timerGeneration++; window.clearTimeout(this._timer); this._timer = 0; cancelAnimationFrame(this._progressFrame); this._progressFrame = 0; }
   private _schedule = (): void => {
     this._clearTimer();
+    this._progress.hidden = !this.autoplay || this._slides.length < 2 || !this.showProgress && !this._progressRenderer;
     if (!this._connected || !this.autoplay || this._paused || this._hovered || this._drag || document.hidden || this._slides.length < 2 ||
       (this._motion.matches && !this._motionOverride) || (!this.loop && this._index === this._slides.length - 1)) return;
     this._timer = window.setTimeout(() => this._select(this._index + 1, 'autoplay'), this.interval);
+    this._progressStart = performance.now();
+    if (!this._progress.hidden) this._progressFrame = requestAnimationFrame(this._renderProgress);
+  };
+  private _renderProgress = (time: number): void => {
+    if (!this._timer || !this._connected || this._progress.hidden) return;
+    const generation = this._timerGeneration;
+    const progress = Math.max(0, Math.min(1, (time - this._progressStart) / this.interval));
+    const custom = this._progressRenderer?.(progress, this._index);
+    if (generation !== this._timerGeneration) return;
+    if (custom != null) {
+      const child = this._progress.firstChild;
+      const unchanged = typeof custom === 'string' ? child instanceof Text && child.data === custom : child === custom;
+      if (!unchanged) this._progress.replaceChildren(custom);
+    }
+    else { if (this._meter.parentNode !== this._progress) this._progress.replaceChildren(this._meter); this._meter.value = progress; }
+    if (generation === this._timerGeneration) this._progressFrame = requestAnimationFrame(this._renderProgress);
   };
   private _onEnter = (): void => { this._hovered = true; this._schedule(); };
   private _onLeave = (): void => { this._hovered = false; this._schedule(); };

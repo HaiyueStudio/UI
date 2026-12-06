@@ -12,6 +12,7 @@ export interface HYUploadFile {
   size?: number;
   type?: string;
   file?: File;
+  relativePath?: string;
   response?: unknown;
   error?: string;
   url?: string;
@@ -20,9 +21,10 @@ export interface HYUploadFile {
 export interface HYUploadChangeDetail { file: HYUploadFile; fileList: HYUploadFile[]; reason: HYUploadChangeReason; }
 export interface HYUploadRejectDetail { file: File; reason: HYUploadRejectReason; message: string; }
 export interface HYUploadRemoveDetail { file: HYUploadFile; }
-export interface HYUploadRequestOptions { file: File; signal: AbortSignal; onProgress: (percent: number) => void; }
+export interface HYUploadRequestOptions { file: File; relativePath?: string; signal: AbortSignal; onProgress: (percent: number) => void; }
 export type HYUploadRequest = (options: HYUploadRequestOptions) => Promise<unknown>;
 export type HYUploadBeforeUpload = (file: File, files: readonly File[]) => boolean | Promise<boolean>;
+export type HYUploadBeforeRemove = (file: Readonly<HYUploadFile>, signal: AbortSignal) => boolean | Promise<boolean>;
 let uploadFileId = 0;
 
 export class HYUpload extends HTMLElement {
@@ -38,6 +40,8 @@ export class HYUpload extends HTMLElement {
   private _initialFiles: HYUploadFile[] | null = null;
   private _request: HYUploadRequest | null = null;
   private _beforeUpload: HYUploadBeforeUpload | null = null;
+  private _beforeRemove: HYUploadBeforeRemove | null = null;
+  private readonly _removals = new Map<string, AbortController>();
   private _requests = new Map<string, AbortController>();
   private readonly _jobs = new Map<string, { promise: Promise<void>; finish: () => void }>();
   private readonly _queue = new Set<string>();
@@ -54,9 +58,9 @@ export class HYUpload extends HTMLElement {
     enabled: () => this.drag,
     accepts: transfer => !this.disabled && !this._formDisabled && hasFiles(transfer),
     active: value => this._zone.classList.toggle('dragover', value),
-    drop: event => { if (event.dataTransfer) void this.selectFiles(event.dataTransfer.files); },
+    drop: event => { if (event.dataTransfer) void this._selectTransfer(event.dataTransfer); },
   });
-  static get observedAttributes(): string[] { return ['name', 'accept', 'multiple', 'disabled', 'drag', 'required', 'max-count', 'max-size', 'auto-upload', 'max-concurrent', 'label', 'aria-label', 'show-file-list', 'list-type']; }
+  static get observedAttributes(): string[] { return ['name', 'accept', 'multiple', 'disabled', 'drag', 'required', 'max-count', 'max-size', 'auto-upload', 'max-concurrent', 'label', 'aria-label', 'show-file-list', 'list-type', 'directory', 'pastable']; }
 
   constructor() {
     super(); const root = this.attachShadow({ mode: 'open' }); const style = document.createElement('style');
@@ -97,10 +101,12 @@ export class HYUpload extends HTMLElement {
     this._input.addEventListener('input', event => event.stopPropagation(), { signal });
     this._input.addEventListener('change', event => { event.stopPropagation(); const files = [...(this._input.files ?? [])]; this._input.value = ''; void this.selectFiles(files); }, { signal });
     this._drop.connect(signal);
+    this.addEventListener('paste', this._onPaste, { signal });
     this._list.addEventListener('click', this._onListClick, { signal }); this._sync();
   }
   disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null;
     this._listeners?.abort(); this._listeners = null; this._selection++; this.abort(); this._drop.reset();
+    this._abortRemovals();
     this._viewer?.dispose();
     this._previewUid = null;
     for (const thumbnail of this._thumbnails.values()) URL.revokeObjectURL(thumbnail.url);
@@ -109,7 +115,8 @@ export class HYUpload extends HTMLElement {
   attributeChangedCallback(name: string, previous: string | null, next: string | null): void {
     if (previous === next) return;
     if (name === 'disabled' || name === 'drag') this._drop.reset();
-    if (name === 'disabled' && this.disabled) { this._selection++; this.abort(); }
+    if (name === 'directory') this._selection++;
+    if (name === 'disabled' && this.disabled) { this._selection++; this.abort(); this._abortRemovals(); }
     if (name === 'max-concurrent') this._pumpUploads();
     this._sync();
   }
@@ -118,6 +125,7 @@ export class HYUpload extends HTMLElement {
     const seen = new Set<string>();
     const files = (Array.isArray(value) ? value : []).filter(file => file && typeof file.uid === 'string' && file.uid && typeof file.name === 'string' && !seen.has(file.uid) && Boolean(seen.add(file.uid)))
       .map(file => ({ ...file, status: file.status === 'uploading' || file.status === 'done' || file.status === 'error' ? file.status : 'ready' } as HYUploadFile));
+    this._abortRemovals();
     this.abort(); this._selection++; this._files = files; this._sync();
   }
   get files(): File[] { return this._files.flatMap(file => file.file ? [file.file] : []); }
@@ -125,6 +133,8 @@ export class HYUpload extends HTMLElement {
   set request(value: HYUploadRequest | null) { this.abort(); this._request = typeof value === 'function' ? value : null; }
   get beforeUpload(): HYUploadBeforeUpload | null { return this._beforeUpload; }
   set beforeUpload(value: HYUploadBeforeUpload | null) { this._selection++; this._beforeUpload = typeof value === 'function' ? value : null; }
+  get beforeRemove(): HYUploadBeforeRemove | null { return this._beforeRemove; }
+  set beforeRemove(value: HYUploadBeforeRemove | null) { this._abortRemovals(); this._beforeRemove = typeof value === 'function' ? value : null; this._sync(); }
   get name(): string { return this.getAttribute('name') ?? ''; }
   set name(value: string) { this.setAttribute('name', value); }
   get accept(): string { return this.getAttribute('accept') ?? ''; }
@@ -135,6 +145,10 @@ export class HYUpload extends HTMLElement {
   set disabled(value: boolean) { this.toggleAttribute('disabled', value); }
   get drag(): boolean { return this.hasAttribute('drag'); }
   set drag(value: boolean) { this.toggleAttribute('drag', value); }
+  get directory(): boolean { return this.hasAttribute('directory'); }
+  set directory(value: boolean) { this.toggleAttribute('directory', value); }
+  get pastable(): boolean { return this.hasAttribute('pastable'); }
+  set pastable(value: boolean) { this.toggleAttribute('pastable', value); }
   get maxCount(): number { return nonnegative(this.getAttribute('max-count')); }
   set maxCount(value: number) { this.setAttribute('max-count', String(value)); }
   get maxSize(): number { return nonnegative(this.getAttribute('max-size')); }
@@ -169,28 +183,87 @@ export class HYUpload extends HTMLElement {
   get validationMessage(): string { return this._internals.validationMessage; }
   checkValidity(): boolean { return this._internals.checkValidity(); }
   reportValidity(): boolean { return this._internals.reportValidity(); }
-  formDisabledCallback(disabled: boolean): void { this._formDisabled = disabled; if (disabled) { this._selection++; this.abort(); this._drop.reset(); } this._sync(); }
+  formDisabledCallback(disabled: boolean): void { this._formDisabled = disabled; if (disabled) { this._selection++; this.abort(); this._abortRemovals(); this._drop.reset(); } this._sync(); }
   formResetCallback(): void { this.fileList = this._initialFiles ?? []; this._message.textContent = ''; }
   override focus(options?: FocusOptions): void { this._button.focus(options); }
   openFileDialog(): void { if (!this.disabled && !this._formDisabled) this._input.click(); }
 
-  async selectFiles(value: readonly File[] | FileList): Promise<void> {
+  private _onPaste = (event: ClipboardEvent): void => {
+    if (!this.pastable || !event.clipboardData?.files.length || this.disabled || this._formDisabled || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void this.selectFiles(event.clipboardData.files);
+  };
+
+  private async _selectTransfer(transfer: DataTransfer): Promise<void> {
+    if (!this.directory) return this.selectFiles(transfer.files);
+    const fallback = [...transfer.files];
+    const represented = new Map<string, number>();
+    const signature = (file: File) => JSON.stringify([file.name, file.size, file.type, file.lastModified]);
+    const entries = [...transfer.items].flatMap(item => {
+      const entry = item.webkitGetAsEntry?.();
+      const file = entry && item.getAsFile?.();
+      if (file) {
+        const key = signature(file);
+        represented.set(key, (represented.get(key) ?? 0) + 1);
+      }
+      return entry ? [entry] : [];
+    });
+    if (!entries.length) return this.selectFiles(fallback);
+    const selection = ++this._selection;
+    const paths = new Map<File, string>();
+    const visit = async (entry: FileSystemEntry): Promise<void> => {
+      if (selection !== this._selection) return;
+      if (entry.isFile) {
+        const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
+        paths.set(file, entry.fullPath.replace(/^\//, ''));
+      } else if (entry.isDirectory) {
+        const reader = (entry as FileSystemDirectoryEntry).createReader();
+        while (selection === this._selection) {
+          const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+          if (!batch.length) break;
+          for (const child of batch) await visit(child);
+        }
+      }
+    };
+    try { for (const entry of entries) await visit(entry); }
+    catch (error) {
+      if (selection === this._selection) this.dispatchEvent(new CustomEvent('directory-error', { detail: { error }, bubbles: true, composed: true }));
+      return;
+    }
+    if (selection !== this._selection) return;
+    const missing = fallback.filter(file => {
+      if (paths.has(file)) return false;
+      const key = signature(file);
+      const count = represented.get(key) ?? 0;
+      if (!count) return true;
+      represented.set(key, count - 1);
+      return false;
+    });
+    await this._selectFiles([...paths.keys(), ...missing], paths);
+  }
+
+  async selectFiles(value: readonly File[] | FileList): Promise<void> { return this._selectFiles(value); }
+
+  private async _selectFiles(value: readonly File[] | FileList, paths?: ReadonlyMap<File, string>): Promise<void> {
     if (this.disabled || this._formDisabled || !this.isConnected) return;
     const selection = ++this._selection; const files = [...value].filter(file => file instanceof File); const accepted: HYUploadFile[] = [];
     this._message.textContent = '';
     for (const file of files) {
       if (this.maxSize && file.size > this.maxSize) { this._reject(file, 'size', 'File exceeds the size limit'); continue; }
       if (!matchesAccept(file, this.accept)) { this._reject(file, 'type', 'File type is not accepted'); continue; }
-      const limit = this.multiple ? this.maxCount : 1;
-      if (limit && (this.multiple ? this._files.length : 0) + accepted.length >= limit) { this._reject(file, 'count', 'Too many files'); continue; }
+      const multiple = this.multiple || this.directory;
+      const limit = multiple ? this.maxCount : 1;
+      if (limit && (multiple ? this._files.length : 0) + accepted.length >= limit) { this._reject(file, 'count', 'Too many files'); continue; }
       try {
         if (this._beforeUpload && !await this._beforeUpload(file, files)) { if (selection !== this._selection) return; this._reject(file, 'before-upload', 'File was rejected'); continue; }
       } catch (cause) { if (selection !== this._selection) return; this._reject(file, 'error', cause instanceof Error ? cause.message : 'File validation failed'); continue; }
       if (selection !== this._selection || !this.isConnected || this.disabled || this._formDisabled) return;
-      accepted.push({ uid: `hy-upload-${++uploadFileId}`, name: file.name, size: file.size, type: file.type, file, status: 'ready', percent: 0 });
+      const relativePath = paths?.get(file) || file.webkitRelativePath;
+      accepted.push({ uid: `hy-upload-${++uploadFileId}`, name: file.name, size: file.size, type: file.type, file, ...(relativePath ? { relativePath } : {}), status: 'ready', percent: 0 });
     }
     if (selection !== this._selection || !this.isConnected || !accepted.length) return;
-    if (!this.multiple) { this.abort(); this._files = []; }
+    if (!this.multiple && !this.directory) { this.abort(); this._files = []; }
     this._files.push(...accepted); this._sync();
     this._notifyValueChange();
     for (const file of accepted) this._emit(file, 'select');
@@ -247,10 +320,35 @@ export class HYUpload extends HTMLElement {
       void this._upload(uid).then(done, done);
     }
   }
+  async requestRemoveFile(uid: string): Promise<boolean> {
+    if (!this._beforeRemove) return this.removeFile(uid);
+    if (this.disabled || this._formDisabled || this._removals.has(uid) || !this.isConnected) return false;
+    const file = this._files.find(entry => entry.uid === uid);
+    if (!file) return false;
+    const pending = new AbortController();
+    this._removals.set(uid, pending); this._sync();
+    try {
+      const accepted = await this._beforeRemove({ ...file }, pending.signal);
+      return Boolean(accepted && !pending.signal.aborted && this.isConnected && this._files.includes(file) && this.removeFile(uid));
+    } catch (error) {
+      if (!pending.signal.aborted) this.dispatchEvent(new CustomEvent('file-remove-error', { detail: { file: { ...file }, error }, bubbles: true, composed: true }));
+      return false;
+    } finally {
+      if (this._removals.get(uid) === pending) this._removals.delete(uid);
+      this._sync();
+    }
+  }
+
+  private _abortRemovals(): void {
+    for (const controller of this._removals.values()) controller.abort();
+    this._removals.clear();
+  }
+
   removeFile(uid: string): boolean {
     if (this.disabled || this._formDisabled) return false;
     const file = this._files.find(file => file.uid === uid); if (!file) return false;
     if (!this.dispatchEvent(new CustomEvent<HYUploadRemoveDetail>('file-remove', { detail: { file: { ...file } }, bubbles: true, composed: true, cancelable: true }))) return false;
+    if (!this._files.includes(file) || this.disabled || this._formDisabled) return false;
     this.abort(uid); this._files = this._files.filter(file => file.uid !== uid); this._sync(); this._notifyValueChange(); this._emit(file, 'remove'); return true;
   }
   private async _upload(uid: string): Promise<void> {
@@ -261,7 +359,7 @@ export class HYUpload extends HTMLElement {
     if (controller.signal.aborted) return;
     let reason: 'success' | 'error';
     try {
-      const response = await request({ file: file.file, signal: controller.signal, onProgress: percent => {
+      const response = await request({ file: file.file, ...(file.relativePath ? { relativePath: file.relativePath } : {}), signal: controller.signal, onProgress: percent => {
         if (!controller.signal.aborted && this._requests.get(uid) === controller && Number.isFinite(percent)) { file.percent = Math.max(0, Math.min(100, percent)); this._sync(); this._emit(file, 'progress'); }
       } });
       if (controller.signal.aborted || this._requests.get(uid) !== controller) return;
@@ -279,7 +377,8 @@ export class HYUpload extends HTMLElement {
   private _sync(): void {
     this._list.setAttribute('aria-label', hyText(this, 'Selected files'));
     const disabled = this.disabled || this._formDisabled;
-    this._input.disabled = this._button.disabled = disabled; this._input.accept = this.accept; this._input.multiple = this.multiple;
+    this._input.disabled = this._button.disabled = disabled; this._input.accept = this.accept; this._input.multiple = this.multiple || this.directory;
+    this._input.toggleAttribute('webkitdirectory', this.directory);
     this._button.textContent = this.getAttribute('label') || hyText(this, 'Choose files'); this._button.setAttribute('aria-label', this.getAttribute('aria-label') || this.getAttribute('label') || hyText(this, 'Choose files'));
     this._zone.setAttribute('aria-disabled', String(disabled)); this._list.hidden = !this.showFileList || !this._files.length;
     for (const [uid, thumbnail] of this._thumbnails) {
@@ -305,7 +404,7 @@ export class HYUpload extends HTMLElement {
       record.row.className = file.status;
       record.name.title = file.name; record.status.textContent = file.status === 'uploading' ? `${Math.round(file.percent ?? 0)}%` : file.error || file.status;
       record.progress.hidden = file.status !== 'uploading'; record.progress.value = file.percent ?? 0; record.progress.setAttribute('aria-label', `Upload ${file.name}`);
-      record.remove.disabled = disabled; record.remove.setAttribute('aria-label', `Remove ${file.name}`);
+      record.remove.disabled = disabled || this._removals.has(file.uid); record.remove.setAttribute('aria-label', `Remove ${file.name}`);
       record.retry.hidden = file.status !== 'error' || !this._request; record.retry.disabled = disabled; record.retry.setAttribute('aria-label', `Retry ${file.name}`);
       const preview = record.row.querySelector<HTMLButtonElement>('[part="file-preview"]')!;
       const image = preview.querySelector('img')!;
@@ -363,7 +462,7 @@ export class HYUpload extends HTMLElement {
   }
   private _onListClick = (event: MouseEvent): void => {
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button') : null;
-    if (button?.dataset.remove) this.removeFile(button.dataset.remove); else if (button?.dataset.retry) void this.upload(button.dataset.retry); else if (button?.dataset.preview) this.previewFile(button.dataset.preview);
+    if (button?.dataset.remove) void this.requestRemoveFile(button.dataset.remove); else if (button?.dataset.retry) void this.upload(button.dataset.retry); else if (button?.dataset.preview) this.previewFile(button.dataset.preview);
   };
 }
 
