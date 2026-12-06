@@ -77,6 +77,13 @@
       "types": "./dist/date-picker.d.ts",
       "import": "./dist/date-picker.js"
     },
+    "./date-picker-panel": { "types": "./dist/date-picker-panel.d.ts", "import": "./dist/date-picker-panel.js" },
+    "./grid": { "types": "./dist/grid.d.ts", "import": "./dist/grid.js" },
+    "./header": { "types": "./dist/header.d.ts", "import": "./dist/header.js" },
+    "./space": { "types": "./dist/space.d.ts", "import": "./dist/space.js" },
+    "./statistic": { "types": "./dist/statistic.d.ts", "import": "./dist/statistic.js" },
+    "./countdown": { "types": "./dist/countdown.d.ts", "import": "./dist/countdown.js" },
+    "./scrollbar": { "types": "./dist/scrollbar.d.ts", "import": "./dist/scrollbar.js" },
     "./context-menu": {
       "types": "./dist/context-menu.d.ts",
       "import": "./dist/context-menu.js"
@@ -104,6 +111,10 @@
     "./input": {
       "types": "./dist/input.d.ts",
       "import": "./dist/input.js"
+    },
+    "./input-number": {
+      "types": "./dist/input-number.d.ts",
+      "import": "./dist/input-number.js"
     },
     "./mentions": {
       "types": "./dist/mentions.d.ts",
@@ -221,6 +232,30 @@
       "types": "./dist/select.d.ts",
       "import": "./dist/select.js"
     },
+    "./calendar": {
+      "types": "./dist/calendar.d.ts",
+      "import": "./dist/calendar.js"
+    },
+    "./color-picker": {
+      "types": "./dist/color-picker.d.ts",
+      "import": "./dist/color-picker.js"
+    },
+    "./config-provider": {
+      "types": "./dist/config-provider.d.ts",
+      "import": "./dist/config-provider.js"
+    },
+    "./input-tag": {
+      "types": "./dist/input-tag.d.ts",
+      "import": "./dist/input-tag.js"
+    },
+    "./input-otp": {
+      "types": "./dist/input-otp.d.ts",
+      "import": "./dist/input-otp.js"
+    },
+    "./transfer": {
+      "types": "./dist/transfer.d.ts",
+      "import": "./dist/transfer.js"
+    },
     "./segmented": {
       "types": "./dist/segmented.d.ts",
       "import": "./dist/segmented.js"
@@ -272,6 +307,7 @@
     "./empty": { "types": "./dist/empty.d.ts", "import": "./dist/empty.js" },
     "./result": { "types": "./dist/result.d.ts", "import": "./dist/result.js" },
     "./avatar": { "types": "./dist/avatar.d.ts", "import": "./dist/avatar.js" },
+    "./avatar-group": { "types": "./dist/avatar-group.d.ts", "import": "./dist/avatar-group.js" },
     "./card": { "types": "./dist/card.d.ts", "import": "./dist/card.js" },
     "./descriptions": { "types": "./dist/descriptions.d.ts", "import": "./dist/descriptions.js" },
     "./themes/light.css": "./themes/haiyue-light.css",
@@ -310,7 +346,7 @@
     "themes/*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/build-example-assets.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/dist-files.mjs --prune && node scripts/build-example-assets.mjs",
     "build:pages": "npm run build && node scripts/build-pages.mjs",
     "check:pages": "npm run build:pages && node scripts/verify-pages.mjs",
     "examples": "npm run build && node scripts/serve-examples.mjs",

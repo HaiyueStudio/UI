@@ -1,3 +1,4 @@
+import { hyText, watchLocale } from './internal/locale.js';
 export interface HYPaginationChangeDetail { page: number; pageSize: number; total: number; source: 'page' | 'size' | 'jump'; }
 export class HYPagination extends HTMLElement {
   private readonly _nav = document.createElement('nav');
@@ -34,7 +35,9 @@ export class HYPagination extends HTMLElement {
     this._size.addEventListener('change', () => this._change(Math.ceil(((this.page - 1) * this.pageSize + 1) / Number(this._size.value)), Number(this._size.value), 'size'));
     this._jump.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); this._change(Number(this._jump.value), this.pageSize, 'jump'); } });
   }
-  connectedCallback(): void { this._sync(); }
+  private _stopLocale: (() => void) | null = null;
+  connectedCallback(): void { this._stopLocale = watchLocale(this, () => this._sync()); this._sync(); }
+  disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null; }
   attributeChangedCallback(): void { if (!this._reflecting) this._sync(); }
   get page(): number { return Math.min(this.pageCount, integer(this.getAttribute('page'), 1, 1)); }
   set page(value: number) { this.setAttribute('page', String(value)); }
@@ -54,12 +57,18 @@ export class HYPagination extends HTMLElement {
   get pageSizeOptions(): number[] { const values = (this.getAttribute('page-size-options') ?? '10,20,50,100').replace(/[\[\]]/gu, '').split(',').map(Number).filter(value => Number.isSafeInteger(value) && value > 0); return [...new Set(values)].sort((a, b) => a - b); }
   set pageSizeOptions(value: number[]) { this.setAttribute('page-size-options', value.join(',')); }
   private _sync(): void {
+    this._previous.setAttribute('aria-label', hyText(this, 'Previous page'));
+    this._next.setAttribute('aria-label', hyText(this, 'Next page'));
+    this._size.setAttribute('aria-label', hyText(this, 'Items per page'));
+    this._jump.setAttribute('aria-label', hyText(this, 'Go to page'));
+    if (this._jumpLabel.firstChild) this._jumpLabel.firstChild.textContent = hyText(this, 'Go to');
+
     const page = this.page; this._reflecting = true;
     if (this.hasAttribute('page')) this.setAttribute('page', String(page));
     if (this.hasAttribute('page-size')) this.setAttribute('page-size', String(this.pageSize));
     this._reflecting = false;
     this._nav.hidden = this.hasAttribute('hide-on-single-page') && this.pageCount === 1;
-    this._nav.setAttribute('aria-label', this.getAttribute('aria-label') || 'Pagination');
+    this._nav.setAttribute('aria-label', this.getAttribute('aria-label') || hyText(this, 'Pagination'));
     this._previous.disabled = this.disabled || page <= 1; this._next.disabled = this.disabled || page >= this.pageCount;
     const focusedPage = (this.shadowRoot?.activeElement as HTMLElement | null)?.dataset.page;
     const fragment = document.createDocumentFragment();
@@ -69,7 +78,7 @@ export class HYPagination extends HTMLElement {
       let previous = 0;
       for (const value of pages) {
         if (previous && value - previous > 1) { const gap = document.createElement('span'); gap.textContent = '…'; gap.setAttribute('aria-hidden', 'true'); fragment.append(gap); }
-        const button = document.createElement('button'); button.type = 'button'; button.dataset.page = String(value); button.part.add('page'); button.textContent = String(value); button.disabled = this.disabled; button.setAttribute('aria-label', `Page ${value}`);
+        const button = document.createElement('button'); button.type = 'button'; button.dataset.page = String(value); button.part.add('page'); button.textContent = String(value); button.disabled = this.disabled; button.setAttribute('aria-label', hyText(this, 'Page {0}', value));
         if (page === value) button.setAttribute('aria-current', 'page'); fragment.append(button); previous = value;
       }
     }
@@ -79,6 +88,7 @@ export class HYPagination extends HTMLElement {
     this._summary.hidden = this.getAttribute('show-total') === 'false';
     const options = [...new Set([...this.pageSizeOptions, this.pageSize])].sort((a, b) => a - b);
     if ([...this._size.options].map(option => Number(option.value)).join(',') !== options.join(',')) this._size.replaceChildren(...options.map(value => { const option = document.createElement('option'); option.value = String(value); option.textContent = `${value} / page`; return option; }));
+    for (const option of this._size.options) option.textContent = hyText(this, '{0} / page', Number(option.value));
     this._size.value = String(this.pageSize); this._size.disabled = this.disabled; this._size.hidden = !this.showSizeChanger;
     this._jump.disabled = this.disabled; this._jump.max = String(this.pageCount); this._jump.value = String(page); this._jumpLabel.hidden = !this.showQuickJumper;
   }

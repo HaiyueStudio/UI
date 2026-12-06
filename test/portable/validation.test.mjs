@@ -29,6 +29,15 @@ test('unknown capabilities and unsupported component/secure/icon features are ex
   assert.throws(()=>hyValidateNode(n('TextArea','ime',{value:''},{requires:['text.composition']}),limited),/text.composition/);
   assert.throws(()=>hyValidateNode(n('Text','text',{text:'a'}),{...caps,components:[]}),/Unsupported component Text/);
 });
+test('protocol validation rejects hidden and accessor properties before snapshotting', () => {
+  const hidden = Object.defineProperty({}, 'text', { value: 'hidden' });
+  assert.throws(() => n('Text', 'text', hidden), /enumerable data property/);
+  let reads = 0;
+  const children = [n('Text', 'child', { text: 'child' })];
+  Object.defineProperty(children, '0', { get() { reads++; return null; } });
+  assert.throws(() => n('Column', 'root', {}, { children }), /enumerable data property/);
+  assert.equal(reads, 0);
+});
 test('invalid props reject unsupported CSS/layout, handles, non-finite sizes and unknown data fields', () => {
   const invalid=[['Row',{style:{color:'red'}}],['Row',{layout:{width:'50%'}}],['Grid',{layout:{rows:[{grow:0}]}}],
     ['Text',{text:9}],['Image',{resource:{id:'x',alt:'',handle:()=>{}}}],['Slider',{value:1,min:0,max:2,step:0}],

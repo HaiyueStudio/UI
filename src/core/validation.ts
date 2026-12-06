@@ -34,21 +34,36 @@ function record(value: unknown, context: HYDiagnosticContext): Record<string, un
   if (!value || typeof value !== 'object' || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) fail('Expected plain data object', context);
   return value as Record<string, unknown>;
 }
+function dataProperties(object: object, context: HYDiagnosticContext): string[] {
+  const keys = Object.getOwnPropertyNames(object);
+  if (Object.getOwnPropertySymbols(object).length) fail('Symbol properties are not protocol data', context);
+  for (const key of keys) {
+    const descriptor = Object.getOwnPropertyDescriptor(object, key)!;
+    if (!('value' in descriptor)) fail('Accessors are not protocol data', field(context, key));
+    if (!descriptor.enumerable) fail('Expected an enumerable data property', field(context, key));
+  }
+  return keys;
+}
 function shape(fields: Record<string, Check>, required: readonly string[] = []): Check {
   return (v, c) => {
     const obj = record(v, c);
     for (const key of required) if (!Object.hasOwn(obj, key)) fail('Missing required property', field(c, key));
-    for (const key of Object.keys(obj)) {
+    for (const key of dataProperties(obj, c)) {
       if (!Object.hasOwn(fields, key)) fail('Unknown property', field(c, key));
-      const descriptor = Object.getOwnPropertyDescriptor(obj, key)!;
-      if (!('value' in descriptor)) fail('Accessors are not protocol data', field(c, key));
-      fields[key]!(descriptor.value, field(c, key));
+      fields[key]!(obj[key], field(c, key));
     }
   };
 }
 const list = (item: Check): Check => (v, c) => {
   if (!Array.isArray(v)) fail('Expected array', c);
-  for (let i = 0; i < (v as unknown[]).length; i++) item((v as unknown[])[i], field(c, String(i)));
+  const array = v as unknown[];
+  if (Reflect.ownKeys(array).length !== array.length + 1) fail('Expected a dense array of protocol data', c);
+  for (let i = 0; i < array.length; i++) {
+    const ctx = field(c, String(i));
+    const property = Object.getOwnPropertyDescriptor(array, i);
+    if (!property?.enumerable || !('value' in property)) return fail('Expected an enumerable data property', ctx);
+    item(property.value, ctx);
+  }
 };
 const track: Check = (v, c) => typeof v === 'object' && v !== null ? shape({ grow: positive }, ['grow'])(v, c) : length(v, c);
 const layout: Check = (v, c) => {
@@ -151,32 +166,37 @@ export function hyValidateNode(node: HYNode, capabilities?: HYCapabilities): HYN
   const ancestors = new Set<unknown>();
   const walk = (value: HYNode, parent: readonly string[]): void => {
     const raw = record(value, { property: 'node' });
-    for (const key of Object.keys(raw)) if (!('value' in Object.getOwnPropertyDescriptor(raw, key)!)) fail('Accessors are not protocol data', { property: `node.${key}` });
+    const keys = dataProperties(raw, { property: 'node' });
     name(raw.key, { property: 'key' });
     const path = [...parent, raw.key as string];
     const context: HYDiagnosticContext = { key: hyKey(...path), ...(value.source ? { source: value.source } : {}) };
     if (ancestors.has(value)) fail('Cyclic node tree', context);
     ancestors.add(value);
-    for (const key of Object.keys(raw)) if (!['key','kind','props','children','slots','source','requires'].includes(key)) fail('Unknown node property', field(context,key));
+    for (const key of keys) if (!['key','kind','props','children','slots','source','requires'].includes(key)) fail('Unknown node property', field(context,key));
     if (value.source !== undefined) shape({ file: name, line: check(v => Number.isSafeInteger(v) && (v as number) > 0, 'Expected positive line number') }, ['file'])(value.source, field(context, 'source'));
     hyValidateProps(value.kind, value.props, context, capabilities);
     if (value.requires !== undefined) {
       list((v, c) => { if (!HY_FEATURES.includes(v as HYFeature)) throw new HYUIError('capability', 'Unknown capability', c); })(value.requires, field(context, 'requires'));
-      for (const feature of value.requires) if (capabilities && !capabilities.features.includes(feature)) throw new HYUIError('capability', `Missing capability ${feature}`, context);
+      for (let index = 0; index < value.requires.length; index++) {
+        const feature = value.requires[index]!;
+        if (capabilities && !capabilities.features.includes(feature)) throw new HYUIError('capability', `Missing capability ${feature}`, context);
+      }
     }
     const siblings = new Set<string>();
     const visit = (children: readonly HYNode[], property: string): void => {
-      if (!Array.isArray(children)) fail('Expected children array', field(context, property));
-      for (const child of children) {
-        record(child, field(context,property));
-        if (siblings.has(child.key)) throw new HYUIError('duplicate-key', `Duplicate key ${child.key}`, { ...context, property });
-        siblings.add(child.key); walk(child, path);
-      }
+      list((item, childContext) => {
+        const child = record(item, childContext);
+        const key = Object.getOwnPropertyDescriptor(child, 'key')?.value;
+        name(key, field(childContext, 'key'));
+        if (siblings.has(key)) throw new HYUIError('duplicate-key', `Duplicate key ${key}`, { ...context, property });
+        siblings.add(key); walk(child as unknown as HYNode, path);
+      })(children, field(context, property));
     };
     if (value.children !== undefined) visit(value.children, 'children');
     if (value.slots !== undefined) {
-      record(value.slots, field(context,'slots'));
-      for (const [slot, children] of Object.entries(value.slots)) { name(slot, context); visit(children, `slots.${slot}`); }
+      const slotsContext = field(context,'slots');
+      const slots = record(value.slots, slotsContext);
+      for (const slot of dataProperties(slots, slotsContext)) { name(slot, context); visit(value.slots[slot]!, `slots.${slot}`); }
     }
     if ((value.children?.length || Object.values(value.slots ?? {}).some(a => a.length))
         && !['Row','Column','Grid','Overlay','Scroll','Dialog','FormGroup','Tabs','Button'].includes(value.kind)) fail('Leaf component cannot contain children; use a container or PlatformView', context);
@@ -188,5 +208,10 @@ export function hyValidateNode(node: HYNode, capabilities?: HYCapabilities): HYN
 
 export function hyNode<K extends HYComponentKind>(kind: K, key: string, props: HYComponentProps[K],
   content: { readonly children?: readonly HYNode[]; readonly slots?: Readonly<Record<string, readonly HYNode[]>>; readonly source?: HYSourceLocation; readonly requires?: readonly HYFeature[] } = {}): Extract<HYNode, { kind: K }> {
+  const context = { key, property: 'content' };
+  const data = record(content, context);
+  for (const property of dataProperties(data, context)) {
+    if (!['children','slots','source','requires'].includes(property)) fail('Unknown node content property', field(context, property));
+  }
   return hyValidateNode({ kind, key, props, ...content } as HYNode) as Extract<HYNode, { kind: K }>;
 }

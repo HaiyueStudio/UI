@@ -1,11 +1,15 @@
+import { hyText, watchLocale } from './internal/locale.js';
+import { captureScopedFormFields, equalFieldValue, readFieldValue, readFormValues, usesCommittedValueEvents, validateFormItem, type FormValidation } from './internal/form-control.js';
+
 export type HYFormItemStatus = '' | 'validating' | 'success' | 'error';
+export interface HYFormRuleContext { readonly values: Readonly<Record<string, FormDataEntryValue | FormDataEntryValue[]>>; }
 export interface HYFormRule {
   required?: boolean;
   min?: number;
   max?: number;
   pattern?: RegExp;
   message?: string;
-  validator?: (value: unknown, signal: AbortSignal) => void | string | Promise<void | string>;
+  validator?: (value: unknown, signal: AbortSignal, context: HYFormRuleContext) => void | string | Promise<void | string>;
 }
 export interface HYFormItemValidateDetail { name: string; valid: boolean; error: string; }
 type Field = HTMLElement & { value?: unknown; checked?: boolean; files?: unknown; fileList?: unknown; disabled?: boolean; validationMessage?: string; checkValidity?: () => boolean };
@@ -18,6 +22,11 @@ export class HYFormItem extends HTMLElement {
   private readonly _pending = document.createElement('div');
   private _rules: HYFormRule[] = [];
   private _status: HYFormItemStatus = '';
+  private _serverError = '';
+  private _rejectedValue: unknown;
+  private _touched = false;
+  private _initialValue: unknown;
+  private _hasInitialValue = false;
   private _validation: AbortController | null = null;
   private _listeners: AbortController | null = null;
   private _observer: MutationObserver | null = null;
@@ -41,14 +50,25 @@ export class HYFormItem extends HTMLElement {
     const control = document.createElement('div'); control.className = 'control'; control.part.add('control'); control.append(this._slot);
     field.append(this._label, control, this._help, this._error, this._pending); root.append(style, field);
   }
+  private _stopLocale: (() => void) | null = null;
   connectedCallback(): void {
+    this._stopLocale?.();
+    this._stopLocale = watchLocale(this, () => this._sync());
+    if (!this._hasInitialValue && this._field()) {
+      this._initialValue = this.value;
+      this._hasInitialValue = true;
+    }
     this._listeners?.abort(); this._listeners = new AbortController(); const { signal } = this._listeners;
     this._label.addEventListener('click', () => this.focus(), { signal });
     this.addEventListener('input', this._onInput, { signal }); this.addEventListener('change', this._onChange, { signal }); this.addEventListener('focusout', this._onBlur, { signal });
+    this.addEventListener('value-change', event => {
+      const field = event.target as HTMLElement | null;
+      if (usesCommittedValueEvents(field) || field && ['HY-SELECT', 'HY-DATE-PICKER', 'HY-TIME-PICKER', 'HY-CASCADER', 'HY-RANGE', 'HY-INPUT-NUMBER'].includes(field.tagName)) this._onInput(event);
+    }, { signal });
     this._slot.addEventListener('slotchange', this._sync, { signal });
     this._observer = new MutationObserver(this._sync); this._observer.observe(this, { childList: true, subtree: true }); this._sync();
   }
-  disconnectedCallback(): void { this._validation?.abort(); this._listeners?.abort(); this._observer?.disconnect(); this._observer = null; this._restoreManaged(); }
+  disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null; this._validation?.abort(); this._listeners?.abort(); this._observer?.disconnect(); this._observer = null; this._restoreManaged(); }
   attributeChangedCallback(): void { this._sync(); }
   get label(): string { return this.getAttribute('label') ?? ''; }
   set label(value: string) { this.setAttribute('label', value); }
@@ -61,50 +81,80 @@ export class HYFormItem extends HTMLElement {
   get error(): string { return this.getAttribute('error') ?? ''; }
   set error(value: string) { if (value) this.setAttribute('error', value); else this.removeAttribute('error'); }
   get status(): HYFormItemStatus { return this.error ? 'error' : this._status; }
+  get touched(): boolean { return this._touched; }
+  get dirty(): boolean { return !equalFieldValue(this._initialValue, this.value); }
+  get dependencies(): string[] { return (this.getAttribute('dependencies') ?? '').split(/\s*,\s*/u).filter(Boolean); }
+  set dependencies(value: readonly string[]) { this.setAttribute('dependencies', value.join(',')); }
+  setServerError(message: string): void {
+    this.clearValidation();
+    this._serverError = message;
+    if (message) this._rejectedValue = this.value;
+    this.error = message;
+  }
+  resetFieldState(rebase = false): void {
+    if (rebase) this._initialValue = this.value;
+    this._touched = false;
+    this.clearValidation();
+  }
   get rules(): HYFormRule[] { return this._rules.map(rule => ({ ...rule })); }
   set rules(value: HYFormRule[]) { this._validation?.abort(); this._rules = Array.isArray(value) ? value.map(rule => ({ ...rule })) : []; this.clearValidation(); }
   get validateTrigger(): 'blur' | 'change' | 'submit' { const value = this.getAttribute('validate-trigger'); return value === 'change' || value === 'submit' ? value : 'blur'; }
   set validateTrigger(value: 'blur' | 'change' | 'submit') { this.setAttribute('validate-trigger', value); }
   get value(): unknown {
-    const field = this._field();
-    if (!field) return undefined;
-    if (field.tagName === 'HY-UPLOAD') return field.fileList;
-    if ('checked' in field && (field.tagName.startsWith('HY-') || field instanceof HTMLInputElement && ['checkbox', 'radio'].includes(field.type))) return field.checked;
-    if (field instanceof HTMLInputElement && field.type === 'file') return [...(field.files ?? [])];
-    return field.value;
+    return readFieldValue(this._field());
   }
   override focus(options?: FocusOptions): void { this._field()?.focus(options); }
-  clearValidation(): void { this._validation?.abort(); this._validation = null; this._status = ''; this.error = ''; this._sync(); }
+  clearValidation(): void { this._validation?.abort(); this._validation = null; this._status = ''; this._serverError = ''; this._rejectedValue = undefined; this.error = ''; this._sync(); }
 
   async validate(): Promise<boolean> {
-    this._validation?.abort(); const validation = new AbortController(); this._validation = validation;
+    const form = this.closest('form');
+    const current = form ? captureScopedFormFields(form, () => [this._field()?.getAttribute('name') ?? this.name, ...this.dependencies]) : () => true;
+    const values = form && this._rules.some(rule => rule.validator) ? readFormValues(new FormData(form)) : Object.create(null);
+    return this[validateFormItem]({ values, current });
+  }
+
+  async [validateFormItem](run: FormValidation): Promise<boolean> {
+    const validation = new AbortController();
+    if (!run.only) { this._validation?.abort(); this._validation = validation; }
     const field = this._field(); const value = this.value;
-    if (!field || field.disabled || field.matches(':disabled')) { this.clearValidation(); return true; }
-    this._status = 'validating'; this.error = ''; this._sync();
+    if (!field || field.disabled || field.matches(':disabled')) { if (!run.only) this.clearValidation(); return true; }
+    if (this._serverError) return false;
+    if (!run.only) { this._status = 'validating'; this.error = ''; this._sync(); }
     let error = '';
-    const rules = this.required ? [{ required: true, message: `${this.label || this.name || 'This field'} is required` }, ...this._rules] : this._rules;
+    const rules = this.required ? [{ required: true, message: hyText(this, '{0} is required', this.label || this.name || 'This field') }, ...this._rules] : this._rules;
+    const context: HYFormRuleContext = { values: run.values };
     try {
       for (const rule of rules) {
         const empty = value === undefined || value === null || value === false || typeof value === 'string' && !value.trim() || Array.isArray(value) && value.length === 0;
         const length = typeof value === 'number' ? value : typeof value === 'string' || Array.isArray(value) ? value.length : 0;
-        if (rule.required && empty) error = rule.message || 'This field is required';
-        else if (!empty && rule.min !== undefined && length < rule.min) error = rule.message || `Minimum: ${rule.min}`;
-        else if (!empty && rule.max !== undefined && length > rule.max) error = rule.message || `Maximum: ${rule.max}`;
-        else if (!empty && rule.pattern) { rule.pattern.lastIndex = 0; if (!rule.pattern.test(String(value))) error = rule.message || 'Invalid format'; }
-        if (!error && rule.validator) error = await rule.validator(value, validation.signal) || '';
+        if (rule.required && empty) error = rule.message || hyText(this, 'This field is required');
+        else if (!empty && rule.min !== undefined && length < rule.min) error = rule.message || hyText(this, 'Minimum: {0}', rule.min);
+        else if (!empty && rule.max !== undefined && length > rule.max) error = rule.message || hyText(this, 'Maximum: {0}', rule.max);
+        else if (!empty && rule.pattern) { rule.pattern.lastIndex = 0; if (!rule.pattern.test(String(value))) error = rule.message || hyText(this, 'Invalid format'); }
+        if (!error && rule.validator) {
+          error = await rule.validator(value, validation.signal, context) || '';
+          if (!run.current()) break;
+        }
         if (validation.signal.aborted || !this.isConnected) return false;
         if (error) break;
       }
-      if (!error && field.checkValidity && !field.checkValidity()) error = field.validationMessage || 'Invalid value';
-    } catch (cause) { if (!validation.signal.aborted) error = cause instanceof Error ? cause.message : 'Validation failed'; }
+      if (!error && (run.only && 'validity' in field ? !(field.validity as ValidityState).valid : field.checkValidity && !field.checkValidity())) {
+        error = field.validationMessage || hyText(this, 'Invalid value');
+      }
+    } catch (cause) { if (!validation.signal.aborted) error = cause instanceof Error ? cause.message : hyText(this, 'Validation failed'); }
     if (validation.signal.aborted || !this.isConnected) return false;
+    if (!run.current() || field !== this._field() || field.disabled || field.matches(':disabled') || !equalFieldValue(value, this.value)) {
+      if (!run.only) this.clearValidation();
+      return false;
+    }
+    if (run.only) return !error;
     this._status = error ? 'error' : 'success'; this.error = error; this._sync();
     this.dispatchEvent(new CustomEvent<HYFormItemValidateDetail>('field-validate', { detail: { name: this.name, valid: !error, error }, bubbles: true, composed: true }));
     return !error;
   }
 
   private _field(): Field | null {
-    return [...this.querySelectorAll<Field>('input,textarea,select,[name],hy-input,hy-select,hy-checkbox,hy-radio,hy-switch,hy-mentions,hy-upload,hy-auto-complete,hy-tree-select')]
+    return [...this.querySelectorAll<Field>('input,textarea,select,[name],hy-input,hy-input-number,hy-select,hy-checkbox,hy-radio,hy-switch,hy-mentions,hy-upload,hy-auto-complete,hy-tree-select,hy-date-picker,hy-date-picker-panel,hy-time-picker,hy-cascader,hy-range,hy-calendar,hy-color-picker,hy-input-otp,hy-input-tag,hy-transfer')]
       .find(field => field.closest('hy-form-item') === this && field.tagName !== 'HY-FORM-ITEM') ?? null;
   }
   private _manage(node: HTMLElement, name: string, value: string | null): void {
@@ -114,16 +164,40 @@ export class HYFormItem extends HTMLElement {
     if (value === null) { if (node.hasAttribute(name)) node.removeAttribute(name); }
     else if (node.getAttribute(name) !== value) node.setAttribute(name, value);
   }
-  private _restoreManaged(): void { for (const [node, attributes] of this._managed) for (const [name, value] of attributes) { if (value === null) node.removeAttribute(name); else node.setAttribute(name, value); } this._managed.clear(); }
+  private _restoreManaged(keep: ReadonlySet<HTMLElement> = new Set()): void {
+    for (const [node, attributes] of this._managed) {
+      if (keep.has(node)) continue;
+      for (const [name, value] of attributes) {
+        if (value === null) node.removeAttribute(name);
+        else node.setAttribute(name, value);
+      }
+      this._managed.delete(node);
+    }
+  }
+  private _lastFieldState = '';
+  private _notifyState(): void {
+    const state = JSON.stringify([this.touched, this.dirty, this.status, this.error]);
+    if (state === this._lastFieldState || !this.isConnected) return;
+    this._lastFieldState = state;
+    this.dispatchEvent(new Event('hy-field-state', { bubbles: true, composed: true }));
+  }
   private _sync = (): void => {
+    this._notifyState();
     this._label.textContent = this.label; this._label.hidden = !this.label;
     this._help.textContent = this.help; this._help.hidden = !this.help || Boolean(this.error);
     this._error.textContent = this.error; this._error.hidden = !this.error;
+    this._pending.textContent = hyText(this, 'Validating…');
     this._pending.hidden = this._status !== 'validating';
-    const field = this._field(); if (!field || !this.isConnected) return;
+    const field = this._field();
+    if (!field || !this.isConnected) { this._restoreManaged(); return; }
+    const root = field.shadowRoot;
+    const controls = root ? [...root.querySelectorAll<HTMLElement>(
+      'input:not([type="file"]),textarea,select,[part~="trigger"],[part~="handle"]',
+    )].filter(control => !control.closest('[part~="panel"],[part~="tag"],[part~="selected-paths"]')) : [field];
+    if (!controls.length) controls.push(field);
+    this._restoreManaged(new Set([field, ...controls]));
     if (this.hasAttribute('name') && (!field.hasAttribute('name') || this._managed.get(field)?.has('name'))) this._manage(field, 'name', this.getAttribute('name'));
     if (this.label && (!field.hasAttribute('aria-label') || this._managed.get(field)?.has('aria-label'))) this._manage(field, 'aria-label', this.label);
-    const controls = field.shadowRoot ? [...field.shadowRoot.querySelectorAll<HTMLElement>('input:not([type="file"]),textarea,select,button')] : [field];
     for (const native of controls) {
       this._manage(native, 'aria-invalid', this.error ? 'true' : null);
       this._manage(native, 'aria-description', this.error || this.help || null);
@@ -132,12 +206,19 @@ export class HYFormItem extends HTMLElement {
   };
   private _isOwnEvent(event: Event): boolean { return event.target instanceof Element && event.target.closest('hy-form-item') === this; }
   private _onInput = (event: Event): void => {
-    if (!this._isOwnEvent(event)) return;
+    if (!this._isOwnEvent(event) || event.type !== 'value-change' && usesCommittedValueEvents(event.target)) return;
+    this._touched = true;
+    if (this._serverError && !equalFieldValue(this._rejectedValue, this.value)) this.clearValidation();
     this._validation?.abort(); this._validation = null;
     if (this._status === 'validating') { this._status = ''; this._sync(); }
     if (this.validateTrigger === 'change' && !(event instanceof InputEvent && event.isComposing)) void this.validate();
   };
   private _onChange = (event: Event): void => { this._onInput(event); };
-  private _onBlur = (event: FocusEvent): void => { if (this._isOwnEvent(event) && this.validateTrigger === 'blur') void this.validate(); };
+  private _onBlur = (event: FocusEvent): void => {
+    if (!this._isOwnEvent(event)) return;
+    this._touched = true;
+    this._notifyState();
+    if (this.validateTrigger === 'blur') void this.validate();
+  };
 }
 export function defineFormItemComponents(): void { if (!customElements.get('hy-form-item')) customElements.define('hy-form-item', HYFormItem); }

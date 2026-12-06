@@ -1,3 +1,5 @@
+import { safeHref } from './internal/presentation.js';
+
 import { HYAnchoredPopup } from './internal/anchored-popup.js';
 export type HYMenuMode = 'inline' | 'vertical' | 'horizontal';
 export interface HYMenuItem { key: string; label?: string; icon?: string; href?: string; disabled?: boolean; type?: 'item' | 'group' | 'divider'; children?: HYMenuItem[]; }
@@ -68,7 +70,7 @@ export class HYMenu extends HTMLElement {
     this._disposePopups(); this._pendingPopups = []; this._entries.clear(); this._menu.className = `root ${this.mode}`;
     this._menu.setAttribute('role', this.mode === 'horizontal' ? 'menubar' : 'menu'); this._menu.setAttribute('aria-label', this.getAttribute('aria-label') || 'Menu'); this._menu.setAttribute('aria-orientation', this.mode === 'horizontal' ? 'horizontal' : 'vertical');
     this._menu.replaceChildren(...this._build(this._items, this._menu, null, this.disabled));
-    for (const popup of this._pendingPopups.reverse()) { popup.connect(); popup.show(); }
+    for (const popup of this._pendingPopups.reverse()) { popup.show(); }
     const visible = this._allVisible(); if (!visible.some(entry => entry.item.key === this._active)) this._active = visible.find(entry => this.selectedKeys.includes(entry.item.key))?.item.key ?? visible[0]?.item.key ?? '';
     this._syncTabStops(); if (focused) (visible.find(entry => entry.item.key === focused) ?? this._entries.get(this._active))?.button.focus({ preventScroll: true });
   }
@@ -144,5 +146,4 @@ function normalizeMenu(value: unknown): HYMenuItem[] {
     return [{ key: item.key, ...(typeof item.label === 'string' ? { label: item.label } : {}), ...(typeof item.icon === 'string' ? { icon: item.icon } : {}), ...(typeof item.href === 'string' ? { href: item.href } : {}), ...(item.disabled ? { disabled: true } : {}), ...(item.type === 'group' || item.type === 'divider' ? { type: item.type } : {}), ...(children.length ? { children } : {}) } as HYMenuItem];
   }); return visit(value, 0);
 }
-function safeHref(value: string | undefined, base: string): string | null { if (!value) return null; try { const url = new URL(value, base); return ['http:', 'https:', 'mailto:', 'tel:'].includes(url.protocol) ? value : null; } catch { return null; } }
 export function defineMenuComponents(): void { if (!customElements.get('hy-menu')) customElements.define('hy-menu', HYMenu); }

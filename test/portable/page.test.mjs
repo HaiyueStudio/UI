@@ -149,6 +149,18 @@ test('focused deletion falls back to dialog, opener, then page default; modal ow
   page.render(tree(false));assert.equal(renderer.focused.at(-1),key('opener'));assert.equal(page.back(),false);
   page.render(root([button('default')]));assert.equal(renderer.focused.at(-1),key('default'));
 });
+test('rebuild mounts the replacement even when old renderer cleanup throws', () => {
+  const {page,renderer} = setup();
+  renderer.failAt = 0;
+  assert.throws(() => page.setProps(key('a'), 'Text', { text: 'latest' }));
+  const cleanup = new Error('cleanup failure');
+  renderer.dispose = () => { throw cleanup; };
+  const replacement = new RecordingRenderer();
+  assert.throws(() => page.rebuild(replacement), error => error instanceof AggregateError && error.errors[0] === cleanup);
+  assert.equal(page.status, 'mounted');
+  assert.equal(replacement.props(key('a')).text, 'latest');
+  page.dispose();
+});
 test('non-dismissible dialogs consume back without cancel; hidden/disabled ancestors gate actions', () => {
   const {page,renderer,events}=setup(root([n('Dialog','modal',{title:'busy',open:true,dismissible:false})]));
   assert.equal(page.back(),true);assert.equal(events.length,0);

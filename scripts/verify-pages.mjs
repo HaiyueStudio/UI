@@ -1,6 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pagesRoot = resolve(repositoryRoot, '.artifacts/pages');
@@ -45,4 +46,43 @@ const rootEntry = readFileSync(resolve(pagesRoot, 'index.html'), 'utf8');
 if (!rootEntry.includes('./examples/')) throw new Error('GitHub Pages root does not link to the gallery.');
 if (!existsSync(resolve(pagesRoot, '.nojekyll'))) throw new Error('GitHub Pages .nojekyll marker is missing.');
 
-console.log(`Verified ${examplePages.length} GitHub Pages example pages.`);
+const origin = 'http://haiyue-pages.test';
+const prefix = '/UI/';
+const browser = await chromium.launch({ args: ['--disable-logging'] });
+try {
+  const page = await browser.newPage();
+  await page.route(`${origin}/**`, async route => {
+    const pathname = decodeURIComponent(new URL(route.request().url()).pathname);
+    const target = resolve(pagesRoot, pathname.slice(prefix.length), pathname.endsWith('/') ? 'index.html' : '');
+    if (!pathname.startsWith(prefix) || !target.startsWith(`${pagesRoot}${sep}`) || !existsSync(target) || !statSync(target).isFile()) {
+      await route.fulfill({ status: 404, body: 'Asset not found' });
+      return;
+    }
+    await route.fulfill({ path: target });
+  });
+  for (const entry of examplePages) {
+    const errors = [];
+    const scriptError = error => errors.push(error.message);
+    const failedRequest = request => {
+      if (request.url().startsWith(origin)) errors.push(`Failed request: ${request.url()}`);
+    };
+    const responseError = response => {
+      if (response.status() >= 400 && response.url().startsWith(origin)) errors.push(`HTTP ${response.status()}: ${response.url()}`);
+    };
+    page.on('pageerror', scriptError);
+    page.on('requestfailed', failedRequest);
+    page.on('response', responseError);
+    try {
+      await page.goto(`${origin}${prefix}${entry}`, { waitUntil: 'load' });
+      if (errors.length) throw new Error(`${entry}\n${errors.join('\n')}`);
+    } finally {
+      page.off('pageerror', scriptError);
+      page.off('requestfailed', failedRequest);
+      page.off('response', responseError);
+    }
+  }
+} finally {
+  await browser.close();
+}
+
+console.log(`Verified ${examplePages.length} GitHub Pages example pages at ${prefix} in Chromium.`);

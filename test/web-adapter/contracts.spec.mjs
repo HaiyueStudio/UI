@@ -1,6 +1,93 @@
 import {test,expect} from '@playwright/test';
 import {RecordingRenderer} from '../portable/recording.mjs';
 import {exercise} from './scenario.js';
+
+test('editing a fixed input does not remeasure unrelated platform views', async ({page}) => {
+  const result = await page.evaluate(async () => {
+    demo.dispose();
+    const {HYWebRenderer} = await import('/dist/adapters/web/index.js');
+    const {HYPage} = await import('/dist/portable/index.js');
+    const {hyNode:n} = await import('/dist/core/index.js');
+    const renderer = new HYWebRenderer(document.querySelector('#app'), {
+      platformViews: { preview: () => ({ mount() {}, update() {}, layout() {}, visible() {}, focus() {}, dispose() {} }) },
+    });
+    const screen = new HYPage(renderer);
+    const field = { value: 'old', layout: { width: 150, height: 40 } };
+    screen.mount(n('Column', 'root', {}, { children: [
+      n('TextInput', 'field', field),
+      n('PlatformView', 'preview', { slot: 'preview', resourceId: 'sample' }),
+    ] }));
+    const before = renderer.diagnostics.measurements;
+    screen.setProps('/root/field', 'TextInput', {...field, value: 'new'});
+    const afterValue = renderer.diagnostics.measurements;
+    screen.setProps('/root/field', 'TextInput', {...field, layout: {...field.layout, height: 60}});
+    const afterSize = renderer.diagnostics.measurements;
+    screen.dispose();
+    return {before, afterValue, afterSize};
+  });
+  expect(result.before).toBeGreaterThan(0);
+  expect(result.afterValue).toBe(result.before);
+  expect(result.afterSize).toBeGreaterThan(result.afterValue);
+});
+
+test('a Tabs option and its slot can be renamed together without replacing the input', async ({page}) => {
+  const result = await page.evaluate(async () => {
+    demo.dispose();
+    const {HYWebRenderer} = await import('/dist/adapters/web/index.js');
+    const {HYPage} = await import('/dist/portable/index.js');
+    const {hyNode:n} = await import('/dist/core/index.js');
+    const screen = new HYPage(new HYWebRenderer(document.querySelector('#app')));
+    const tree = slot => n('Tabs', 'tabs', { value: slot, options: [{value: slot, label: slot}] }, {
+      slots: {[slot]: [n('TextInput', 'entry', {value: 'draft'})]},
+    });
+    screen.mount(tree('old'));
+    const original = document.querySelector('[data-hy-key="/tabs/entry"]');
+    screen.focus('/tabs/entry');
+    screen.render(tree('new'));
+    const updated = document.querySelector('[data-hy-key="/tabs/entry"]');
+    const state = { status: screen.status, same: updated === original, slot: updated.slot, value: updated.value, focused: updated.shadowRoot.activeElement?.tagName };
+    screen.dispose();
+    return state;
+  });
+  expect(result).toEqual({status: 'mounted', same: true, slot: 'new', value: 'draft', focused: 'INPUT'});
+});
+
+test('the last-opened portable Dialog owns native focus, clicks, and back', async ({page}) => {
+  await page.evaluate(async () => {
+    demo.dispose();
+    const {HYWebRenderer} = await import('/dist/adapters/web/index.js');
+    const {HYPage} = await import('/dist/portable/index.js');
+    const {hyNode:n} = await import('/dist/core/index.js');
+    const events = [];
+    const screen = new HYPage(new HYWebRenderer(document.querySelector('#app')), {
+      onEvent: e => events.push([e.key, e.type]),
+    });
+    const dialog = (id, open) => n('Dialog', id, {open, title: id}, {
+      children: [n('Button', 'ok', {text: id + ' OK'})],
+    });
+    const tree = first => n('Column', 'root', {}, {children: [dialog('first', first), dialog('second', true)]});
+    screen.mount(tree(false));
+    screen.render(tree(true));
+    screen.render(n('Column', 'root', {}, {children: [dialog('second', true), dialog('first', true)]}));
+    window.modalAudit = {screen, events};
+  });
+  const button = page.getByRole('button', { name: 'first OK' });
+  await expect(button).toBeFocused();
+  await button.click();
+  await page.keyboard.press('Escape');
+  const events = await page.evaluate(() => {
+    const {screen, events} = window.modalAudit;
+    screen.back();
+    screen.dispose();
+    return events;
+  });
+  expect(events).toEqual(expect.arrayContaining([
+    ['/root/first/ok', 'activate'], ['/root/first', 'cancel'],
+  ]));
+  expect(events.filter(([,type]) => type === 'cancel')).toEqual([
+    ['/root/first', 'cancel'], ['/root/first', 'cancel'],
+  ]);
+});
 test.beforeEach(async({page})=>{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));page.testErrors=errors;
   await page.goto('/examples/portable-ui/');await page.waitForFunction(()=>!!window.demo);

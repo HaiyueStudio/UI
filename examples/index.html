@@ -120,6 +120,7 @@
       <a href="#alert" data-name="alert message feedback 警告 提示 反馈"><span>Alert</span><code>hy-alert</code></a>
       <a href="#auto-complete" data-name="auto complete autocomplete 自动 补全 搜索 建议"><span>AutoComplete</span><code>hy-auto-complete</code></a>
       <a href="#avatar" data-name="avatar user profile 头像 用户 图片 回退"><span>Avatar</span><code>hy-avatar</code></a>
+      <a href="#avatar-group" data-name="avatar group team members 头像组 团队成员 溢出"><span>Avatar Group</span><code>hy-avatar-group</code></a>
       <a href="#badge" data-name="badge count dot status 徽标 数量 状态"><span>Badge</span><code>hy-badge</code></a>
       <a href="#button" data-name="button 按钮"><span>Button</span><code>hy-button</code></a>
       <a href="#button-group" data-name="button group 按钮组"><span>Button Group</span><code>hy-button-group</code></a>
@@ -180,14 +181,18 @@
       <p class="nav-label">布局与数据</p>
       <a href="#draggable" data-name="draggable drag container 拖拽 容器 移动 位置"><span>Draggable</span><code>hy-draggable</code></a>
       <a href="#expandable" data-name="expandable 展开 放大 还原"><span>Expandable</span><code>hy-expandable</code></a>
+      <a href="#header" data-name="header layout header navigation 页头 页面顶部 导航 吸顶"><span>Header</span><code>hy-header</code></a>
       <a href="#masonry" data-name="masonry waterfall 瀑布流 布局 多列"><span>Masonry</span><code>hy-masonry</code></a>
       <a href="#resizable" data-name="resizable resize transform handles 调整 大小 位置 缩放"><span>Resizable</span><code>hy-resizable</code></a>
       <a href="#split" data-name="split 分栏"><span>Split</span><code>hy-split</code></a>
       <a href="#table" data-name="table 表格 分页 过滤 排序"><span>Table</span><code>hy-table</code></a>
       <a href="#tree" data-name="tree 树"><span>Tree</span><code>hy-tree</code></a>
       <a href="#virtual-list" data-name="virtual list 虚拟列表 大数据"><span>Virtual List</span><code>hy-virtual-list</code></a>
+      <a href="#business-controls" data-name="color picker transfer calendar input tag otp config provider 颜色 穿梭框 日历 标签 验证码"><span>业务组件</span></a>
+      <a href="#advanced-controls" data-name="advanced controls 进阶 联动 多列排序 数字输入 上传 日期时间 本地化"><span>进阶用法</span></a>
+      <a href="#workflow-controls" data-name="grid space statistic countdown scrollbar date picker panel layout workflow 布局 栅格 间距 统计 倒计时 滚动条 触底加载 独立日期面板"><span>业务能力扩展</span></a>
     </nav>
-    <div class="sidebar-foot"><hy-badge status="success" text="68 components"></hy-badge><span>·</span><span>v0.2.3</span></div>
+    <div class="sidebar-foot"><hy-badge status="success" text="76 components"></hy-badge><span>·</span><span>v0.2.3</span></div>
   </aside>
 
   <main id="content" slot="second">
@@ -196,7 +201,7 @@
       <h1>组件，<em>在真实状态里。</em></h1>
       <p>浏览 Haiyue UI 的公开组件，调整参数并观察事件。所有示例都直接运行当前构建产物。</p>
       <div class="hero-meta">
-        <span><b>68</b> components</span><span><b>0</b> runtime deps</span><span><b>⌘ K</b> quick search</span>
+        <span><b>76</b> components</span><span><b>0</b> runtime deps</span><span><b>⌘ K</b> quick search</span>
       </div>
     </header>
 
@@ -275,6 +280,33 @@ autoComplete.addEventListener('option-select', event =&gt; console.log(event.det
 &lt;hy-avatar shape="square" alt="设计师"&gt;林&lt;/hy-avatar&gt;
 &lt;!-- src 加载失败后回退到 text 或默认插槽内容 --&gt;</code></pre></details>
       <div class="parameter-strip"><code>src / srcset / sizes</code><code>alt</code><code>text</code><code>size</code><code>shape</code><code>fit</code><code>status</code><code>avatar-load</code><code>avatar-error</code></div>
+    </section>
+
+    <section class="component-section" id="avatar-group" data-title="Avatar Group">
+      <div class="section-heading"><div><h2>Avatar Group</h2><code>&lt;hy-avatar-group&gt;</code></div><p>设置直接显示的成员数，点击 +N 查看其余成员。</p></div>
+      <div class="demo-card two-column">
+        <div class="preview centered">
+          <hy-avatar-group id="avatar-group-live" size="default" max="3" gap="-8" separated aria-label="项目成员" data-hy-locale="zh-CN">
+            <hy-avatar text="林" alt="林设计师"></hy-avatar>
+            <hy-avatar text="周" alt="周编辑"></hy-avatar>
+            <hy-avatar text="徐" alt="徐工程师"></hy-avatar>
+            <hy-avatar text="吴" alt="吴制作人"></hy-avatar>
+            <hy-avatar text="陈" alt="陈协作者"></hy-avatar>
+          </hy-avatar-group>
+        </div>
+        <div class="controls stacked">
+          <label>直显成员数<select id="avatar-group-max"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>5</option></select></label>
+          <label>组内默认尺寸<select id="avatar-group-size"><option value="small">小</option><option value="default" selected>默认</option><option value="large">大</option></select></label>
+          <label>头像间距 <output id="avatar-group-gap-value" for="avatar-group-gap">−8 px</output><input id="avatar-group-gap" type="range" min="-24" max="24" value="-8" /></label>
+          <label><input id="avatar-group-separated" type="checkbox" checked />显示分隔描边</label>
+        </div>
+      </div>
+      <details class="code"><summary>查看用法 <span>HTML</span></summary><pre><code>&lt;hy-avatar-group max="2" size="small" gap="-8" separated aria-label="项目成员"&gt;
+  &lt;hy-avatar text="林" alt="林设计师"&gt;&lt;/hy-avatar&gt;
+  &lt;hy-avatar text="周" alt="周编辑"&gt;&lt;/hy-avatar&gt;
+  &lt;hy-avatar text="徐" alt="徐工程师"&gt;&lt;/hy-avatar&gt;
+&lt;/hy-avatar-group&gt;</code></pre></details>
+      <div class="parameter-strip"><code>max</code><code>size</code><code>gap</code><code>separated</code><code>open</code></div>
     </section>
 
     <section class="component-section" id="badge" data-title="Badge">
@@ -398,6 +430,10 @@ autoComplete.addEventListener('option-select', event =&gt; console.log(event.det
 ];
 // 使用 slot="value-name" 或 slot="label-name" 提供富内容。</code></pre></details>
       <div class="parameter-strip"><code>items</code><code>heading</code><code>column</code><code>layout</code><code>bordered</code><code>responsive</code><code>size</code><code>empty-text</code><code>span</code><code>value-{key} / label-{key} slots</code></div>
+      <div class="capability-example">
+        <h3>按容器宽度调整列数</h3>
+        <hy-descriptions id="description-breakpoints-example" bordered></hy-descriptions>
+      </div>
     </section>
 
     <section class="component-section" id="divider" data-title="Divider">
@@ -449,6 +485,14 @@ form.addEventListener('form-submit', event =&gt; {
   event.preventDefault();
   console.log(event.detail.values, event.detail.formData);
 });</code></pre></details>
+      <div class="capability-example">
+        <h3>校验指定字段</h3>
+        <hy-form id="field-validation-example">
+          <hy-form-item name="begin" label="开始时间"><hy-time-picker value="08:00"></hy-time-picker></hy-form-item>
+          <hy-form-item name="end" label="结束时间"><hy-time-picker value="07:00"></hy-time-picker></hy-form-item>
+          <hy-button id="validate-end-example">校验结束时间</hy-button>
+        </hy-form>
+      </div>
     </section>
 
     <section class="component-section" id="image" data-title="Image">
@@ -497,6 +541,10 @@ preview.addEventListener('preview-change', event =&gt; console.log(event.detail.
 
 searchInput.addEventListener('search', event =&gt; console.log(event.detail));</code></pre></details>
       <div class="parameter-strip"><code>type</code><code>value</code><code>prefix</code><code>suffix</code><code>slot="prefix"</code><code>slot="suffix"</code><code>search-label</code><code>search()</code><code>min</code><code>max</code><code>step</code><code>placeholder</code><code>disabled</code><code>readonly</code><code>required</code><code>name</code><code>autocomplete</code></div>
+      <div class="capability-example">
+        <h3>自动调整高度的文本框</h3>
+        <hy-input type="textarea" rows="2" max-rows="5" autosize maxlength="160" show-count allow-clear placeholder="输入项目备注…" aria-label="项目备注"></hy-input>
+      </div>
     </section>
 
     <section class="component-section" id="mentions" data-title="Mentions">
@@ -593,6 +641,10 @@ hy-range {
   --hy-range-rail-height: 6px;
 }</code></pre></details>
       <div class="parameter-strip"><code>min</code><code>max</code><code>step</code><code>value</code><code>range</code><code>lowerValue</code><code>upperValue</code><code>values</code><code>disabled</code><code>showValue</code><code>value-input</code><code>value-change</code></div>
+      <div class="capability-example">
+        <h3>垂直滑块与刻度</h3>
+        <hy-range id="vertical-range-example" vertical show-value value="50" aria-label="音量"></hy-range>
+      </div>
     </section>
 
     <section class="component-section" id="rate" data-title="Rate">
@@ -826,6 +878,10 @@ cascader.options = [
 ];
 cascader.value = ['scenes', 'temple'];</code></pre></details>
       <div class="parameter-strip"><code>options</code><code>value</code><code>open</code><code>placeholder</code><code>displaySeparator</code><code>clearable</code><code>changeOnSelect</code><code>disabled</code><code>value-change</code><code>open-change</code></div>
+      <div class="capability-example">
+        <h3>搜索与多选路径</h3>
+        <hy-cascader id="cascader-paths-example" multiple searchable placeholder="选择资源路径" aria-label="选择资源路径"></hy-cascader>
+      </div>
     </section>
 
     <section class="component-section" id="collapse" data-title="Collapse">
@@ -873,6 +929,10 @@ collapse.animationDuration = 250; // milliseconds, 0 = instant</code></pre></det
       </div>
       <details class="code"><summary>查看用法 <span>HTML</span></summary><pre><code>&lt;hy-date-picker value="2026-10-14" min="2026-10-01" max="2026-11-30"&gt;&lt;/hy-date-picker&gt;</code></pre></details>
       <div class="parameter-strip"><code>value</code><code>min</code><code>max</code><code>locale</code><code>weekStart</code><code>open</code><code>clearable</code><code>disabled</code><code>value-change</code><code>open-change</code></div>
+      <div class="capability-example">
+        <h3>选择日期范围</h3>
+        <hy-date-picker id="date-range-example" range name="dates" aria-label="选择日期范围" placeholder="选择开始与结束日期" locale="zh-CN"></hy-date-picker>
+      </div>
     </section>
 
     <section class="component-section" id="dialog" data-title="Dialog">
@@ -888,6 +948,7 @@ collapse.animationDuration = 250; // milliseconds, 0 = instant</code></pre></det
           <label>placement<select id="drawer-placement"><option>right</option><option>left</option><option>top</option><option>bottom</option></select></label>
           <div class="toggle-row"><label class="toggle"><input id="drawer-mask" type="checkbox" checked /><span></span>mask</label><label class="toggle"><input id="drawer-destroy" type="checkbox" checked /><span></span>destroyOnHidden</label></div>
           <output id="drawer-event">打开 Drawer；可点击蒙层或按 Esc 关闭</output>
+          <label><input id="drawer-close-guard" type="checkbox"> 拦截下一次关闭</label>
         </div>
       </div>
       <hy-drawer id="drawer-live" heading="Asset details" placement="right" mask="true" destroy-on-hidden>
@@ -899,7 +960,7 @@ collapse.animationDuration = 250; // milliseconds, 0 = instant</code></pre></det
   mask="true" destroy-on-hidden&gt;
   ...
 &lt;/hy-drawer&gt;</code></pre></details>
-      <div class="parameter-strip"><code>open</code><code>heading</code><code>placement</code><code>mask</code><code>destroyOnHidden</code><code>show()</code><code>close()</code><code>drawer-close</code></div>
+      <div class="parameter-strip"><code>open</code><code>heading</code><code>placement</code><code>mask</code><code>destroyOnHidden</code><code>beforeClose</code><code>show()</code><code>close()</code><code>drawer-close</code></div>
     </section>
 
     <section class="component-section" id="dropdown" data-title="Dropdown">
@@ -1050,6 +1111,11 @@ progress.status = 'success';</code></pre></details>
         <div class="preview narrow"><hy-select id="select-live" label="Render quality" searchable value="high"></hy-select></div>
         <div class="controls stacked"><label>value<select id="select-value"><option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High</option><option value="ultra">Ultra</option></select></label><div class="toggle-row"><label class="toggle"><input id="select-searchable" type="checkbox" checked /><span></span>searchable</label><label class="toggle"><input id="select-disabled" type="checkbox" /><span></span>disabled</label></div><output id="select-event">选择渲染质量</output></div>
       </div>
+      <div class="capability-example">
+        <h3>远程搜索与多选</h3>
+        <form id="select-advanced-form"><hy-select id="select-advanced" virtual searchable multiple allow-clear required max-count="3" name="assets" label="选择资源" placeholder="搜索场景或材质"></hy-select></form>
+        <output id="select-advanced-output">最多选择 3 项</output>
+      </div>
     </section>
 
     <section class="component-section" id="segmented" data-title="Segmented">
@@ -1134,6 +1200,14 @@ steps.items = [
         <div class="preview flush"><hy-tabs id="tabs-live" value="scene"><div class="tab-panel" slot="scene"><span class="panel-icon">◇</span><div><b>Scene</b><p>3 objects · 2 lights · 1 camera</p></div></div><div class="tab-panel" slot="assets"><span class="panel-icon">▦</span><div><b>Assets</b><p>Browse models, materials and textures.</p></div></div><div class="tab-panel" slot="settings"><span class="panel-icon">⌁</span><div><b>Settings</b><p>Project-level render and runtime options.</p></div></div></hy-tabs></div>
         <div class="controls inline-controls"><span>当前值</span><output id="tabs-event">scene</output></div>
       </div>
+      <div class="capability-example">
+        <h3>关闭标签页</h3>
+        <hy-tabs id="closable-tabs-example" closable options='[{"value":"overview","label":"概览","closable":false},{"value":"draft","label":"草稿"},{"value":"preview","label":"预览"}]'>
+          <div class="tab-panel" slot="overview">从草稿或预览右侧关闭标签页。</div>
+          <div class="tab-panel" slot="draft">草稿内容</div>
+          <div class="tab-panel" slot="preview">预览内容</div>
+        </hy-tabs>
+      </div>
     </section>
 
     <section class="component-section" id="time-picker" data-title="Time Picker">
@@ -1149,6 +1223,10 @@ steps.items = [
       </div>
       <details class="code"><summary>查看用法 <span>HTML</span></summary><pre><code>&lt;hy-time-picker value="10:30" minute-step="5" min="08:00" max="20:00"&gt;&lt;/hy-time-picker&gt;</code></pre></details>
       <div class="parameter-strip"><code>value</code><code>min</code><code>max</code><code>showSeconds</code><code>minuteStep</code><code>secondStep</code><code>open</code><code>clearable</code><code>disabled</code><code>value-change</code><code>open-change</code></div>
+      <div class="capability-example">
+        <h3>选择时间范围</h3>
+        <hy-time-picker id="time-range-example" range range-value='["09:00","18:00"]' minute-step="15" min="08:00" max="20:00" aria-label="选择时间范围"></hy-time-picker>
+      </div>
     </section>
 
     <section class="component-section" id="timeline" data-title="Timeline">
@@ -1241,6 +1319,10 @@ tour.start();</code></pre></details>
 }];
 treeSelect.multiple = true;
 treeSelect.values = ['ocean'];</code></pre></details>
+      <div class="capability-example">
+        <h3>父子联动与按需加载</h3>
+        <hy-tree-select id="linked-tree-select-example" multiple check-linked aria-label="勾选材质" placeholder="展开材质并勾选"></hy-tree-select>
+      </div>
     </section>
 
     <section class="component-section" id="virtual-keyboard" data-title="Virtual Keyboard">
@@ -1474,6 +1556,11 @@ table.columns = [
 table.dataSource = records;
 table.pageSize = 10;</code></pre></details>
       <div class="parameter-strip"><code>columns</code><code>dataSource</code><code>page</code><code>pageSize</code><code>pagination</code><code>showFilters</code><code>showFilter</code><code>filters</code><code>sort</code><code>setFilter()</code><code>sortBy()</code><code>table-change</code><code>row-click</code></div>
+      <div class="capability-example">
+        <h3>远程分页和跨页勾选</h3>
+        <hy-table id="remote-table-example" remote selectable sticky-header page-size="5" page-size-options="5,10" aria-label="项目资源"></hy-table>
+        <output id="remote-table-selection">已选 0 项</output>
+      </div>
     </section>
 
     <section class="component-section" id="tree" data-title="Tree">
@@ -1481,6 +1568,11 @@ table.pageSize = 10;</code></pre></details>
       <div class="demo-card tree-card">
         <div class="preview tree-stage"><hy-tree id="tree-live" allow-drag></hy-tree></div>
         <div class="controls stacked"><div class="toggle-row"><label class="toggle"><input id="tree-drag" type="checkbox" checked /><span></span>allow-drag</label></div><hy-button id="tree-select-lights" class="native-trigger" label="Select lights"></hy-button><hy-button id="tree-reset" class="native-trigger secondary" label="Reset data"></hy-button><output id="tree-event">选择节点；Ctrl/⌘ 与 Shift 支持多选</output></div>
+      </div>
+      <div class="capability-example">
+        <h3>搜索层级</h3>
+        <hy-input id="tree-filter-example" type="search" placeholder="搜索节点" aria-label="搜索节点" allow-clear></hy-input>
+        <hy-tree id="filtered-tree-example" aria-label="可搜索的资源树"></hy-tree>
       </div>
     </section>
 
@@ -1507,6 +1599,197 @@ list.scrollToIndex(50_000, 'center');</code></pre></details>
       <div class="parameter-strip"><code>items</code><code>renderItem</code><code>item-height</code><code>height</code><code>overscan</code><code>scrollToIndex()</code><code>refresh()</code><code>visible-range-change</code><code>item-click</code></div>
     </section>
 
+    <section class="component-section" id="header" data-title="Header">
+      <div class="section-heading">
+        <div><h2>Header</h2><code>&lt;hy-header&gt;</code></div>
+        <p>在预览内滚动，观察页头吸附在容器顶部。缩窄窗口后导航会换行。</p>
+      </div>
+      <div class="demo-card">
+        <div class="header-demo-scroll" role="region" aria-label="页头滚动预览" tabindex="0">
+          <hy-header sticky aria-label="素材库页头" navigation-label="素材库导航">
+            <a class="header-demo-brand" slot="brand" href="#header-overview"><img src="./assets/haiyue-logo.png" width="24" height="24" alt="" />素材库</a>
+            <a slot="navigation" href="#header-overview">概览</a>
+            <a slot="navigation" href="#header-catalog">资源目录</a>
+            <a class="header-demo-action" slot="actions" href="#header-guide">使用指南</a>
+            <div class="header-demo-context">团队空间 / 资源管理</div>
+          </hy-header>
+          <div class="header-demo-body">
+            <section id="header-overview"><h3>素材库概览</h3><p>收集团队的场景文件、图像素材和发布说明。</p></section>
+            <section id="header-catalog"><h3>资源目录</h3><p>按项目整理文件，便于查找最新可用版本。</p></section>
+            <section id="header-guide"><h3>使用指南</h3><p>上传时填写资源名称、所属项目和版本号。</p></section>
+          </div>
+        </div>
+      </div>
+      <details class="code"><summary>查看用法 <span>HTML</span></summary><pre><code>&lt;hy-header sticky navigation-label="工作区导航"&gt;
+  &lt;a slot="brand" href="#workspace"&gt;工作区&lt;/a&gt;
+  &lt;a slot="navigation" href="#projects"&gt;项目&lt;/a&gt;
+  &lt;button slot="actions" type="button"&gt;新建项目&lt;/button&gt;
+&lt;/hy-header&gt;</code></pre></details>
+      <div class="parameter-strip"><code>brand</code><code>navigation</code><code>actions</code><code>sticky</code><code>bordered</code></div>
+    </section>
+
+    <section class="component-section" id="business-controls" data-title="业务组件">
+      <div class="section-heading"><h2>业务组件</h2></div>
+      <div class="business-grid">
+        <article><h3>颜色选择器</h3><hy-color-picker id="business-color" value="#4f81cf99" alpha></hy-color-picker></article>
+        <article><h3>标签输入</h3><hy-input-tag id="business-tag" max-count="6" aria-label="项目标签" placeholder="输入标签后按 Enter"></hy-input-tag></article>
+        <article><h3>验证码输入</h3><hy-input-otp id="business-otp" length="6" mask aria-label="六位验证码"></hy-input-otp></article>
+        <article><h3>全局配置</h3>
+          <label><input id="business-rtl" type="checkbox"> RTL</label>
+          <hy-config-provider id="business-config" locale="zh-CN" size="large">
+            <hy-input placeholder="大尺寸" aria-label="尺寸示例"></hy-input>
+            <hy-select id="business-select" searchable multiple token-separators aria-label="团队成员"></hy-select>
+            <hy-tree-select id="business-tree-select" multiple token-separators aria-label="团队目录"></hy-tree-select>
+          </hy-config-provider>
+        </article>
+        <article><h3>穿梭框</h3><hy-transfer id="business-transfer" searchable source-label="候选成员" target-label="已选成员"></hy-transfer></article>
+        <article><h3>独立日历</h3><hy-calendar id="business-calendar" aria-label="排班日历"></hy-calendar></article>
+        <article><h3>日期选择</h3>
+          <div class="business-fields">
+            <hy-date-picker picker="week" placeholder="选择 ISO 周"></hy-date-picker>
+            <hy-date-picker picker="quarter" placeholder="选择季度"></hy-date-picker>
+            <hy-date-picker multiple placeholder="选择多个日期"></hy-date-picker>
+            <hy-date-picker range dual-panel unlink-panels placeholder="独立翻页的范围"></hy-date-picker>
+          </div>
+        </article>
+        <article><h3>动态表单</h3>
+          <hy-form id="business-form">
+            <div id="business-form-rows"></div>
+            <div class="business-fields"><hy-button id="business-add">添加成员</hy-button><hy-button type="reset">重置</hy-button></div>
+            <output id="business-form-output"></output>
+          </hy-form>
+        </article>
+        <article class="business-wide"><h3>树形表格与筛选</h3><hy-table id="business-table" tree pagination="false"></hy-table></article>
+      </div>
+    </section>
+    <section class="component-section" id="advanced-controls" data-title="进阶用法">
+      <div class="section-heading"><div><h2>进阶用法</h2></div></div>
+      <div class="demo-card two-column overflow-visible">
+        <div class="preview form-preview">
+          <h3>资源表格</h3>
+          <hy-table id="advanced-grid" selectable sticky-header multiple-sort virtual pagination="false"></hy-table>
+          <h3>联动表单</h3>
+          <hy-form id="advanced-form">
+            <hy-form-item name="project" label="项目名"><hy-input value="场景"></hy-input></hy-form-item>
+            <hy-form-item name="confirmed" label="确认项目名" dependencies="project"><hy-input></hy-input></hy-form-item>
+            <div id="advanced-fields"></div>
+            <hy-button id="advanced-add-field">添加参数</hy-button>
+            <hy-button type="submit">验证</hy-button>
+          </hy-form>
+          <output id="advanced-form-output"></output>
+        </div>
+        <div class="controls stacked">
+          <h3>选择和输入</h3>
+          <hy-select id="advanced-tags" multiple searchable allow-create visible-tag-count="1" aria-label="资源标签"></hy-select>
+          <hy-tree id="advanced-tree" checkable check-linked style="height:144px" aria-label="资源权限"></hy-tree>
+          <hy-tree-select id="advanced-tree-tags" multiple check-linked visible-tag-count="1" aria-label="选中的资源"></hy-tree-select>
+          <hy-date-picker picker="datetime" range dual-panel editable placeholder="选择起止日期时间"></hy-date-picker>
+          <hy-date-picker picker="month" editable placeholder="选择月份"></hy-date-picker>
+          <hy-input-number id="advanced-quantity" value="12.5" precision="2" step=".25" min="0" unit="px" aria-label="宽度"></hy-input-number>
+          <hy-upload list-type="picture-card" multiple accept="image/*" auto-upload="false" label="添加预览图片"></hy-upload>
+          <hy-tabs id="advanced-tabs" placement="start" overflow-menu style="height:124px" aria-label="资源模式">
+            <span slot="list">浏览资源</span><span slot="settings">编辑资源</span>
+            <span slot="history">查看变更记录</span><span slot="permissions">管理资源权限</span><span slot="export">导出资源</span>
+          </hy-tabs>
+          <div id="advanced-locale" data-hy-locale="zh-CN">
+            <hy-button id="advanced-language">切换中文 / English</hy-button>
+            <hy-pagination total="100" show-quick-jumper show-size-changer></hy-pagination>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="component-section" id="workflow-controls" data-title="业务能力扩展">
+      <div class="section-heading"><h2>业务能力扩展</h2></div>
+      <div class="business-grid">
+        <article class="business-wide">
+          <h3>远程资源表格</h3>
+          <hy-space wrap><hy-button id="workflow-scroll-row">定位本页末行</hy-button><hy-button id="workflow-reset-width">还原列宽</hy-button><output id="workflow-table-result" aria-live="polite"></output></hy-space>
+          <hy-table id="workflow-table" page-size="6" selectable virtual sticky-header aria-label="远程资源表格">
+            <hy-button slot="error" id="workflow-table-retry">重试加载</hy-button>
+          </hy-table>
+        </article>
+        <article>
+          <h3>字段级重置与校验</h3>
+          <hy-form id="workflow-form" scroll-to-first-error>
+            <hy-form-item name="title" label="任务名" required><hy-input value="新建任务"></hy-input></hy-form-item>
+            <hy-form-item name="reviewer" label="审核人" required><hy-input></hy-input></hy-form-item>
+            <div id="workflow-list"></div>
+            <hy-space wrap>
+              <hy-button id="workflow-add-row">添加成员</hy-button>
+              <hy-button id="workflow-reset-field">重置任务名</hy-button>
+              <hy-button id="workflow-reset-list">重置成员</hy-button>
+              <hy-button id="workflow-validate">静默校验</hy-button>
+              <hy-button type="submit">提交</hy-button>
+            </hy-space>
+          </hy-form>
+          <output id="workflow-form-result" aria-live="polite"></output>
+        </article>
+        <article>
+          <h3>作用域反馈</h3>
+          <hy-config-provider locale="zh-CN" id="workflow-feedback">
+            <hy-space wrap><hy-button id="workflow-toast">保存提示</hy-button><hy-button id="workflow-notification">发布通知</hy-button><hy-button id="workflow-confirm">打开确认框</hy-button></hy-space>
+            <output id="workflow-feedback-result" aria-live="polite"></output>
+          </hy-config-provider>
+        </article>
+        <article>
+          <h3>下拉搜索与操作</h3>
+          <hy-space direction="column" align="stretch">
+            <hy-select id="workflow-select" searchable search-debounce="300" placeholder="搜索成员或输入 offline 模拟失败" aria-label="搜索成员">
+              <button class="workflow-popup-action" slot="popup-footer" type="button" id="workflow-search-retry">重试搜索</button>
+            </hy-select>
+            <hy-tree-select id="workflow-tree" placeholder="按团队或成员搜索" search-debounce="180" aria-label="搜索团队">
+              <button class="workflow-popup-action" slot="popup-footer" type="button" id="workflow-tree-add">新增成员</button>
+            </hy-tree-select>
+          </hy-space>
+        </article>
+        <article>
+          <h3>日期面板与范围限制</h3>
+          <hy-space direction="column" align="start">
+            <hy-date-picker-panel id="workflow-dates" range min="2026-12-01" max="2026-12-31" aria-label="选择预约范围"></hy-date-picker-panel>
+            <hy-date-picker id="workflow-hours" picker="datetime" placeholder="预约时间 09:00–17:00"></hy-date-picker>
+            <output id="workflow-date-result" aria-live="polite"></output>
+          </hy-space>
+        </article>
+        <article>
+          <h3>并发上传队列</h3>
+          <p>选择多个文件，示例同时处理两项。</p>
+          <hy-upload id="workflow-upload" multiple max-concurrent="2" label="选择文件"></hy-upload>
+          <output id="workflow-upload-result" aria-live="polite"></output>
+        </article>
+        <article>
+          <h3>滚动加载</h3>
+          <hy-button id="workflow-scroll-end">滚动到底部</hy-button>
+          <hy-scrollbar id="workflow-scrollbar" height="156" distance="12" aria-label="最近活动">
+            <ol class="workflow-activity" id="workflow-activity"></ol>
+          </hy-scrollbar>
+        </article>
+        <article class="business-wide">
+          <h3>响应式栅格与统计</h3>
+          <hy-grid columns="12" gap="12">
+            <hy-grid-item span-xs="12" span-sm="6"><hy-statistic label="累计资源" value="12486" precision="0" suffix="项"></hy-statistic></hy-grid-item>
+            <hy-grid-item span-xs="12" span-sm="6"><hy-countdown id="workflow-countdown" label="下一轮刷新" format="mm:ss"></hy-countdown></hy-grid-item>
+          </hy-grid>
+          <hy-space gap="12" wrap><hy-button id="workflow-restart-timer">重启倒计时</hy-button><output id="workflow-timer-result" aria-live="polite"></output></hy-space>
+        </article>
+        <article>
+          <h3>日历年视图</h3>
+          <hy-calendar id="workflow-calendar" mode="year" view-date="2026-12-01" aria-label="里程碑日历">
+            <hy-space slot="header" wrap justify="space-between">
+              <span id="workflow-calendar-heading"></span><hy-button id="workflow-calendar-prev">上一页</hy-button>
+              <hy-button id="workflow-calendar-next">下一页</hy-button><hy-button id="workflow-calendar-mode">切换年月视图</hy-button>
+            </hy-space>
+          </hy-calendar>
+        </article>
+        <article>
+          <h3>受控穿梭框</h3>
+          <hy-transfer id="workflow-transfer" searchable target-order="prepend">
+            <small slot="source-footer">勾选候选项后移入</small>
+            <small slot="target-footer">新移入的项目置顶</small>
+          </hy-transfer>
+          <output id="workflow-transfer-result" aria-live="polite"></output>
+        </article>
+      </div>
+    </section>
     <footer class="page-footer"><span>Haiyue UI</span><p>Dependency-free interface primitives for creative tools.</p><a href="#content">回到顶部 ↑</a></footer>
   </main>
   </hy-split>

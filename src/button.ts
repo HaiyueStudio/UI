@@ -25,7 +25,7 @@ export class HYButton extends HTMLElement {
         justify-content: center;
         gap: var(--hy-button-icon-gap, calc(var(--hy-space-3, 6px) + 1px));
         width: 100%;
-        min-height: var(--hy-control-height-sm, 28px);
+        min-height: var(--hy-default-control-height, var(--hy-control-height-sm, 28px));
         padding: 0 var(--hy-space-5, 10px);
         border: 1px solid var(--hy-border-color, #3d4654);
         border-radius:
@@ -47,7 +47,7 @@ export class HYButton extends HTMLElement {
         outline-offset: 1px;
       }
       button.icon-only {
-        width: var(--hy-control-height-sm, 28px);
+        width: var(--hy-default-control-height, var(--hy-control-height-sm, 28px));
         padding: 0;
         gap: 0;
       }
@@ -163,7 +163,8 @@ export class HYButton extends HTMLElement {
 
   private _syncIcon(): void {
     const loading = this.loading;
-    const assignedIcon = this._iconSlot.assignedNodes({ flatten: true }).some(node => node.nodeType !== Node.TEXT_NODE || Boolean(node.textContent?.trim()));
+    const assignedIcon = this._iconSlot.assignedNodes({ flatten: true }).some(node =>
+      node !== this._iconFallback && (node.nodeType === Node.ELEMENT_NODE || Boolean(node.textContent?.trim())));
     this._iconFallback.textContent = this.icon;
     this._iconSlot.hidden = loading;
     this._spinner.hidden = !loading;

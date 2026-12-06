@@ -7,6 +7,7 @@ class Element {
     this.attributes = new Map();
     this.children = [];
     this.dataset = {};
+    this.part = { add() {} };
     this.className = '';
     this.id = '';
     this.hidden = false;
@@ -90,8 +91,11 @@ class Element {
 }
 
 globalThis.HTMLElement = Element;
+globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+globalThis.Option = class extends Element { constructor(label, value) { super('option'); this.textContent = label; this.value = value; } };
 globalThis.document = { createElement: tag => new Element(tag) };
 
+const buttons = tabs => tabs.shadowRoot.children.find(node => node.className === 'bar').children.find(node => node.getAttribute('role') === 'tablist').children;
 const { HYTabs } = await import('../dist/tabs.js');
 
 test('tabs keep per-instance panel ids and normalize disabled selections', () => {
@@ -105,8 +109,8 @@ test('tabs keep per-instance panel ids and normalize disabled selections', () =>
   second.value = 'alpha';
   second.connectedCallback();
 
-  const firstButtons = first.shadowRoot.children[1].children;
-  const secondButtons = second.shadowRoot.children[1].children;
+  const firstButtons = buttons(first);
+  const secondButtons = buttons(second);
   const firstPanels = first.shadowRoot.children[2].children;
   const secondPanels = second.shadowRoot.children[2].children;
   assert.notEqual(firstButtons[0].id, secondButtons[0].id);
@@ -122,7 +126,7 @@ test('tabs keep per-instance panel ids and normalize disabled selections', () =>
   normalized.value = 'disabled';
   normalized.connectedCallback();
 
-  const normalizedButtons = normalized.shadowRoot.children[1].children;
+  const normalizedButtons = buttons(normalized);
   const normalizedPanels = normalized.shadowRoot.children[2].children;
   assert.equal(normalized.getAttribute('value'), 'enabled');
   assert.equal(normalizedButtons[0].getAttribute('aria-selected'), 'false');
@@ -139,7 +143,7 @@ test('tabs keep per-instance panel ids and normalize disabled selections', () =>
   allDisabled.value = 'a';
   allDisabled.connectedCallback();
 
-  const allDisabledButtons = allDisabled.shadowRoot.children[1].children;
+  const allDisabledButtons = buttons(allDisabled);
   assert.equal(allDisabled.getAttribute('value'), '');
   assert.equal(allDisabledButtons[0].getAttribute('aria-selected'), 'false');
   assert.equal(allDisabledButtons[1].getAttribute('aria-selected'), 'false');

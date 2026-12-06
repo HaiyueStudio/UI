@@ -1,3 +1,5 @@
+import { HYValueField } from './internal/value-field.js';
+
 export type HYRangeHandle = 'single' | 'lower' | 'upper';
 export type HYRangeValue = number | readonly [number, number];
 
@@ -14,22 +16,31 @@ const DEFAULT_STEP = 1;
 
 /** Accessible single-value or two-handle numeric range control. */
 export class HYRange extends HTMLElement {
+  static readonly formAssociated = true;
   private readonly _stage = document.createElement('div');
   private readonly _track = document.createElement('div');
   private readonly _lowerHandle = document.createElement('button');
   private readonly _upperHandle = document.createElement('button');
   private readonly _lowerBubble = document.createElement('span');
   private readonly _upperBubble = document.createElement('span');
+  private readonly _marksElement = document.createElement('div');
+  private _marks: Readonly<Record<number, string>> = {};
+  private _formatter: ((value: number) => string) | null = null;
   private _activeHandle: HYRangeHandle = 'single';
   private _dragStartValue = '';
   private _pointerId = -1;
   private _dragAbort: AbortController | null = null;
   private _connected = false;
+  private readonly _field = new HYValueField(this, this._upperHandle, () => this.range ? JSON.stringify(this.values) : String(this.value), state => {
+    this._stopDrag();
+    try { const value: unknown = JSON.parse(state); if (Array.isArray(value)) this.values = [Number(value[0]), Number(value[1])]; else this.value = Number(value); } catch { /* Ignore invalid restored state. */ }
+    this._render();
+  });
 
   static get observedAttributes(): string[] {
     return [
       'min', 'max', 'step', 'value', 'range', 'lower-value', 'upper-value',
-      'disabled', 'show-value', 'aria-label', 'controlled',
+      'disabled', 'show-value', 'aria-label', 'controlled', 'name', 'required', 'vertical',
     ];
   }
 
@@ -121,6 +132,17 @@ export class HYRange extends HTMLElement {
         white-space: nowrap;
       }
       :host([show-value]) .bubble { display: block; }
+      .marks { position: absolute; inset: 0; pointer-events: none; }
+      .mark { position: absolute; top: 100%; left: var(--_mark); transform: translateX(-50%); white-space: nowrap; }
+      .mark::before { content: ''; display: block; width: 1px; height: 4px; margin: auto; background: currentColor; }
+      :host([vertical]) { width: max-content; min-width: 0; }
+      :host([vertical]) .stage { width: max(var(--_handle-size), 22px); height: var(--hy-range-height, 180px); margin: calc(var(--_handle-size) / 2) 0; }
+      :host([vertical]) .rail, :host([vertical]) .track { top: auto; right: auto; left: 50%; bottom: 0; height: 100%; width: var(--_rail-height); transform: translateX(-50%); }
+      :host([vertical]) .track { bottom: var(--_lower); height: var(--_fill); }
+      :host([vertical]) .handle { top: auto; left: 50%; bottom: var(--_position); transform: translate(-50%, 50%); }
+      :host([vertical]) .bubble { bottom: auto; right: calc(100% + 8px); }
+      :host([vertical]) .mark { top: auto; left: 100%; bottom: var(--_mark); transform: translateY(50%); display: flex; align-items: center; gap: 4px; }
+      :host([vertical]) .mark::before { width: 4px; height: 1px; }
     `;
 
     this._stage.className = 'stage';
@@ -132,7 +154,8 @@ export class HYRange extends HTMLElement {
     this._track.part.add('track');
     this._configureHandle(this._lowerHandle, this._lowerBubble, 'lower');
     this._configureHandle(this._upperHandle, this._upperBubble, 'upper');
-    this._stage.append(rail, this._track, this._lowerHandle, this._upperHandle);
+    this._marksElement.className = 'marks'; this._marksElement.part.add('marks'); this._marksElement.setAttribute('aria-hidden', 'true');
+    this._stage.append(rail, this._track, this._marksElement, this._lowerHandle, this._upperHandle);
     root.append(style, this._stage);
   }
 
@@ -142,6 +165,8 @@ export class HYRange extends HTMLElement {
     this._stage.addEventListener('pointerdown', this._onPointerDown);
     this._stage.addEventListener('keydown', this._onKeyDown);
     this._render();
+    this._renderMarks();
+    this._field.connect();
   }
 
   disconnectedCallback(): void {
@@ -152,8 +177,9 @@ export class HYRange extends HTMLElement {
     this._stopDrag();
   }
 
-  attributeChangedCallback(): void {
+  attributeChangedCallback(name: string): void {
     this._render();
+    if (name === 'min' || name === 'max') this._renderMarks();
   }
 
   get min(): number {
@@ -210,16 +236,47 @@ export class HYRange extends HTMLElement {
   get values(): readonly [number, number] { return [this.lowerValue, this.upperValue]; }
   set values(value: readonly [number, number]) {
     const lower = this._normalize(Number(value[0]));
-    const upper = this._normalize(Number(value[1]));
+    const upper = this._normalize(Number(value[1] ?? this.max));
     this.setAttribute('lower-value', String(Math.min(lower, upper)));
     this.setAttribute('upper-value', String(Math.max(lower, upper)));
   }
 
-  get disabled(): boolean { return this.hasAttribute('disabled'); }
+  get form(): HTMLFormElement | null { return this._field.internals.form; }
+  get validity(): ValidityState { return this._field.internals.validity; }
+  get validationMessage(): string { return this._field.internals.validationMessage; }
+  checkValidity(): boolean { return this._field.internals.checkValidity(); }
+  reportValidity(): boolean { return this._field.internals.reportValidity(); }
+  setCustomValidity(message: string): void { this._field.setError(message); this._render(); }
+  formDisabledCallback(disabled: boolean): void {
+    this._field.disabled = disabled;
+    if (disabled) this._stopDrag();
+    this._render();
+  }
+  formResetCallback(): void { this._field.reset(); this._render(); }
+  formStateRestoreCallback(state: string | File | FormData | null): void { this._field.restore(state); }
+  get disabled(): boolean { return this.hasAttribute('disabled') || this._field.disabled; }
   set disabled(value: boolean) { this.toggleAttribute('disabled', Boolean(value)); }
 
   get showValue(): boolean { return this.hasAttribute('show-value'); }
   set showValue(value: boolean) { this.toggleAttribute('show-value', Boolean(value)); }
+  get vertical(): boolean { return this.hasAttribute('vertical'); }
+  set vertical(value: boolean) { this.toggleAttribute('vertical', value); }
+  get marks(): Readonly<Record<number, string>> { return { ...this._marks }; }
+  set marks(value: Readonly<Record<number, string>>) { this._marks = { ...value }; this._renderMarks(); }
+  get formatValue(): ((value: number) => string) | null { return this._formatter; }
+  set formatValue(value: ((value: number) => string) | null) { this._formatter = value; this._render(); }
+
+  private _renderMarks(): void {
+    const marks = Object.entries(this._marks).flatMap(([key, text]) => {
+      const value = Number(key);
+      if (!Number.isFinite(value) || value < this.min || value > this.max) return [];
+      const mark = document.createElement('span');
+      mark.className = 'mark'; mark.part.add('mark'); mark.textContent = text;
+      mark.style.setProperty('--_mark', `${this._toPercent(value)}%`);
+      return [mark];
+    });
+    this._marksElement.replaceChildren(...marks);
+  }
 
   override focus(options?: FocusOptions): void {
     this._upperHandle.focus(options);
@@ -237,14 +294,19 @@ export class HYRange extends HTMLElement {
   }
 
   private _render(): void {
+    this._field.sync(this.range ? JSON.stringify(this.values) : String(this.value));
     const lower = this.range ? this.lowerValue : this.min;
     const upper = this.range ? this.upperValue : this.value;
     const lowerPercent = this._toPercent(lower);
     const upperPercent = this._toPercent(upper);
-    this._lowerHandle.style.left = `${lowerPercent}%`;
-    this._upperHandle.style.left = `${upperPercent}%`;
-    this._track.style.left = `${lowerPercent}%`;
-    this._track.style.width = `${Math.max(0, upperPercent - lowerPercent)}%`;
+    this._lowerHandle.style.left = this.vertical ? '' : `${lowerPercent}%`;
+    this._upperHandle.style.left = this.vertical ? '' : `${upperPercent}%`;
+    this._track.style.left = this.vertical ? '' : `${lowerPercent}%`;
+    this._track.style.width = this.vertical ? '' : `${Math.max(0, upperPercent - lowerPercent)}%`;
+    this._lowerHandle.style.setProperty('--_position', `${lowerPercent}%`);
+    this._upperHandle.style.setProperty('--_position', `${upperPercent}%`);
+    this._track.style.setProperty('--_lower', `${lowerPercent}%`);
+    this._track.style.setProperty('--_fill', `${Math.max(0, upperPercent - lowerPercent)}%`);
     this._lowerBubble.textContent = this._formatValue(lower);
     this._upperBubble.textContent = this._formatValue(upper);
     const label = this.getAttribute('aria-label');
@@ -259,7 +321,7 @@ export class HYRange extends HTMLElement {
 
   private _syncHandle(handle: HTMLButtonElement, value: number, fallbackLabel: string): void {
     handle.disabled = this.disabled;
-    handle.setAttribute('aria-orientation', 'horizontal');
+    handle.setAttribute('aria-orientation', this.vertical ? 'vertical' : 'horizontal');
     handle.setAttribute('aria-valuemin', String(handle === this._upperHandle && this.range ? this.lowerValue : this.min));
     handle.setAttribute('aria-valuemax', String(handle === this._lowerHandle && this.range ? this.upperValue : this.max));
     handle.setAttribute('aria-valuenow', String(value));
@@ -271,14 +333,14 @@ export class HYRange extends HTMLElement {
     if (this.disabled || event.button !== 0) return;
     event.preventDefault();
     const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('.handle') : null;
-    const pointerValue = this._valueFromClientX(event.clientX);
+    const pointerValue = this._valueFromPointer(event);
     const handle = this._resolvePointerHandle(target?.dataset.handle, pointerValue);
     this._activeHandle = handle;
     this._pointerId = event.pointerId;
     this._dragStartValue = this._serializedValue();
     this._setActiveHandle(handle, true);
     (handle === 'lower' ? this._lowerHandle : this._upperHandle).focus();
-    this._setFromPointer(event.clientX, true);
+    this._setFromPointer(event);
     this._dragAbort?.abort();
     this._dragAbort = new AbortController();
     const { signal } = this._dragAbort;
@@ -290,7 +352,7 @@ export class HYRange extends HTMLElement {
   private _onPointerMove = (event: PointerEvent): void => {
     if (event.pointerId !== this._pointerId) return;
     event.preventDefault();
-    this._setFromPointer(event.clientX, true);
+    this._setFromPointer(event);
   };
 
   private _onPointerUp = (event: PointerEvent): void => {
@@ -341,8 +403,8 @@ export class HYRange extends HTMLElement {
     return null;
   }
 
-  private _setFromPointer(clientX: number, emit: boolean): void {
-    this._commitValue(this._valueFromClientX(clientX), this._activeHandle, emit);
+  private _setFromPointer(event: PointerEvent): void {
+    this._commitValue(this._valueFromPointer(event), this._activeHandle, true);
   }
 
   private _commitValue(value: number, handle: HYRangeHandle, emit: boolean): void {
@@ -373,9 +435,11 @@ export class HYRange extends HTMLElement {
     return Math.abs(value - this.lowerValue) < Math.abs(value - this.upperValue) ? 'lower' : 'upper';
   }
 
-  private _valueFromClientX(clientX: number): number {
+  private _valueFromPointer(event: PointerEvent): number {
     const rect = this._stage.getBoundingClientRect();
-    const percent = rect.width > 0 ? (clientX - rect.left) / rect.width : 0;
+    const percent = this.vertical
+      ? rect.height > 0 ? (rect.bottom - event.clientY) / rect.height : 0
+      : rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0;
     return this._normalize(this.min + Math.max(0, Math.min(1, percent)) * (this.max - this.min));
   }
 
@@ -396,11 +460,11 @@ export class HYRange extends HTMLElement {
 
   private _toPercent(value: number): number {
     if (this.max === this.min) return 0;
-    return (value - this.min) / (this.max - this.min) * 100;
+    return this.max === this.min ? 0 : (value - this.min) / (this.max - this.min) * 100;
   }
 
   private _formatValue(value: number): string {
-    return value.toFixed(this._precision());
+    return this._formatter ? String(this._formatter(value)) : value.toFixed(this._precision());
   }
 
   private _serializedValue(): string {

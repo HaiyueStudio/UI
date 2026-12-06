@@ -1,7 +1,7 @@
 import type { HYCapabilities, HYMutation, HYNode, HYRenderer, HYUIEvent } from '../../core/types.js';
 import { HY_COMPONENTS, HYUIError, hyValidateProps } from '../../core/validation.js';
 import { HYPlatformViewController } from '../../core/platform-view.js';
-import { equalData } from '../../core/data.js';
+import { equalData, reconcileDialogStack } from '../../core/data.js';
 import { hyThemeVariables } from '../../portable/theme.js';
 import { HYDialog } from '../../dialog.js';
 import { HYTabs } from '../../tabs.js';
@@ -24,6 +24,8 @@ export class HYWebRenderer implements HYRenderer {
   readonly capabilities: HYCapabilities = Object.freeze({contract:1,backend:'web',components:HY_COMPONENTS,
     features:Object.freeze(['text.composition','text.selection','text.secure','accessibility','layout.rtl','motion.reduced'])});
   readonly #root: HTMLDivElement; readonly #nodes=new Map<string,Entry>(); readonly #cleanup=new Set<()=>void>();
+  readonly #platformEntries=new Set<Entry>();
+  #dialogStack:string[]=[];
   readonly #identity=++rendererSequence;
   #emit: ((event:HYUIEvent)=>void)|undefined; #mounted=false; #disposed=false; #suspended=false; #applying=false;
   #revision=0; #failure:HYUIError|undefined; #resize:ResizeObserver|undefined; #frame:number|undefined;
@@ -35,7 +37,7 @@ export class HYWebRenderer implements HYRenderer {
     const style=document.createElement('style');style.textContent=rootCSS;this.#root.append(style);
     this.setEnvironment(options.environment??{});
   }
-  get diagnostics():HYWebDiagnostics {return Object.freeze({...this.#counts,activeNodes:this.#nodes.size,activeResources:[...this.#nodes.values()].filter(e=>e.platformMounted).length});}
+  get diagnostics():HYWebDiagnostics {return Object.freeze({...this.#counts,activeNodes:this.#nodes.size,activeResources:[...this.#platformEntries].filter(e=>e.platformMounted).length});}
   mount(emit:(event:HYUIEvent)=>void):void {
     if(this.#mounted||this.#disposed)throw new HYUIError('lifecycle','Web renderer already mounted or disposed');
     if(!this.host.isConnected)throw new HYUIError('lifecycle','Web renderer mount point must be connected');
@@ -63,10 +65,21 @@ export class HYWebRenderer implements HYRenderer {
         const node=(m as Extract<HYMutation,{type:'update'}>).node;
         return !equalData(this.#get(node.key).node.props.a11y,node.props.a11y);
       }).map(m=>this.#get((m as Extract<HYMutation,{type:'update'}>).node.key)) : undefined;
+      const stableGeometry = mutations.every(m => {
+        if (m.type !== 'update' || m.node.kind !== 'TextInput') return false;
+        const previous = this.#get(m.node.key).node;
+        if (previous.kind !== 'TextInput') return false;
+        const { value: oldValue, ...oldProps } = previous.props;
+        const { value: newValue, ...newProps } = m.node.props;
+        return oldValue !== newValue && typeof newProps.layout?.width === 'number'
+          && typeof newProps.layout.height === 'number' && equalData(oldProps, newProps);
+      });
       for(const mutation of mutations){current=mutation;this.#mutate(mutation,revision);}
       current=undefined;
-      this.#syncRelations(relations??this.#nodes.values());
-      this.#syncResources();restore();
+      if (!local) this.#validateTabSlots();
+      this.#syncRelations(relations);
+      if (!stableGeometry) this.#syncResources();
+      restore();
       this.#revision=revision;this.#counts.commits++;
     }catch(cause){
       const key=current?('node'in current?current.node.key:current.key):'<page>';
@@ -100,11 +113,27 @@ export class HYWebRenderer implements HYRenderer {
     attribute(entry.element,'slot',parent&&(parent.node.kind==='Tabs'||parent.node.kind==='Dialog')?mutation.slot:undefined);
     const movable=container as HTMLElement&{moveBefore?:(node:Node,before:Node|null)=>void};
     if(mutation.type==='move'&&entry.element.isConnected&&container.isConnected&&movable.moveBefore)movable.moveBefore(entry.element,before?.element??null);
-    else container.insertBefore(entry.element,before?.element??null);
+    else {
+      if (mutation.type === 'move' && this.#dialogStack.length) this.#prepareDialogMove(entry.element);
+      container.insertBefore(entry.element,before?.element??null);
+    }
     applyLayout(entry.element,entry.node.props.layout,parent?.node.kind==='Overlay');
     if(mutation.type==='move')this.#counts.moved++;
   }
   #get(key:string):Entry {const entry=this.#nodes.get(key);if(!entry)throw new HYUIError('invalid-props','Unknown renderer key',{key});return entry;}
+  #prepareDialogMove(element: HTMLElement): void {
+    const first = this.#dialogStack.findIndex(key => {
+      const dialog = this.#nodes.get(key)?.element;
+      return dialog && element.contains(dialog);
+    });
+    if (first === -1) return;
+    // Detaching an open dialog affects the native top layer. Restore this
+    // suffix in logical stack order when the commit synchronizes relations.
+    for (const key of this.#dialogStack.slice(first).reverse()) {
+      const dialog = this.#nodes.get(key)?.element;
+      if (dialog instanceof HYDialog) dialog.open = false;
+    }
+  }
   #create(node:HYNode,revision:number):Entry {
     const tag=tags[node.kind];
     if(!tag)throw new HYUIError('capability','Unsupported Web component',{key:node.key});
@@ -135,6 +164,7 @@ export class HYWebRenderer implements HYRenderer {
       const factory=this.options.platformViews?.[node.props.slot];
       if(!factory)throw new HYUIError('capability',`No PlatformView factory for ${node.props.slot}`,{key:node.key});
       entry.platform=new HYPlatformViewController(()=>factory(element,{key:node.key,slot:node.props.slot}),node.props.resourceId,node.props.visible!==false);
+      this.#platformEntries.add(entry);
     }
     return entry;
   }
@@ -165,13 +195,17 @@ export class HYWebRenderer implements HYRenderer {
       entry.label!.textContent=node.props.label;entry.help!.textContent=node.props.description??'';entry.help!.hidden=!node.props.description;entry.error!.textContent=node.props.error??'';entry.error!.hidden=!node.props.error;
     }
     if(node.kind==='PlatformView')entry.platform!.update(node.props.resourceId);
-    if(node.kind==='Tabs')for(const child of this.#nodes.values())if(child.parent===node.key)this.#container(entry,child.slot);
+  }
+  #validateTabSlots():void {
+    for (const child of this.#nodes.values()) {
+      const parent = child.parent ? this.#nodes.get(child.parent) : undefined;
+      if (parent?.node.kind === 'Tabs' && !parent.node.props.options.some(option => option.value === child.slot)) {
+        throw new HYUIError('capability', 'Tabs children need an option-valued named slot', { key: parent.node.key });
+      }
+    }
   }
   #container(parent:Entry,slot:string|undefined):HTMLElement {
-    if(parent.node.kind==='Tabs'){
-      if(slot===undefined||!parent.node.props.options.some(option=>option.value===slot))throw new HYUIError('capability','Tabs children need an option-valued named slot',{key:parent.node.key});
-      return parent.element;
-    }
+    if(parent.node.kind==='Tabs') return parent.element;
     if(parent.node.kind==='Dialog'){
       if(slot!==undefined&&slot!=='footer')throw new HYUIError('capability','Dialog supports only the footer named slot',{key:parent.node.key});
       return parent.element;
@@ -194,7 +228,11 @@ export class HYWebRenderer implements HYRenderer {
     return true;
   }
   #interactive(entry:Entry):boolean {
-    if(this.#disposed||this.#suspended||this.#applying||this.#failure||!this.#nodes.has(entry.node.key)||!this.#shown(entry))return false;
+    if(this.#disposed||this.#suspended||this.#applying||this.#failure||!this.#nodes.has(entry.node.key)||!this.#shown(entry)||!this.#enabled(entry))return false;
+    const top = this.#dialogStack.at(-1);
+    return !top || entry.node.key === top || entry.node.key.startsWith(`${top}/`);
+  }
+  #enabled(entry:Entry):boolean {
     let current:Entry|undefined=entry;
     while(current){
       const props=current.node.props;
@@ -204,12 +242,19 @@ export class HYWebRenderer implements HYRenderer {
     return true;
   }
   #event(entry:Entry,event:HYUIEvent):void {if(this.#interactive(entry))this.#emit?.(event);}
-  #syncRelations(entries:Iterable<Entry>=this.#nodes.values()):void {
-    for(const entry of entries){
-      if(entry.element instanceof HYDialog)entry.element.open=!this.#suspended&&this.#shown(entry);
+  #syncRelations(entries?:Iterable<Entry>):void {
+    const dialogs:Entry[]=[];
+    for(const entry of entries ?? this.#nodes.values()){
+      if(entry.element instanceof HYDialog)dialogs.push(entry);
       this.#a11y(entry);
       for(const [name,container]of entry.slots)if(!container.childElementCount){container.remove();entry.slots.delete(name);}
     }
+    // Leaf-only commits pass a subset and cannot alter modal visibility.
+    if (entries || (!dialogs.length && !this.#dialogStack.length)) return;
+    this.#dialogStack = reconcileDialogStack(this.#dialogStack, dialogs.filter(entry => this.#shown(entry) && this.#enabled(entry)).map(entry => entry.node.key));
+    const visible = this.#suspended ? new Set<string>() : new Set(this.#dialogStack);
+    for (const entry of dialogs) if (!visible.has(entry.node.key)) (entry.element as HYDialog).open = false;
+    for (const key of visible) (this.#get(key).element as HYDialog).open = true;
   }
   #a11y(entry:Entry):void {
     const {element,node}=entry;
@@ -244,7 +289,7 @@ export class HYWebRenderer implements HYRenderer {
     }
   }
   #syncResources():void {
-    for(const entry of this.#nodes.values())if(entry.platform&&entry.element.isConnected){
+    for(const entry of this.#platformEntries)if(entry.platform&&entry.element.isConnected){
       try{
         entry.platform.visible(this.#shown(entry));
         if(!entry.platformMounted){if(this.#suspended)entry.platform.suspend();entry.platform.mount();entry.platformMounted=true;this.#resize?.observe(entry.element);}
@@ -265,7 +310,8 @@ export class HYWebRenderer implements HYRenderer {
   }
   #trapTab(event:KeyboardEvent):void {
     if(event.key!=='Tab'||event.defaultPrevented||this.#suspended)return;
-    const dialog=[...this.#nodes.values()].filter(entry=>entry.element instanceof HYDialog&&entry.element.open).at(-1);
+    const key=this.#dialogStack.at(-1);
+    const dialog=key ? this.#nodes.get(key) : undefined;
     if(!dialog)return;
     const choices=focusable(dialog.element.shadowRoot!),active=deepActive(document);
     const index=choices.findIndex(choice=>choice===active);
@@ -292,7 +338,7 @@ export class HYWebRenderer implements HYRenderer {
     this.#root.style.padding=safeArea==='environment'?['top','right','bottom','left'].map(side=>`env(safe-area-inset-${side}, 0px)`).join(' '):safeArea.map(value=>`${value}px`).join(' ');
     this.#scheduleLayout();
   }
-  suspend():void {this.#assertReady();if(this.#suspended)return;this.#suspended=true;this.#root.inert=true;this.#syncRelations();for(const entry of this.#nodes.values())entry.platform?.suspend();}
+  suspend():void {this.#assertReady();if(this.#suspended)return;this.#suspended=true;this.#root.inert=true;this.#syncRelations();for(const entry of this.#platformEntries)entry.platform?.suspend();}
   resume():void {this.#assertReady();if(!this.#suspended)return;this.#suspended=false;this.#root.inert=false;this.#applying=true;try{this.#syncRelations();this.#syncResources();}finally{this.#applying=false;}}
   #listen(cleanup:Set<()=>void>,target:EventTarget,type:string,listener:(event:Event)=>void,capture=false):()=>void {
     target.addEventListener(type,listener,capture);this.#counts.activeListeners++;let live=true;
@@ -305,6 +351,7 @@ export class HYWebRenderer implements HYRenderer {
     this.#resize?.unobserve(entry.element);
     try{entry.control?.dispose();}catch(cause){errors.push(cause);}
     try{entry.platform?.dispose();}catch(cause){errors.push(cause);}
+    this.#platformEntries.delete(entry);
     entry.element.remove();this.#nodes.delete(entry.node.key);this.#counts.removed++;
     if(errors.length)throw new AggregateError(errors,'Web node cleanup failed');
   }

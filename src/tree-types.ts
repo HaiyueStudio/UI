@@ -3,6 +3,8 @@ export interface HYTreeNodeData {
   label?: string;
   icon?: string;
   expanded?: boolean;
+  disabled?: boolean;
+  hasChildren?: boolean;
   renderer?: string;
   children?: HYTreeNodeData[];
   [key: string]: unknown;

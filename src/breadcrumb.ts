@@ -1,3 +1,5 @@
+import { safeHref } from './internal/presentation.js';
+
 export interface HYBreadcrumbItem {
   readonly key?: string;
   /** Ant Design-compatible display text. */
@@ -192,14 +194,19 @@ export class HYBreadcrumb extends HTMLElement {
         element.part.add('disabled');
         element.setAttribute('aria-disabled', 'true');
       } else if (item.href) {
-        const anchor = document.createElement('a');
-        anchor.href = item.href;
-        if (item.target) anchor.target = item.target;
-        anchor.part.add('link');
-        anchor.addEventListener('click', event => {
-          if (!this._dispatchItemClick(item, index)) event.preventDefault();
-        });
-        element = anchor;
+        const href = safeHref(item.href, this.ownerDocument.baseURI);
+        if (href) {
+          const anchor = document.createElement('a');
+          anchor.href = href;
+          if (item.target) anchor.target = item.target;
+          anchor.part.add('link');
+          anchor.addEventListener('click', event => {
+            if (!this._dispatchItemClick(item, index)) event.preventDefault();
+          });
+          element = anchor;
+        } else {
+          element = document.createElement('span');
+        }
       } else {
         const button = document.createElement('button');
         button.type = 'button';

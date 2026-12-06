@@ -1,6 +1,6 @@
 import type { HYCapabilities, HYComponentKind, HYComponentProps, HYDispose, HYMutation, HYNode, HYReason, HYRenderer, HYStore, HYUIEvent } from '../core/types.js';
 import { HYUIError, hyValidateCapabilities, hyValidateNode, hyValidateProps, snapshotValidatedProps } from '../core/validation.js';
-import { equalData, snapshot } from '../core/data.js';
+import { equalData, reconcileDialogStack, snapshot } from '../core/data.js';
 import { diff, flatten, type Tree } from './tree.js';
 
 export type HYPageStatus = 'new' | 'mounted' | 'suspended' | 'faulted' | 'disposed';
@@ -29,6 +29,7 @@ export class HYPage {
   #subscriptions = new Set<HYDispose>(); #focused: string | undefined;
   #boundStores = new Set<unknown>();
   #openers = new Map<string, string | undefined>(); #cancelTransaction = 0;
+  #dialogStack: string[] = [];
   constructor(renderer: HYRenderer, private readonly options: HYPageOptions = {}) {
     hyValidateCapabilities(renderer.capabilities);
     this.#renderer = renderer; this.#capabilities = snapshot(renderer.capabilities);
@@ -143,7 +144,7 @@ export class HYPage {
     this.#rendered = next; this.#revision++;
     this.#updates = new Set();
     if (topology) this.#order = new Map([...next.keys()].map((key,index) => [key,index]));
-    if (focusChanged) this.#restoreFocus(previous);
+    if (focusChanged) this.#restoreFocus();
   }
   #available(key: string | undefined, tree = this.#rendered): boolean {
     if (!key) return false;
@@ -165,8 +166,10 @@ export class HYPage {
   #dialogTarget(key: string): string {
     return [...this.#rendered].find(([id, entry]) => this.#inside(id, key) && interactive.has(entry.node.kind) && this.#available(id))?.[0] ?? key;
   }
-  #restoreFocus(previous: Tree): void {
-    const oldDialogs = this.#dialogs(previous), dialogs = this.#dialogs(this.#rendered);
+  #restoreFocus(): void {
+    const oldDialogs = this.#dialogStack;
+    const dialogs = reconcileDialogStack(oldDialogs, this.#dialogs(this.#rendered));
+    this.#dialogStack = dialogs;
     const newDialogs = dialogs.filter(key => !oldDialogs.includes(key));
     for (const key of newDialogs) this.#openers.set(key, this.#focused);
     const top = dialogs.at(-1);
@@ -181,7 +184,7 @@ export class HYPage {
   }
   focus(key: string): boolean {
     if (this.#status !== 'mounted' || this.#committing || !this.#available(key)) return false;
-    const top = this.#dialogs(this.#rendered).at(-1);
+    const top = this.#dialogStack.at(-1);
     if (top && !this.#inside(key, top)) return false;
     this.#committing = true;
     try { this.#renderer.focus(key); this.#focused = key; }
@@ -191,7 +194,7 @@ export class HYPage {
   }
   #event(event: HYUIEvent): void {
     if (this.#committing || this.#status !== 'mounted' || !this.#available(event.key)) return;
-    const top = this.#dialogs(this.#rendered).at(-1);
+    const top = this.#dialogStack.at(-1);
     if (top && !this.#inside(event.key, top)) return;
     if (event.type === 'focus') this.#focused = event.key;
     this.options.onEvent?.(Object.freeze({ ...event }));
@@ -199,7 +202,7 @@ export class HYPage {
   /** The shell chooses this single system-back owner. A modal consumes even a non-dismissible back. */
   back(reason: HYReason = 'keyboard'): boolean {
     if (this.#status !== 'mounted' || this.#committing) return false;
-    const key = this.#dialogs(this.#rendered).at(-1);
+    const key = this.#dialogStack.at(-1);
     if (!key) return false;
     const node = this.#rendered.get(key)!.node;
     if (node.kind === 'Dialog' && node.props.dismissible !== false) this.#event({ key, type: 'cancel', reason, transaction: ++this.#cancelTransaction });
@@ -225,10 +228,18 @@ export class HYPage {
       for (const feature of entry.node.requires ?? []) if (!renderer.capabilities.features.includes(feature)) throw new HYUIError('capability', `Missing capability ${feature}`, { key });
     }
     ++this.#epoch;
-    this.#renderer.dispose();
+    const cleanupErrors: unknown[] = [];
+    this.#committing = true;
+    try { this.#renderer.dispose(); } catch (cause) { cleanupErrors.push(cause); }
+    finally { this.#committing = false; }
     this.#renderer = renderer; this.#capabilities = snapshot(renderer.capabilities);
     this.#rendered = new Map(); this.#updates = undefined; this.#order.clear(); this.#focused = undefined; this.#openers.clear();
-    this.#mountRenderer(); this.#flush();
+    this.#dialogStack = [];
+    try { this.#mountRenderer(); this.#flush(); } catch (cause) {
+      if (cleanupErrors.length) throw new AggregateError([...cleanupErrors, cause], 'Unable to clean up and rebuild the page');
+      throw cause;
+    }
+    if (cleanupErrors.length) throw new AggregateError(cleanupErrors, 'Page rebuilt with cleanup errors from the previous renderer');
   }
   dispose(): void {
     if (this.#status === 'disposed') return;
@@ -239,6 +250,7 @@ export class HYPage {
     try { this.#renderer.dispose(); } catch (cause) { errors.push(cause); }
     this.#updates = undefined; this.#order.clear();
     this.#desired = new Map(); this.#rendered = new Map(); this.#openers.clear(); this.#focused = undefined;
+    this.#dialogStack = [];
     if (errors.length) throw new AggregateError(errors, 'Page cleanup failed');
   }
 }

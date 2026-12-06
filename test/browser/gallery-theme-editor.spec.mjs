@@ -108,7 +108,7 @@ test('skin settings are reachable and fit on mobile screens', async ({ page }) =
   await expect(page.locator('.mobile-theme-slot .theme-picker')).toBeVisible();
   await page.locator('.theme-picker [data-theme="custom"]').click();
   await page.locator('#theme-settings-open').click();
-  const panel = page.locator('#theme-settings [part="panel"]');
+  const panel = page.getByRole('dialog', { name: '自定义皮肤', exact: true });
   const bounds = await panel.boundingBox();
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.width).toBeLessThanOrEqual(390);
@@ -119,4 +119,20 @@ test('skin settings are reachable and fit on mobile screens', async ({ page }) =
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(page.locator('.sidebar .theme-picker')).toBeVisible();
   await expect(page.locator('.theme-picker')).toHaveCount(1);
+});
+
+test('theme editor color picker updates the preview from its nested popup', async ({ page }) => {
+  await page.locator('#theme-settings-open').click();
+  const token = tokenInput(page, '--hy-accent-color');
+  const picker = token.locator('..').locator('hy-color-picker');
+  await picker.locator('[part="trigger"]').click();
+  await picker.locator('[part="input"]').fill('#287d65');
+  await picker.locator('[part="input"]').press('Enter');
+  await expect(token).toHaveValue('#287d65');
+  await expect(customPreview(page).locator('.theme-preview-heading small')).toHaveCSS('color', 'rgb(40, 125, 101)');
+  await expect(page.getByRole('dialog', { name: '自定义皮肤', exact: true })).toBeVisible();
+  await picker.locator('[part="trigger"]').click();
+  await page.keyboard.press('Escape');
+  await expect(picker).not.toHaveAttribute('open');
+  await expect(page.getByRole('dialog', { name: '自定义皮肤', exact: true })).toBeVisible();
 });

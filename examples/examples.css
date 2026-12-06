@@ -141,9 +141,33 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .theme-editor-field label small { display: block; margin-top: 3px; color: #5f7c92; font: 9px/1.6 ui-monospace, monospace; overflow-wrap: anywhere; }
 .theme-editor-value { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .theme-editor-value input { width: 100%; min-width: 0; height: 32px; padding: 5px 8px; border: 1px solid #c7ddea; border-radius: 5px; color: #183247; background: white; font: 11px/1.5 ui-monospace, monospace; }
-.theme-editor-value input[type="color"] { flex: 0 0 29px; width: 29px; padding: 3px; cursor: pointer; }
-.theme-editor-value input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
-.theme-editor-value input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 2px; }
+.theme-editor-value hy-color-picker { flex: 0 0 auto; }
+.theme-editor-value hy-color-picker::part(trigger) { min-block-size: 32px; background: white; border-color: #c7ddea; }
+.business-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); align-items: start; gap: 16px; }
+.business-grid article { min-width: 0; padding: 16px; border: 1px solid var(--hy-border-color); border-radius: var(--hy-radius-lg); background: var(--hy-surface-color); }
+.business-grid h3 { margin: 0 0 12px; }
+.business-wide { grid-column: 1 / -1; }
+.business-fields, #business-config { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#workflow-table { margin-block-start: 12px; --hy-table-scroll-height: 168px; }
+#workflow-controls output { display: block; margin-block-start: 6px; color: var(--hy-secondary-text-color); }
+#workflow-controls hy-grid-item { padding: 12px; border: 1px solid var(--hy-border-color); border-radius: var(--hy-radius-md); }
+#workflow-controls hy-grid + hy-space { margin-block-start: 10px; }
+.workflow-popup-action { padding: 6px 10px; border: 0; border-block-start: 1px solid var(--hy-border-color); background: transparent; color: var(--hy-accent-color); font: inherit; cursor: pointer; }
+.workflow-activity { margin-block: 6px; padding-inline-start: 28px; }
+.workflow-activity li { padding-block: 6px; border-block-end: 1px solid var(--hy-border-color); }
+.header-demo-scroll { max-block-size: 290px; overflow: auto; }
+.header-demo-scroll :is(a, h3, p) { margin-block: 0; }
+.header-demo-scroll hy-header { --hy-header-padding-inline: var(--hy-space-5, 10px); }
+.header-demo-scroll hy-header a { color: var(--hy-text-color); text-decoration: none; }
+.header-demo-scroll hy-header a:hover { color: var(--hy-accent-color); }
+.header-demo-brand { display: inline-flex; align-items: center; gap: var(--hy-space-3, 6px); font-weight: var(--hy-font-weight-semibold, 600); }
+.header-demo-action { padding: var(--hy-space-2, 4px) var(--hy-space-3, 6px); border: 1px solid var(--hy-border-color); border-radius: var(--hy-radius-sm); }
+.header-demo-context { color: var(--hy-secondary-text-color); }
+.header-demo-body section { display: grid; align-content: start; gap: var(--hy-space-3, 6px); min-block-size: 130px; padding: var(--hy-space-5, 10px); scroll-margin-block-start: 140px; }
+.header-demo-body section + section { border-block-start: 1px solid var(--hy-border-color); }
+#business-config { margin-block-start: 8px; }
+#business-form-rows { display: grid; gap: 8px; }
+#business-calendar, #business-transfer { display: block; }
 .theme-editor-value input:focus-visible, .theme-editor-categories button:focus-visible { outline: 2px solid #2c88b0; outline-offset: 2px; }
 .theme-editor-value input[aria-invalid="true"] { border-color: #ad3850; }
 .theme-editor-unit { flex: 0 0 auto; width: 20px; color: #5f7c92; font-size: 10px; }
@@ -324,6 +348,13 @@ code { padding: 2px 5px; border-radius: 4px; color: #8fd3ee; background: rgba(64
 .descriptions-stage { min-height: 290px; }
 .descriptions-stage > hy-descriptions { width: 100%; }
 .descriptions-card > .controls { flex-wrap: wrap; }
+.capability-example { display: grid; min-width: 0; gap: var(--hy-space-6, 12px); margin-top: 18px; padding: var(--hy-space-8, 16px); border: 1px solid var(--line); border-radius: var(--hy-radius-lg, 8px); background: var(--panel); }
+.capability-example h3 { margin: 0; font-size: 14px; }
+.capability-example output { color: var(--muted); font-size: 12px; }
+.capability-example :is(hy-date-picker, hy-time-picker, hy-cascader, hy-tree-select, form, hy-input, hy-form) { width: min(380px, 100%); }
+.capability-example hy-tree { height: 150px; }
+.capability-example hy-tabs { min-height: 128px; }
+.capability-example hy-range { margin-inline: var(--hy-space-8, 16px); }
 .descriptions-card { min-height: 480px; }
 @media (max-width: 660px) {
   #card .presentation-demo { min-height: 700px; }

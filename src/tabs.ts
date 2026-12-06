@@ -2,23 +2,31 @@ export interface HYTabOption {
   label: string;
   value: string;
   disabled?: boolean;
+  closable?: boolean;
 }
 
 export interface HYTabChangeDetail {
   value: string;
   option: HYTabOption | null;
 }
+export interface HYTabCloseDetail { value: string; option: HYTabOption; }
 
 export class HYTabs extends HTMLElement {
   private readonly _style = document.createElement('style');
   private readonly _tabs = document.createElement('div');
   private readonly _panels = document.createElement('div');
+  private readonly _bar = document.createElement('div');
+  private readonly _overflow = document.createElement('select');
+  private readonly _add = document.createElement('button');
+  private _resize: ResizeObserver | null = null;
+  private _switchRequest: AbortController | null = null;
+  beforeChange: ((next: string, previous: string, signal: AbortSignal) => boolean | void | Promise<boolean | void>) | null = null;
   private readonly _instanceId = `hy-tabs-${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
   private _options: HYTabOption[] = [];
-  private _pendingFocusValue: string | null = null;
+  private _reflecting = false;
 
   static get observedAttributes(): string[] {
-    return ['options', 'value', 'aria-label', 'controlled'];
+    return ['options', 'value', 'aria-label', 'controlled', 'closable', 'placement', 'overflow-menu', 'addable'];
   }
 
   constructor() {
@@ -37,7 +45,20 @@ export class HYTabs extends HTMLElement {
         background: var(--hy-panel-bg-color, #171d28);
         font: var(--hy-font-size-sm, 12px) var(--hy-font-family, system-ui, sans-serif);
       }
+      .bar { display: flex; min-width: 0; min-height: 0; }
+      .bar > select, .bar > button { flex: none; color: inherit; background: var(--hy-tabs-bar-bg-color, #1b2230); }
+      .bar > select { max-width: 12ch; }
+      [hidden] { display: none !important; }
+      :host([placement="bottom"]) { grid-template-rows: minmax(0, 1fr) auto; }
+      :host([placement="bottom"]) .bar { grid-row: 2; }
+      :host([placement="start"]), :host([placement="end"]) { grid-template-rows: minmax(0, 1fr); grid-template-columns: auto minmax(0, 1fr); }
+      :host([placement="end"]) { grid-template-columns: minmax(0, 1fr) auto; }
+      :host([placement="end"]) .bar { grid-column: 2; grid-row: 1; }
+      :host([placement="end"]) .panels, :host([placement="bottom"]) .panels { grid-row: 1; grid-column: 1; }
+      :host([placement="start"]) .bar, :host([placement="end"]) .bar { flex-direction: column; }
+      :host([placement="start"]) .tabs, :host([placement="end"]) .tabs { flex-direction: column; align-items: stretch; overflow-y: auto; }
       .tabs {
+        flex: 1;
         display: flex;
         align-items: end;
         gap: var(--hy-space-1, 2px);
@@ -76,6 +97,8 @@ export class HYTabs extends HTMLElement {
         opacity: 0.45;
         cursor: default;
       }
+      .tab-entry { display: flex; flex: 0 0 auto; align-items: center; }
+      .tab-entry .close { padding-inline: var(--hy-space-3, 6px); }
       .panels {
         min-width: 0;
         min-height: 0;
@@ -93,35 +116,39 @@ export class HYTabs extends HTMLElement {
     this._tabs.className = 'tabs';
     this._tabs.setAttribute('role', 'tablist');
     this._panels.className = 'panels';
-    root.append(this._style, this._tabs, this._panels);
+    this._bar.className = 'bar'; this._bar.part.add('bar');
+    this._overflow.part.add('overflow-menu'); this._overflow.setAttribute('aria-label', 'Jump to tab'); this._overflow.hidden = true;
+    this._overflow.addEventListener('change', () => this._select(this._overflow.value));
+    this._add.type = 'button'; this._add.textContent = '+'; this._add.part.add('add-button'); this._add.setAttribute('aria-label', 'Add tab');
+    this._add.addEventListener('click', () => this.dispatchEvent(new Event('tab-add', { bubbles: true, composed: true })));
+    this._bar.append(this._tabs, this._overflow, this._add);
+    root.append(this._style, this._bar, this._panels);
   }
 
   connectedCallback(): void {
+    this._resize?.disconnect();
+    this._resize = new ResizeObserver(this._syncOverflow);
+    this._resize.observe(this._bar);
     this._syncFromAttributes();
     this._render();
   }
 
+  disconnectedCallback(): void { this._resize?.disconnect(); this._resize = null; this._cancelSwitch(); }
+
   attributeChangedCallback(name: string, _oldValue: string | null, newValue: string | null): void {
-    if (_oldValue === newValue) return;
+    if (_oldValue === newValue || this._reflecting) return;
+    if (name === 'options' || name === 'value' || name === 'controlled') this._cancelSwitch();
     if (name === 'options') this._readOptionsAttribute();
-    if (name === 'value' && newValue === null) {
-      const value = this._resolveValue();
-      if (value) {
-        this.setAttribute('value', value);
-        return;
-      }
-    }
     this._render();
   }
 
   get options(): HYTabOption[] {
-    return this._options;
+    return this._options.map(option => ({ ...option }));
   }
 
   set options(value: HYTabOption[]) {
-    this._options = Array.isArray(value) ? value : [];
-    const resolved = this._resolveValue();
-    if (resolved !== this.value) this.value = resolved;
+    this._cancelSwitch();
+    this._options = this._normalizeOptions(value);
     this._render();
   }
 
@@ -130,17 +157,35 @@ export class HYTabs extends HTMLElement {
   }
 
   set value(value: string) {
+    this._cancelSwitch();
     this.setAttribute('value', value);
   }
 
   /** Opt-in application ownership, including a disabled authoritative selection. */
   get controlled(): boolean { return this.hasAttribute('controlled'); }
   set controlled(value: boolean) { this.toggleAttribute('controlled', value); }
+  get closable(): boolean { return this.hasAttribute('closable'); }
+  set closable(value: boolean) { this.toggleAttribute('closable', value); }
+
+  get placement(): 'top' | 'bottom' | 'start' | 'end' {
+    const value = this.getAttribute('placement');
+    return value === 'bottom' || value === 'start' || value === 'end' ? value : 'top';
+  }
+  set placement(value: 'top' | 'bottom' | 'start' | 'end') { this.setAttribute('placement', value); }
+  get overflowMenu(): boolean { return this.hasAttribute('overflow-menu'); }
+  set overflowMenu(value: boolean) { this.toggleAttribute('overflow-menu', value); }
+  get addable(): boolean { return this.hasAttribute('addable'); }
+  set addable(value: boolean) { this.toggleAttribute('addable', value); }
+  private get _vertical(): boolean { return this.placement === 'start' || this.placement === 'end'; }
+  private _syncOverflow = (): void => {
+    if (!this.overflowMenu || !this.isConnected) { this._overflow.hidden = true; return; }
+    const extent = this._vertical ? this._tabs.scrollHeight : this._tabs.scrollWidth;
+    const space = this._vertical ? this._bar.clientHeight - this._add.offsetHeight : this._bar.clientWidth - this._add.offsetWidth;
+    this._overflow.hidden = extent <= space;
+  };
 
   private _syncFromAttributes(): void {
     if (this.hasAttribute('options')) this._readOptionsAttribute();
-    const value = this._resolveValue();
-    if (value !== this.value) this.setAttribute('value', value);
   }
 
   private _readOptionsAttribute(): void {
@@ -151,33 +196,40 @@ export class HYTabs extends HTMLElement {
     }
     try {
       const parsed = JSON.parse(raw);
-      this._options = Array.isArray(parsed)
-        ? parsed.map(item => ({
-            label: String(item.label ?? item.value ?? ''),
-            value: String(item.value ?? item.label ?? ''),
-            disabled: Boolean(item.disabled),
-          }))
-        : [];
+      this._options = this._normalizeOptions(parsed);
     } catch (error) {
       console.warn('Invalid hy-tabs options attribute.', error);
     }
   }
 
-  private _render(): void {
-    const focusedValue = this._pendingFocusValue
-      ?? [...this._tabs.querySelectorAll<HTMLButtonElement>('button')].find(button => button === this.shadowRoot?.activeElement)?.dataset.value
-      ?? null;
-    this._pendingFocusValue = null;
+  private _normalizeOptions(options: unknown): HYTabOption[] {
+    if (!Array.isArray(options)) return [];
+    const seen = new Set<string>();
+    return options.flatMap(item => {
+      if (!item || typeof item !== 'object') return [];
+      const value = String(item.value ?? item.label ?? '');
+      if (!value.trim() || seen.has(value)) return [];
+      seen.add(value);
+      return [{
+        value,
+        label: String(item.label ?? value),
+        ...('disabled' in item ? { disabled: Boolean(item.disabled) } : {}),
+        ...(typeof item.closable === 'boolean' ? { closable: item.closable } : {}),
+      }];
+    });
+  }
+
+  private _render(focus?: string): void {
+    const focusedValue = focus ?? (this.shadowRoot?.activeElement as HTMLElement | null)?.dataset.value;
     this._tabs.replaceChildren();
     this._panels.replaceChildren();
     this._tabs.setAttribute('aria-label', this.getAttribute('aria-label') ?? 'Tabs');
 
+    this._tabs.setAttribute('aria-orientation', this._vertical ? 'vertical' : 'horizontal');
+    this._add.hidden = !this.addable;
     const enabled = this._options.filter(option => !option.disabled);
     const value = this._resolveValue(enabled);
-    if (value !== this.value) {
-      this.setAttribute('value', value);
-      return;
-    }
+    if (value !== this.value) this._reflectValue(value);
     const focusValue = enabled.some(option => option.value === value) ? value : enabled[0]?.value;
     this._options.forEach((option, index) => {
       const button = document.createElement('button');
@@ -198,20 +250,42 @@ export class HYTabs extends HTMLElement {
       button.classList.toggle('active', option.value === value);
       button.addEventListener('click', () => this._select(option.value));
       button.addEventListener('keydown', event => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || !enabled.length) return;
+        if (event.key === 'Delete' && (option.closable ?? this.closable)) {
+          event.preventDefault();
+          this._requestClose(option);
+          return;
+        }
+        const previous = this._vertical ? 'ArrowUp' : 'ArrowLeft';
+        const nextKey = this._vertical ? 'ArrowDown' : 'ArrowRight';
+        if (![previous, nextKey, 'Home', 'End'].includes(event.key) || !enabled.length) return;
         event.preventDefault();
         const position = enabled.findIndex(item => item.value === option.value);
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? enabled.length - 1
-          : (position + (event.key === 'ArrowLeft' ? -1 : 1) + enabled.length) % enabled.length;
-        this._pendingFocusValue = enabled[next]!.value;
-        this._select(enabled[next]!.value);
+          : (position + (event.key === previous ? -1 : 1) + enabled.length) % enabled.length;
+        const nextValue = enabled[next]!.value;
+        this._select(nextValue, nextValue);
       });
       const slot = document.createElement('slot');
       slot.name = option.value;
       panel.append(slot);
-      this._tabs.append(button);
+      if ((option.closable ?? this.closable) && !option.disabled) {
+        const entry = document.createElement('div');
+        entry.className = 'tab-entry'; entry.setAttribute('role', 'presentation');
+        const close = document.createElement('button');
+        close.type = 'button'; close.className = 'close'; close.part.add('close-button');
+        close.setAttribute('aria-label', `Close ${option.label}`); close.textContent = '×';
+        close.addEventListener('click', () => this._requestClose(option));
+        entry.append(button, close); this._tabs.append(entry);
+      } else this._tabs.append(button);
       this._panels.append(panel);
     });
+    this._overflow.replaceChildren(...this._options.map(item => {
+      const option = new Option(item.label, item.value);
+      option.disabled = Boolean(item.disabled);
+      return option;
+    }));
+    this._overflow.value = value;
+    this._syncOverflow();
     if (focusedValue) {
       const restoreValue = enabled.some(option => option.value === focusedValue) ? focusedValue : focusValue;
       if (restoreValue) this._focusTab(restoreValue);
@@ -219,7 +293,46 @@ export class HYTabs extends HTMLElement {
   }
 
   private _focusTab(value: string): void {
-    [...this._tabs.querySelectorAll<HTMLButtonElement>('button')].find(button => button.dataset.value === value)?.focus();
+    this._tab(value)?.focus({ preventScroll: true });
+  }
+
+  private _tab(value: string): HTMLButtonElement | undefined {
+    return [...this._tabs.querySelectorAll<HTMLButtonElement>('button')].find(button => button.dataset.value === value);
+  }
+
+  private _revealTab(value: string): void {
+    const tab = this._tab(value);
+    if (!tab || !this.isConnected) return;
+    const strip = this._tabs.getBoundingClientRect();
+    const rect = tab.getBoundingClientRect();
+    const [start, end, min, max] = this._vertical
+      ? [rect.top, rect.bottom, strip.top, strip.bottom]
+      : [rect.left, rect.right, strip.left, strip.right];
+    const offset = start < min ? start - min : end > max ? end - max : 0;
+    if (offset) this._tabs.scrollBy(this._vertical ? { top: offset } : { left: offset });
+  }
+
+  private _requestClose(option: HYTabOption): void {
+    const event = new CustomEvent<HYTabCloseDetail>('tab-close', {
+      detail: { value: option.value, option }, bubbles: true, composed: true, cancelable: true,
+    });
+    if (!this.dispatchEvent(event) || this.controlled || !this._options.includes(option)) return;
+    const index = this._options.indexOf(option);
+    const remaining = this._options.filter(item => item !== option);
+    const next = remaining.slice(index).find(item => !item.disabled) ?? remaining.slice(0, index).reverse().find(item => !item.disabled);
+    const wasActive = this.value === option.value;
+    const close = (restoreFocus: boolean): void => {
+      this._options = remaining;
+      if (this.hasAttribute('options')) {
+        this._reflecting = true;
+        this.setAttribute('options', JSON.stringify(remaining));
+        this._reflecting = false;
+      }
+      if (wasActive) this._activate(next?.value ?? '', restoreFocus ? next?.value : undefined);
+      else this._render(this.value);
+    };
+    if (wasActive && next) this._requestSwitch(next.value, close);
+    else { this._cancelSwitch(); close(true); }
   }
 
   private _resolveValue(enabled = this._options.filter(option => !option.disabled)): string {
@@ -229,10 +342,54 @@ export class HYTabs extends HTMLElement {
     return '';
   }
 
-  private _select(value: string): void {
-    if (value === this.value) return;
+  private _select(value: string, focus?: string): void {
+    if (value === this.value) { this._cancelSwitch(); return; }
     if (!this._options.some(option => option.value === value && !option.disabled)) return;
+    this._requestSwitch(value, restoreFocus => this._activate(value, restoreFocus ? focus : undefined));
+  }
+
+  private _cancelSwitch(): void {
+    this._switchRequest?.abort();
+    this._switchRequest = null;
+  }
+
+  private _requestSwitch(value: string, commit: (restoreFocus: boolean) => void): void {
+    this._cancelSwitch();
+    const beforeChange = this.beforeChange;
+    if (beforeChange) {
+      const previous = this.value;
+      const request = this._switchRequest = new AbortController();
+      const { signal } = request;
+      const root = this.getRootNode() as Document | ShadowRoot;
+      const outerFocus = root.activeElement;
+      const innerFocus = this.shadowRoot?.activeElement;
+      this._overflow.value = previous;
+      void Promise.resolve().then(() => signal.aborted ? false : beforeChange(value, previous, signal)).then(allowed => {
+        if (this._switchRequest !== request) return;
+        this._switchRequest = null;
+        if (allowed !== false) commit(root.activeElement === outerFocus && this.shadowRoot?.activeElement === innerFocus);
+      }).catch(error => {
+        if (signal.aborted) return;
+        if (this._switchRequest === request) this._switchRequest = null;
+        this.dispatchEvent(new CustomEvent('tab-change-error', { detail: { value, error }, bubbles: true, composed: true }));
+      });
+      return;
+    }
+    commit(true);
+  }
+
+  private _reflectValue(value: string): void {
+    this._reflecting = true;
     this.setAttribute('value', value);
+    this._reflecting = false;
+  }
+  private _activate(value: string, focus?: string): void {
+    this._reflectValue(value);
+    this._render(focus);
+    this._revealTab(value);
+    this._dispatchChange(value);
+  }
+  private _dispatchChange(value: string): void {
     const option = this._options.find(item => item.value === value) ?? null;
     this.dispatchEvent(new CustomEvent<HYTabChangeDetail>('tab-change', {
       detail: { value, option },

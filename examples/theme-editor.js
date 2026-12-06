@@ -125,15 +125,27 @@ export function initializeGalleryThemes() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
   const context = canvas.getContext('2d', { willReadFrequently: true });
+  const colorSample = document.createElement('span');
+  colorSample.hidden = true;
+  settings.querySelector('.theme-editor-preview').append(colorSample);
+  const colorPickers = new Map();
   function colorHex(value) {
+    colorSample.style.color = '';
+    colorSample.style.color = value;
     context.clearRect(0, 0, 1, 1);
-    context.fillStyle = value;
+    context.fillStyle = getComputedStyle(colorSample).color;
     context.fillRect(0, 0, 1, 1);
-    return '#' + [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).map(byte => byte.toString(16).padStart(2, '0')).join('');
+    const rgba = [...context.getImageData(0, 0, 1, 1).data];
+    return '#' + (rgba[3] === 255 ? rgba.slice(0, 3) : rgba).map(byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+  function syncPicker(picker, value) {
+    picker.value = value;
+    if (!picker.value && value) picker.value = colorHex(value);
   }
 
   function renderFields(group) {
     fields.replaceChildren();
+    colorPickers.clear();
     const visible = catalog.filter(field => field.group === group);
     byId('theme-editor-category-title').textContent = groups[group];
     byId('theme-editor-count').textContent = `${visible.length} 项参数`;
@@ -167,13 +179,17 @@ export function initializeGalleryThemes() {
       input.setAttribute('aria-describedby', error.id);
       let picker;
       if (field.type === 'color') {
-        picker = document.createElement('input');
-        picker.type = 'color';
-        picker.value = colorHex(current);
+        picker = document.createElement('hy-color-picker');
+        picker.alpha = true;
+        picker.setAttribute('compact', '');
+        colorPickers.set(field.token, picker);
+        syncPicker(picker, current);
         picker.setAttribute('aria-label', `${field.label}选色器`);
-        picker.title = '选择颜色；透明度可在文本框中使用 HEX / RGBA 调整';
         control.append(picker);
-        picker.addEventListener('input', () => { input.value = picker.value; input.dispatchEvent(new Event('input')); });
+        picker.addEventListener('value-change', () => {
+          input.value = picker.value || defaults[field.token];
+          input.dispatchEvent(new Event('input'));
+        });
       }
       control.append(input);
       if (field.unit) {
@@ -193,7 +209,11 @@ export function initializeGalleryThemes() {
         if (value === defaults[field.token]) delete overrides[field.token];
         else overrides[field.token] = value;
         declaration.setProperty(field.token, value);
-        if (picker) picker.value = colorHex(value);
+        if (picker && picker.value !== value) syncPicker(picker, value);
+        for (const [token, dependent] of colorPickers) {
+          const color = overrides[token] ?? defaults[token];
+          if (dependent !== picker && /currentColor/iu.test(color)) syncPicker(dependent, color);
+        }
         setTheme(skin);
         persist();
       });

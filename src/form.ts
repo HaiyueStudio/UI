@@ -1,8 +1,77 @@
+import { hyText, watchLocale } from './internal/locale.js';
+import { captureFormFields, captureScopedFormFields, equalFieldValue, fieldPath, isCheckable, readFormValues, resolveFieldName, usesCommittedValueEvents, usesMultipleDates, usesPluralValue, validateFormItem, type FormValidation } from './internal/form-control.js';
+
 export type HYFormValue = FormDataEntryValue | FormDataEntryValue[];
+type SettableFormValue = string | number | boolean | readonly (string | number)[] | readonly (readonly (string | number)[])[];
+export type HYFormInitialValues = Readonly<Record<string, SettableFormValue>>;
 export interface HYFormSubmitDetail { values: Record<string, HYFormValue>; formData: FormData; }
 export interface HYFormInvalidDetail { errors: Record<string, string>; }
 export type HYFormLayout = 'vertical' | 'horizontal' | 'inline';
-interface FormItem extends HTMLElement { name: string; error: string; validate(): Promise<boolean>; clearValidation(): void; }
+export type HYFormPath = string | readonly (string | number)[];
+export interface HYFormValidateOptions {
+  readonly validateOnly?: boolean;
+  readonly dirty?: boolean;
+  readonly recursive?: boolean;
+}
+export interface HYFormFieldState { readonly touched: boolean; readonly dirty: boolean; readonly status: string; readonly error: string; }
+export interface HYFormFieldSnapshot {
+  readonly value: HYFormValue | undefined;
+  readonly state: HYFormFieldState | undefined;
+}
+export interface HYFormListRow { readonly key: string; }
+export interface HYFormFieldList {
+  readonly path: string;
+  readonly keys: readonly string[];
+  readonly error: string;
+  add(defaults?: HYFormInitialValues, index?: number): string;
+  remove(index: number): void;
+  move(from: number, to: number): void;
+  setError(message: string): void;
+  reset(): void;
+  dispose(): void;
+}
+interface FieldSubscription {
+  name: string;
+  snapshot: HYFormFieldSnapshot;
+  listener: (snapshot: HYFormFieldSnapshot) => void;
+}
+interface ListRow extends HYFormListRow { defaults: HYFormInitialValues; }
+interface FormItem extends HTMLElement {
+  name: string;
+  readonly value?: unknown;
+  error: string;
+  validate(): Promise<boolean>;
+  clearValidation(): void;
+  readonly dependencies?: readonly string[];
+  readonly touched?: boolean;
+  readonly dirty?: boolean;
+  readonly status?: string;
+  setServerError?(error: string): void;
+  resetFieldState?(rebase?: boolean): void;
+  [validateFormItem]?(validation: FormValidation): Promise<boolean>;
+}
+
+function indexFields<T>(entries: Iterable<readonly [string, T]>): (name: string) => T | undefined {
+  const exact = new Map<string, T>();
+  const paths = new Map<string, T>();
+  for (const [name, value] of entries) {
+    const path = fieldPath(name);
+    if (!exact.has(name)) exact.set(name, value);
+    if (!paths.has(path)) paths.set(path, value);
+  }
+  return name => exact.get(name) ?? paths.get(fieldPath(name));
+}
+
+function isEmptyFile(value: unknown): boolean {
+  return value instanceof File && value.name === '' && value.size === 0 && value.type === 'application/octet-stream';
+}
+
+function equalSubscribedValue(left: HYFormValue | undefined, right: HYFormValue | undefined): boolean {
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return left.length === right.length && left.every((value, i) => value === right[i] || isEmptyFile(value) && isEmptyFile(right[i]));
+  }
+  return left === right || isEmptyFile(left) && isEmptyFile(right);
+}
 
 /** Owns a real light-DOM form so native and form-associated custom controls share one owner. */
 export class HYForm extends HTMLElement {
@@ -10,7 +79,19 @@ export class HYForm extends HTMLElement {
   private readonly _observer = new MutationObserver(() => this._adoptChildren());
   private _listeners: AbortController | null = null;
   private _revision = 0;
+  private _fieldEpoch = 0;
   private _submission = 0;
+  private _validatingRevision = -1;
+  private readonly _dependencyChanges = new Set<string>();
+  private readonly _dependencyRuns = new WeakMap<FormItem, () => boolean>();
+  private readonly _fieldRows = new WeakMap<HTMLElement, Map<string, HTMLElement>>();
+  private readonly _subscriptions = new Set<FieldSubscription>();
+  private readonly _lists = new Map<HTMLElement, HYFormFieldList>();
+  private readonly _fieldObserver = new MutationObserver(() => this._scheduleFields());
+  private _fieldsScheduled = false;
+  private _initialValues: HYFormInitialValues = {};
+  private _applyInitialOnConnect = false;
+  private _hostReset: { event?: Event } | null = null;
   static get observedAttributes(): string[] { return ['layout', 'aria-label', 'autocomplete']; }
   constructor() {
     super(); const root = this.attachShadow({ mode: 'open' }); const style = document.createElement('style');
@@ -21,76 +102,556 @@ export class HYForm extends HTMLElement {
     `;
     this._form.noValidate = true; this._form.setAttribute('part', 'form'); root.append(style, document.createElement('slot'));
   }
+  private _stopLocale: (() => void) | null = null;
   connectedCallback(): void {
+    this._stopLocale?.();
+    this._stopLocale = watchLocale(this, () => this._sync());
     this._adoptChildren(); this._observer.observe(this, { childList: true });
     this._listeners?.abort(); this._listeners = new AbortController(); const { signal } = this._listeners;
     this._form.addEventListener('submit', this._onSubmit, { signal }); this._form.addEventListener('reset', this._onReset, { signal });
     this._form.addEventListener('input', this._onInput, { signal }); this._form.addEventListener('change', this._onInput, { signal });
+    this._form.addEventListener('value-change', this._onInput, { signal });
+    this._form.addEventListener('hy-field-state', () => this._scheduleFields(), { signal });
     this._form.addEventListener('click', this._onButtonClick, { signal }); this._form.addEventListener('keydown', this._onKeydown, { signal });
     this._sync();
+    if (this._applyInitialOnConnect) {
+      this._applyInitialOnConnect = false;
+      this.setValues(this._initialValues);
+      this._dependencyChanges.clear();
+      this._resetInitialFieldStates();
+    }
+    if (this._subscriptions.size) this._observeFields();
+    this._scheduleFields();
   }
-  disconnectedCallback(): void { this._observer.disconnect(); this._listeners?.abort(); this._listeners = null; this._submission++; this._revision++; }
+  disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null; this._observer.disconnect(); this._fieldObserver.disconnect(); this._listeners?.abort(); this._listeners = null; this._submission++; this._revision++; this._fieldEpoch++; }
   attributeChangedCallback(): void { this._sync(); }
   get layout(): HYFormLayout { const value = this.getAttribute('layout'); return value === 'horizontal' || value === 'inline' ? value : 'vertical'; }
   set layout(value: HYFormLayout) { this.setAttribute('layout', value); }
   get formElement(): HTMLFormElement { return this._form; }
   get formData(): FormData { return new FormData(this._form); }
-  get values(): Record<string, HYFormValue> {
-    const values: Record<string, HYFormValue> = Object.create(null) as Record<string, HYFormValue>;
-    for (const [name, value] of this.formData) { const previous = values[name]; values[name] = previous === undefined ? value : Array.isArray(previous) ? [...previous, value] : [previous, value]; }
-    return values;
+  get values(): Record<string, HYFormValue> { return readFormValues(this.formData); }
+  getFieldValue(path: HYFormPath): HYFormValue | undefined {
+    const values = this.values;
+    const name = this._pathName(path);
+    const key = resolveFieldName(Object.keys(values), name);
+    return key === undefined ? undefined : values[key];
   }
-  setValues(values: Readonly<Record<string, string | number | boolean | readonly string[]>>): void {
-    for (const element of this._form.elements) {
-      if (!(element instanceof HTMLElement)) continue;
-      const name = element.getAttribute('name'); if (!name || !Object.hasOwn(values, name)) continue;
-      const value = values[name];
+  setFieldValue(path: HYFormPath, value: SettableFormValue): void { this.setValues({ [this._pathName(path)]: value }); }
+  getFieldState(path: HYFormPath): HYFormFieldState | undefined {
+    return this._fieldState(this._findItem(path));
+  }
+  subscribeField(path: HYFormPath, listener: (snapshot: HYFormFieldSnapshot) => void, immediate = true): () => void {
+    const name = this._pathName(path);
+    const snapshot = { value: this.getFieldValue(name), state: this.getFieldState(name) };
+    const subscription = { name, listener, snapshot };
+    this._subscriptions.add(subscription);
+    if (this.isConnected) this._observeFields();
+    const unsubscribe = (): void => {
+      this._subscriptions.delete(subscription);
+      if (!this._subscriptions.size) this._fieldObserver.disconnect();
+    };
+    try { if (immediate) listener(this._copySnapshot(snapshot)); }
+    catch (error) { unsubscribe(); throw error; }
+    return unsubscribe;
+  }
+  get initialValues(): HYFormInitialValues { return this._copyValues(this._initialValues); }
+  set initialValues(value: HYFormInitialValues) { this.setInitialValues(value); }
+  setInitialValues(values: HYFormInitialValues, apply = true): void {
+    this._initialValues = this._copyValues(values);
+    this._applyInitialOnConnect = apply && !this.isConnected;
+    if (apply) {
+      this._adoptChildren();
+      this.setValues(this._initialValues);
+      this._dependencyChanges.clear();
+      this._resetInitialFieldStates();
+    }
+  }
+  createFieldList(container: HTMLElement, path: HYFormPath, render: (row: HYFormListRow) => HTMLElement, defaults: readonly HYFormInitialValues[] = []): HYFormFieldList {
+    if (this._lists.has(container)) throw new Error('This container already owns a field list.');
+    const prefix = this._pathName(path);
+    let serial = 0;
+    const initial = defaults.map(values => ({ key: String(++serial), defaults: this._copyValues(values) }));
+    let rows: readonly ListRow[] = [];
+    let updating = false;
+    const error = document.createElement('div');
+    error.setAttribute('role', 'alert');
+    error.hidden = true;
+    error.setAttribute('part', 'list-error');
+    const update = (next: readonly ListRow[], apply: readonly ListRow[] = [], fresh = false): void => {
+      if (updating) throw new Error('Cannot modify a field list while rendering it.');
+      this._assertRowContainer(container);
+      updating = true;
+      try {
+        const previous = fresh ? undefined : this._fieldRows.get(container);
+        // Render every new row before changing keys, controls, or validation baselines.
+        const nodes = new Map(next.map(({ key }) => [key, previous?.get(key) ?? render({ key })]));
+        this._reconcileFieldRows(container, nodes);
+        rows = next;
+        this._applyListDefaults(prefix, rows, nodes, apply);
+        if (container.lastChild !== error) container.append(error);
+        this._scheduleFields();
+      } finally { updating = false; }
+    };
+    const active = (): void => {
+      if (this._lists.get(container) !== list) throw new Error('This field list has been disposed.');
+      if (updating) throw new Error('Cannot modify a field list while rendering it.');
+    };
+    const list: HYFormFieldList = {
+      path: prefix,
+      get keys() { return rows.map(row => row.key); },
+      get error() { return error.textContent ?? ''; },
+      add: (values = {}, index = rows.length) => {
+        active();
+        const row = { key: String(++serial), defaults: this._copyValues(values) };
+        const next = [...rows];
+        next.splice(Math.min(rows.length, Math.max(0, Math.trunc(index) || 0)), 0, row);
+        update(next, [row]);
+        return row.key;
+      },
+      remove: index => {
+        active();
+        if (!Number.isInteger(index) || index < 0 || index >= rows.length) return;
+        update(rows.filter((_, position) => position !== index));
+      },
+      move: (from, to) => {
+        active();
+        if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= rows.length || to >= rows.length || from === to) return;
+        const next = [...rows];
+        next.splice(to, 0, next.splice(from, 1)[0]!);
+        update(next);
+      },
+      setError: message => {
+        active();
+        if (error.textContent !== message) this._revision++;
+        error.textContent = message;
+        error.hidden = !message;
+      },
+      reset: () => {
+        active();
+        update(initial, initial, true);
+        list.setError('');
+      },
+      dispose: () => {
+        if (this._lists.get(container) !== list) return;
+        active();
+        this._lists.delete(container);
+        const nodes = this._fieldRows.get(container);
+        this._fieldRows.delete(container);
+        for (const row of nodes?.values() ?? []) if (row.parentElement === container) row.remove();
+        rows = [];
+        error.remove();
+        this._revision++;
+        this._scheduleFields();
+      },
+    };
+    this._adoptChildren();
+    this._lists.set(container, list);
+    this._listDefaults.set(list, () => Object.fromEntries(rows.flatMap((row, index) =>
+      Object.entries(row.defaults).map(([name, value]) => [`${prefix}[${index}].${name}`, value]))));
+    try { update(initial, initial); }
+    catch (error) { this._lists.delete(container); throw error; }
+    return list;
+  }
+  private _applyListDefaults(prefix: string, rows: readonly ListRow[], nodes: Map<string, HTMLElement>, apply: readonly ListRow[]): void {
+    const initialized = new Set(apply);
+    const values: Record<string, SettableFormValue> = Object.create(null);
+    rows.forEach((row, index) => {
+      const node = nodes.get(row.key)!;
+      const fields = [...node.querySelectorAll<HTMLElement>('[data-field]')];
+      if (node.hasAttribute('data-field')) fields.unshift(node);
+      for (const field of fields) {
+        const name = `${prefix}[${index}].${field.dataset.field}`;
+        if (field.getAttribute('name') !== name) field.setAttribute('name', name);
+      }
+      if (initialized.has(row)) {
+        for (const [name, value] of Object.entries(row.defaults)) values[`${prefix}[${index}].${name}`] = value;
+      }
+    });
+    if (!apply.length) return;
+    if (Object.keys(values).length) this.setValues(values);
+    for (const { key } of apply) {
+      const row = nodes.get(key)!;
+      const items = [...row.querySelectorAll<FormItem>('hy-form-item')];
+      if (row.matches('hy-form-item')) items.unshift(row as FormItem);
+      for (const item of items) if (item.closest('hy-form') === this) item.resetFieldState?.(true);
+    }
+  }
+  private readonly _listDefaults = new WeakMap<HYFormFieldList, () => HYFormInitialValues>();
+  resetFieldStates(paths?: readonly HYFormPath[]): void {
+    this._revision++;
+    for (const item of this._targetItems(paths?.map(path => this._pathName(path)))) {
+      if (item.resetFieldState) item.resetFieldState();
+      else item.clearValidation();
+    }
+  }
+  setFieldErrors(errors: Readonly<Record<string, string>>): void {
+    this._revision++;
+    const items = this._items();
+    const normalized = this._resolveValues(errors, items.map(item => item.name));
+    for (const item of items) {
+      const error = normalized.get(item.name);
+      if (error !== undefined) item.setServerError?.(error);
+    }
+  }
+  get structuredValues(): Record<string, unknown> {
+    const result: Record<string, unknown> = Object.create(null);
+    const containers = new WeakSet<object>([result]);
+    for (const [name, value] of Object.entries(this.values)) {
+      const path = fieldPath(name).split('.');
+      if (path.some(key => !key || ['__proto__', 'constructor', 'prototype', 'length'].includes(key))) continue;
+      let target = result;
+      for (const [index, key] of path.entries()) {
+        if (index === path.length - 1) { target[key] = value; break; }
+        const next = path[index + 1]!;
+        const existing = target[key];
+        if (!existing || typeof existing !== 'object' || !containers.has(existing)) {
+          const branch: object = /^\d+$/u.test(next) && Number(next) <= 10000 ? [] : Object.create(null);
+          containers.add(branch);
+          target[key] = branch;
+        }
+        target = target[key] as Record<string, unknown>;
+      }
+    }
+    return result;
+  }
+  setFieldRows(container: HTMLElement, keys: readonly string[], render: (key: string) => HTMLElement): void {
+    this._assertRowContainer(container);
+    const previous = this._fieldRows.get(container) ?? new Map<string, HTMLElement>();
+    const next = new Map([...new Set(keys)].map(key => [key, previous.get(key) ?? render(key)]));
+    this._reconcileFieldRows(container, next);
+  }
+  private _assertRowContainer(container: HTMLElement): void {
+    if (!this.contains(container) || container === this._form) throw new Error('Use a dedicated field row container inside the form.');
+  }
+  private _reconcileFieldRows(container: HTMLElement, next: Map<string, HTMLElement>): void {
+    const retained = new Set(next.values());
+    for (const row of this._fieldRows.get(container)?.values() ?? []) if (!retained.has(row) && row.parentElement === container) row.remove();
+    const rows = [...next.values()];
+    const root = container.getRootNode();
+    const focus = root instanceof Document || root instanceof ShadowRoot ? root.activeElement : null;
+    const pinned = rows.findIndex(row => row.parentElement === container && row.contains(focus));
+    // Keep the focused row connected on platforms without state-preserving moves.
+    // Rearrange its siblings instead of detaching the live editor.
+    let cursor: Node | null = rows[pinned] ?? container.firstChild;
+    for (const row of rows.slice(0, Math.max(0, pinned)).reverse()) {
+      if (row.parentNode !== container || row.nextSibling !== cursor) this._moveRow(container, row, cursor);
+      cursor = row;
+    }
+    cursor = pinned < 0 ? container.firstChild : rows[pinned]!.nextSibling;
+    for (const row of rows.slice(pinned + 1)) {
+      if (row !== cursor) this._moveRow(container, row, cursor);
+      cursor = row.nextSibling;
+    }
+    this._fieldRows.set(container, next);
+    this._revision++;
+  }
+  setValues(values: Readonly<Record<string, SettableFormValue>>): void {
+    const elements = [...this._form.elements].filter((element): element is HTMLElement => element instanceof HTMLElement);
+    const items = this._items();
+    const normalized = this._resolveValues(values, [
+      ...elements.map(element => element.getAttribute('name') ?? ''), ...items.map(item => item.name),
+    ]);
+    const before = new Map(items.filter(item => normalized.has(item.name)).map(item => [item, item.value]));
+    for (const element of elements) {
+      const name = element.getAttribute('name'); if (!name) continue;
+      const value = normalized.get(name);
+      if (value === undefined) continue;
       const field = element as HTMLElement & { value?: string; checked?: boolean };
-      if ('checked' in field) field.checked = typeof value === 'boolean' ? value : Array.isArray(value) ? value.includes(field.value ?? '') : String(value) === field.value;
-      else if ('value' in field) {
-        if (Array.isArray(value) && Reflect.get(field, 'multiple') === true) {
-          if (field instanceof HTMLSelectElement) for (const option of field.options) option.selected = value.includes(option.value);
-          else Reflect.set(field, 'value', [...value]);
-        } else field.value = String(value ?? '');
+      if (isCheckable(field)) {
+        field.checked = typeof value === 'boolean' ? value : Array.isArray(value)
+          ? value.some(entry => String(entry) === field.value) : String(value) === field.value;
+      } else if (field instanceof HTMLInputElement && field.type === 'file') {
+        if (value === '') field.value = '';
+      } else if (field instanceof HTMLSelectElement && field.multiple && Array.isArray(value)) {
+        const selected = new Set(value.map(String));
+        for (const option of field.options) option.selected = selected.has(option.value);
+      } else if (field.matches('hy-input-tag,hy-transfer') || usesMultipleDates(field)) {
+        const values = Array.isArray(value) ? value.map(String) : value === '' ? [] : [String(value)];
+        Reflect.set(field, usesMultipleDates(field) ? 'multipleValues' : 'values', values);
+      } else if (usesPluralValue(field) && (Array.isArray(value) || value === '')) {
+        Reflect.set(field, 'values', value === '' ? [] : [...value]);
+      } else if (Array.isArray(value) && (Reflect.get(field, 'multiple') === true || field.tagName === 'HY-CASCADER')) {
+        Reflect.set(field, 'value', [...value]);
+      } else if ('value' in field) {
+        field.value = String(value ?? '');
       }
     }
     this._revision++;
+    for (const [item, value] of before) if (!equalFieldValue(value, item.value)) item.setServerError?.('');
+    for (const name of normalized.keys()) this._queueDependencies(name);
+    this._scheduleFields();
   }
   async validate(): Promise<boolean> {
-    const revision = this._revision; const items = this._items();
-    const results = await Promise.all(items.map(item => item.validate()));
-    if (!this.isConnected || revision !== this._revision) return false;
-    const nativeValid = this._form.checkValidity(); const valid = nativeValid && results.every(Boolean);
+    return this._validate(this._captureValidation());
+  }
+
+  private async _validate(run: FormValidation): Promise<boolean> {
+    const revision = this._revision;
+    this._validatingRevision = revision;
+    const items = this._items();
+    let results: boolean[];
+    try { results = await Promise.all(items.map(item => this._validateItem(item, run))); }
+    finally { if (this._validatingRevision === revision) this._validatingRevision = -1; }
+    if (!run.current()) return false;
+    const listErrors = [...this._lists].filter(([container, list]) => this.contains(container) && list.error);
+    const nativeValid = this._form.checkValidity(); const valid = nativeValid && results.every(Boolean) && !listErrors.length;
     if (!valid) {
-      const invalid = items.find(item => item.error); if (invalid) invalid.focus(); else this._form.reportValidity();
+      const invalid = items.find(item => item.error);
+      if (invalid) {
+        if (this.scrollToFirstError) invalid.scrollIntoView({ block: 'nearest' });
+        invalid.focus(this.scrollToFirstError ? { preventScroll: true } : undefined);
+      } else {
+        if (this.scrollToFirstError) {
+          const first = this._form.querySelector(':invalid') ?? listErrors[0]?.[0];
+          first?.scrollIntoView({ block: 'nearest' });
+        }
+        this._form.reportValidity();
+      }
       const errors: Record<string, string> = Object.create(null) as Record<string, string>;
       for (const item of items) if (item.error) errors[item.name] = item.error;
+      for (const [, list] of listErrors) errors[list.path] = list.error;
       this.dispatchEvent(new CustomEvent<HYFormInvalidDetail>('form-invalid', { detail: { errors }, bubbles: true, composed: true }));
     }
     return valid;
   }
-  async submit(): Promise<boolean> {
-    const submission = ++this._submission; const revision = this._revision;
-    if (!await this.validate() || submission !== this._submission || revision !== this._revision || !this.isConnected) return false;
-    return this.dispatchEvent(new CustomEvent<HYFormSubmitDetail>('form-submit', { detail: { values: this.values, formData: this.formData }, bubbles: true, composed: true, cancelable: true }));
+  async validateFields(paths?: readonly HYFormPath[], options: HYFormValidateOptions = {}): Promise<boolean> {
+    const all = this._items();
+    const matches = options.recursive && paths ? this._matchPaths(paths, all.map(field => field.name)) : null;
+    const items = matches
+      ? all.filter(item => matches(item.name))
+      : this._targetItems(paths?.map(path => this._pathName(path)));
+    return this._validateScoped(
+      options.dirty ? items.filter(item => item.dirty) : items, false, options.validateOnly,
+    );
   }
-  reset(): void { this._form.reset(); }
-  clearValidation(): void { for (const item of this._items()) item.clearValidation(); }
+  get scrollToFirstError(): boolean { return this.hasAttribute('scroll-to-first-error'); }
+  set scrollToFirstError(value: boolean) { this.toggleAttribute('scroll-to-first-error', Boolean(value)); }
+  scrollToField(path: HYFormPath, options: ScrollIntoViewOptions = { block: 'nearest' }): boolean {
+    const field = this._findItem(path);
+    if (!field) return false;
+    field.scrollIntoView(options);
+    return true;
+  }
+  async submit(): Promise<boolean> {
+    const submission = ++this._submission;
+    const run = this._captureValidation();
+    if (!await this._validate(run) || submission !== this._submission || !run.current()) return false;
+    const detail = { values: readFormValues(run.formData), formData: run.formData };
+    return this.dispatchEvent(new CustomEvent<HYFormSubmitDetail>('form-submit', { detail, bubbles: true, composed: true, cancelable: true }));
+  }
+  reset(): void {
+    if (this._hostReset) return;
+    const reset: { event?: Event } = {};
+    this._hostReset = reset;
+    try { this._form.reset(); }
+    finally { this._hostReset = null; }
+    if (reset.event && !reset.event.defaultPrevented && this.isConnected) this._finishReset();
+  }
+  resetFields(paths?: readonly HYFormPath[]): void {
+    if (!paths) { this.reset(); return; }
+    if (!paths.length) return;
+    this._revision++;
+    this._submission++;
+    const elements = [...this._form.elements].filter((element): element is HTMLElement => element instanceof HTMLElement);
+    const matches = this._matchPaths(paths, [
+      ...elements.map(element => element.getAttribute('name') ?? ''),
+      ...this._items().map(item => item.name),
+      ...[...this._lists.values()].map(list => list.path),
+    ]);
+    const fields = elements.filter(element => matches(element.getAttribute('name') ?? ''));
+    for (const field of fields) {
+      const resettable = field as HTMLElement & { formResetCallback?: () => void };
+      if (resettable.formResetCallback) resettable.formResetCallback();
+      else if (field instanceof HTMLInputElement) {
+        if (field.type === 'file') field.value = '';
+        else if (isCheckable(field)) field.checked = field.defaultChecked;
+        else field.value = field.defaultValue;
+      } else if (field instanceof HTMLTextAreaElement) field.value = field.defaultValue;
+      else if (field instanceof HTMLSelectElement) {
+        for (const option of field.options) option.selected = option.defaultSelected;
+        if (!field.multiple && field.selectedIndex < 0) field.selectedIndex = [...field.options].findIndex(option => !option.matches(':disabled'));
+      }
+    }
+    const listDefaults: Record<string, SettableFormValue> = Object.create(null);
+    for (const [container, list] of this._lists) {
+      if (!this.contains(container)) continue;
+      if (matches(list.path)) list.reset();
+      Object.assign(listDefaults, this._listDefaults.get(list)?.());
+    }
+    const names = [...this._form.elements].flatMap(element => {
+      const name = element.getAttribute('name') ?? '';
+      return matches(name) ? [name] : [];
+    });
+    const defaults = new Map([...this._resolveValues(listDefaults, names), ...this._resolveValues(this._initialValues, names)]);
+    if (defaults.size) this.setValues(Object.fromEntries(defaults));
+    for (const name of [...this._dependencyChanges]) if (matches(name)) this._dependencyChanges.delete(name);
+    for (const item of this._items()) {
+      if (matches(item.name)) item.resetFieldState ? item.resetFieldState(true) : item.clearValidation();
+    }
+    this._scheduleFields();
+  }
+  clearValidation(names?: readonly string[]): void {
+    for (const item of this._targetItems(names)) item.clearValidation();
+  }
   private _items(): FormItem[] { return [...this._form.querySelectorAll<FormItem>('hy-form-item')].filter(item => item.closest('hy-form') === this && typeof item.validate === 'function'); }
+  private _resetInitialFieldStates(): void {
+    for (const item of this._targetItems(Object.keys(this._initialValues))) {
+      if (item.resetFieldState) item.resetFieldState(true);
+      else item.clearValidation();
+    }
+  }
+  private _copyValues(values: HYFormInitialValues): HYFormInitialValues {
+    return Object.fromEntries(Object.entries(values).map(([name, value]) => [name, Array.isArray(value) ? value.map(item => Array.isArray(item) ? [...item] : item) : value]));
+  }
+  private _copySnapshot(snapshot: HYFormFieldSnapshot): HYFormFieldSnapshot {
+    const { value, state } = snapshot;
+    return { value: Array.isArray(value) ? [...value] : value, state: state && { ...state } };
+  }
+  private _fieldState(item?: FormItem): HYFormFieldState | undefined {
+    return item && { touched: item.touched ?? false, dirty: item.dirty ?? false, status: item.status ?? '', error: item.error };
+  }
+  private _observeFields(): void {
+    this._fieldObserver.observe(this._form, { childList: true, subtree: true, attributes: true, attributeFilter: ['name', 'value', 'values', 'checked', 'disabled', 'selected', 'multiple-value', 'range-value'] });
+  }
+  private _scheduleFields(): void {
+    if (!this._subscriptions.size || this._fieldsScheduled) return;
+    this._fieldsScheduled = true;
+    queueMicrotask(() => {
+      this._fieldsScheduled = false;
+      if (!this.isConnected || !this._subscriptions.size) return;
+      const values = indexFields(Object.entries(this.values));
+      const items = indexFields(this._items().map(item => [item.name, item]));
+      const states = new Map<FormItem | undefined, HYFormFieldState | undefined>();
+      const updates = [...this._subscriptions].map(subscription => {
+        const item = items(subscription.name);
+        if (!states.has(item)) states.set(item, this._fieldState(item));
+        return { subscription, snapshot: { value: values(subscription.name), state: states.get(item) } };
+      });
+      for (const { subscription, snapshot } of updates) {
+        if (!this._subscriptions.has(subscription)) continue;
+        const previous = subscription.snapshot;
+        if (equalSubscribedValue(snapshot.value, previous.value) && equalFieldValue(snapshot.state, previous.state)) continue;
+        subscription.snapshot = snapshot;
+        try { subscription.listener(this._copySnapshot(snapshot)); }
+        catch (error) { reportError(error); }
+      }
+    });
+  }
+  private _pathName(path: HYFormPath): string { return typeof path === 'string' ? path : path.join('.'); }
+  private _matchPaths(paths: readonly HYFormPath[], names: readonly string[]): (name: string) => boolean {
+    const targets = paths.map(path => {
+      const name = this._pathName(path);
+      return { exact: resolveFieldName(names, name), prefix: fieldPath(name) };
+    });
+    return name => Boolean(name) && targets.some(({ exact, prefix }) => name === exact || fieldPath(name).startsWith(prefix + '.'));
+  }
+  private _findItem(path: HYFormPath): FormItem | undefined {
+    return this._targetItems([this._pathName(path)])[0];
+  }
+  private _targetItems(names?: readonly string[]): FormItem[] {
+    const items = this._items();
+    if (!names) return items;
+    const present = items.map(item => item.name);
+    const keys = new Set(names.map(name => resolveFieldName(present, name)));
+    return items.filter(item => keys.has(item.name));
+  }
+  private _resolveValues<T>(values: Readonly<Record<string, T>>, present: readonly string[]): Map<string, T> {
+    const result = new Map<string, T>();
+    for (const [name, value] of Object.entries(values)) {
+      const key = resolveFieldName(present, name);
+      if (key !== undefined && (key === name || !Object.hasOwn(values, key))) result.set(key, value);
+    }
+    return result;
+  }
+  private _moveRow(container: HTMLElement, row: HTMLElement, before: Node | null): void {
+    const movable = container as HTMLElement & { moveBefore?: (node: Node, before: Node | null) => void };
+    if (row.parentNode === container && movable.moveBefore) movable.moveBefore(row, before);
+    else container.insertBefore(row, before);
+  }
+  private _captureFormData(): FormData {
+    // A native formdata listener may retain its argument. Keep the validation
+    // and submit snapshot independent of any later edits to that object.
+    const formData = new FormData();
+    for (const [name, value] of this.formData) formData.append(name, value);
+    return formData;
+  }
+  private _captureValidation(): FormValidation & { formData: FormData } {
+    const revision = this._revision;
+    const fieldsUnchanged = captureFormFields(this._form);
+    const formData = this._captureFormData();
+    return {
+      formData,
+      values: readFormValues(formData),
+      current: () => this.isConnected && revision === this._revision && fieldsUnchanged(),
+    };
+  }
+  private _validateItem(item: FormItem, run: FormValidation): Promise<boolean> {
+    return item[validateFormItem]?.(run) ?? item.validate();
+  }
+  private async _validateScoped(items: FormItem[], automatic = false, validateOnly = false): Promise<boolean> {
+    const pending = automatic ? items.filter(item => !this._dependencyRuns.get(item)?.()) : items;
+    if (!pending.length) return true;
+    const epoch = this._fieldEpoch;
+    const snapshots = pending.map(item => captureScopedFormFields(this._form, () => [item.name, ...(item.dependencies ?? [])]));
+    const values = readFormValues(this._captureFormData());
+    const results = await Promise.all(pending.map(async (item, index) => {
+      const current = () => this.isConnected && epoch === this._fieldEpoch && snapshots[index]!();
+      if (automatic) this._dependencyRuns.set(item, current);
+      try {
+        return await this._validateItem(item, { values, current, only: validateOnly }) && current();
+      } finally {
+        if (this._dependencyRuns.get(item) === current) this._dependencyRuns.delete(item);
+      }
+    }));
+    return results.every(Boolean);
+  }
   private _adoptChildren(): void {
     const nodes = [...this.childNodes].filter(node => node !== this._form);
     if (nodes.length) this._form.append(...nodes);
     if (this._form.parentNode !== this) this.append(this._form);
   }
   private _sync(): void {
-    this._form.setAttribute('aria-label', this.getAttribute('aria-label') || 'Form');
+    this._form.setAttribute('aria-label', this.getAttribute('aria-label') || hyText(this, 'Form'));
     this._form.autocomplete = this.getAttribute('autocomplete') === 'off' ? 'off' : 'on';
     this._form.style.setProperty('--hy-form-item-columns', this.layout === 'horizontal' ? 'var(--hy-form-label-width, 120px) minmax(0,1fr)' : 'minmax(0,1fr)');
     this._form.style.setProperty('--hy-form-control-column', this.layout === 'horizontal' ? '2' : '1');
   }
-  private _onInput = (): void => { this._revision++; };
+  private _queueDependencies(name: string): void {
+    if (!name) return;
+    const scheduled = this._dependencyChanges.size > 0;
+    this._dependencyChanges.add(name);
+    if (scheduled) return;
+    queueMicrotask(() => {
+      const names = new Set(this._dependencyChanges);
+      this._dependencyChanges.clear();
+      if (!this.isConnected || this._validatingRevision === this._revision) return;
+      const present = [...this._form.elements].map(field => field.getAttribute('name') ?? '');
+      const dependents = this._items().filter(item => item.dependencies?.some(dependency => names.has(resolveFieldName(present, dependency) ?? dependency)));
+      void this._validateScoped(dependents, true);
+    });
+  }
+  private _onInput = (event: Event): void => {
+    if (event.type !== 'value-change' && usesCommittedValueEvents(event.target)) return;
+    this._revision++;
+    this._scheduleFields();
+    if (event.target instanceof HTMLElement) this._queueDependencies(event.target.getAttribute('name') ?? '');
+  };
   private _onSubmit = (event: SubmitEvent): void => { event.preventDefault(); void this.submit(); };
-  private _onReset = (event: Event): void => { queueMicrotask(() => { if (!event.defaultPrevented && this.isConnected) { this._revision++; this._submission++; this.clearValidation(); this.dispatchEvent(new Event('form-reset', { bubbles: true, composed: true })); } }); };
+  private _onReset = (event: Event): void => {
+    if (this._hostReset) { this._hostReset.event = event; return; }
+    queueMicrotask(() => {
+      if (!event.defaultPrevented && this.isConnected) this._finishReset();
+    });
+  };
+  private _finishReset(): void {
+    this._revision++; this._fieldEpoch++; this._submission++;
+    for (const [container, list] of this._lists) if (this.contains(container)) list.reset();
+    if (Object.keys(this._initialValues).length) this.setValues(this._initialValues);
+    this._dependencyChanges.clear();
+    for (const item of this._items()) item.resetFieldState ? item.resetFieldState(true) : item.clearValidation();
+    this._scheduleFields();
+    this.dispatchEvent(new Event('form-reset', { bubbles: true, composed: true }));
+  }
   private _onButtonClick = (event: MouseEvent): void => {
     const button = event.composedPath().find(node => node instanceof HTMLElement && node.tagName === 'HY-BUTTON') as HTMLElement | undefined;
     if (!button || event.defaultPrevented || button.hasAttribute('disabled') || button.hasAttribute('loading')) return;
@@ -98,9 +659,10 @@ export class HYForm extends HTMLElement {
     else if (button.getAttribute('type') === 'reset') { event.preventDefault(); this.reset(); }
   };
   private _onKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
+    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || event.defaultPrevented || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
     const target = event.composedPath()[0];
-    if (target instanceof HTMLInputElement && !['button', 'submit', 'reset', 'checkbox', 'radio', 'file'].includes(target.type) && target.getRootNode() !== this._form.getRootNode()) { event.preventDefault(); this._form.requestSubmit(); }
+    const root = target instanceof HTMLInputElement ? target.getRootNode() : null;
+    if (root instanceof ShadowRoot && root.host.matches('hy-input,hy-input-otp')) { event.preventDefault(); this._form.requestSubmit(); }
   };
 }
 export function defineFormComponents(): void { if (!customElements.get('hy-form')) customElements.define('hy-form', HYForm); }

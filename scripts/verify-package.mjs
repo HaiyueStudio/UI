@@ -4,10 +4,12 @@ import { tmpdir } from 'node:os';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { readNpmPackResult } from './npm-pack-result.mjs';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { rollup } from 'rollup';
 import { matchesPackageGlob } from './package-policy.mjs';
+import { expectedDistFiles } from './dist-files.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(resolve(root, 'package.json')));
 const policy = JSON.parse(readFileSync(resolve(root, 'review/package-budget.json')));
@@ -28,11 +30,16 @@ function run(command, args) {
   return result.stdout;
 }
 assert.ok(process.env.npm_execpath, 'Run through npm run verify:package');
-const [pack] = JSON.parse(run(process.execPath, [process.env.npm_execpath, 'pack', '--ignore-scripts', '--json', '--pack-destination', output, '--cache=.npm-cache']));
+const pack = readNpmPackResult(run(process.execPath, [process.env.npm_execpath, 'pack', '--ignore-scripts', '--json', '--pack-destination', output, '--cache=.npm-cache']), pkg.name);
 for (const [metric, maximum] of [['size',budget.maxPackedBytes],['unpackedSize',budget.maxUnpackedBytes],['entryCount',budget.maxFileCount]]) {
   assert.ok(pack[metric] <= maximum, `${metric}: ${pack[metric]} exceeds ${maximum}`);
 }
 for (const file of pack.files) assert.ok(budget.allowedFilePatterns.some(pattern => matchesPackageGlob(file.path, pattern)), `Unexpected packed file: ${file.path}`);
+assert.deepEqual(
+  pack.files.map(file => file.path).filter(path => path.startsWith('dist/')).sort(),
+  expectedDistFiles().filter(path => !path.endsWith('.map')),
+  'Packed dist must match current TypeScript sources',
+);
 const temporary = mkdtempSync(resolve(tmpdir(), 'haiyue-ui-package-'));
 try {
   run('tar', ['-xzf', resolve(output, pack.filename), '-C', temporary]);

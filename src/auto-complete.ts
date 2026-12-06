@@ -49,7 +49,7 @@ export class HYAutoComplete extends HTMLElement {
     this._panel.addEventListener('click', event => { const item = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-index]') : null; if (item) this._select(Number(item.dataset.index)); }, { signal });
     this._panel.addEventListener('pointermove', event => { const item = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-index]') : null; const index = item ? Number(item.dataset.index) : -1; if (index >= 0 && !this._options[index]?.disabled) { this._active = index; this._syncActive(); } }, { signal });
     this._clear.addEventListener('click', () => { if (this._input.disabled || this.readOnly) return; this.value = ''; this._input.focus(); this._setOpen(false); this._committing = true; try { this._input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'deleteContentBackward', data: null })); } finally { this._committing = false; } this._emitChange(); this._scheduleSearch(); this.dispatchEvent(new Event('clear', { bubbles: true, composed: true })); }, { signal });
-    this._popup.connect(); this._sync(); this._formControl.connect();
+    this._sync(); this._formControl.connect();
   }
   disconnectedCallback(): void { this._listeners?.abort(); this._listeners = null; this._popup.dispose(); this._cancelSearch(); this._composing = false; }
   attributeChangedCallback(name: string, previous: string | null, next: string | null): void {

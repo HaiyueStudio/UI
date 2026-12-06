@@ -11,6 +11,15 @@ export function initializePresentationExamples() {
   for (const name of ['avatar-load', 'avatar-error']) avatar.addEventListener(name, event => {
     byId('avatar-event').textContent = name === 'avatar-load' ? `avatar-load · ${event.detail.naturalWidth} × ${event.detail.naturalHeight}` : 'avatar-error · 已回退到文字';
   });
+  const avatarGroup = byId('avatar-group-live');
+  bind('avatar-group-max', avatarGroup, 'max', 'change', element => Number(element.value));
+  bind('avatar-group-size', avatarGroup, 'size', 'change');
+  bind('avatar-group-gap', avatarGroup, 'gap', 'input', element => {
+    const gap = Number(element.value);
+    byId('avatar-group-gap-value').textContent = `${gap} px`;
+    return gap;
+  });
+  bind('avatar-group-separated', avatarGroup, 'separated', 'change', element => element.checked);
   const card = byId('card-live');
   bind('card-heading', card, 'heading'); bind('card-size', card, 'size', 'change');
   for (const property of ['bordered', 'hoverable', 'loading']) bind(`card-${property}`, card, property, 'change', element => element.checked);

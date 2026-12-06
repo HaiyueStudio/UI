@@ -34,6 +34,8 @@ export class HYTreeModel {
   private readonly _visibleIndex = new Map<string, number>();
   private _indexDirty = true;
   private _visibleDirty = true;
+  private _filter: ((node: HYTreeNodeData) => boolean) | null = null;
+  private _filteredBranches: Set<string> | null = null;
 
   constructor(expandedIds: Set<string>) {
     this._expandedIds = expandedIds;
@@ -63,18 +65,34 @@ export class HYTreeModel {
     this._visibleDirty = true;
   }
 
+  setFilter(filter: ((node: HYTreeNodeData) => boolean) | null): void {
+    this._filter = filter;
+    this.invalidateVisibility();
+  }
+  isExpanded(id: string): boolean {
+    return this._filteredBranches ? this._filteredBranches.has(id) : this._expandedIds.has(id);
+  }
+
   getVisibleNodes(): readonly FlatTreeNode[] {
     if (!this._visibleDirty) return this._visibleNodes;
     this._ensureIndex();
     this._visibleNodes.length = 0;
     this._visibleIds.length = 0;
     this._visibleIndex.clear();
+    const matches = this._filter ? new Set<string>() : null;
+    this._filteredBranches = matches ? new Set() : null;
+    if (matches && this._filter) for (const { node, ancestorIds } of this._nodeIndex.values()) {
+      if (!this._filter(node)) continue;
+      matches.add(node.id);
+      for (const id of ancestorIds) { matches.add(id); this._filteredBranches!.add(id); }
+    }
     const visit = (nodes: HYTreeNodeData[], parent: HYTreeNodeData | null, depth: number): void => {
       for (const node of nodes) {
+        if (matches && !matches.has(node.id)) continue;
         this._visibleIndex.set(node.id, this._visibleIds.length);
         this._visibleNodes.push(this._nodeIndex.get(node.id) ?? { node, parent, depth });
         this._visibleIds.push(node.id);
-        if (node.children?.length && this._expandedIds.has(node.id)) {
+        if (node.children?.length && this.isExpanded(node.id)) {
           visit(node.children, node, depth + 1);
         }
       }
@@ -133,6 +151,10 @@ export class HYTreeModel {
     this._refreshSiblingIndexes(plan.sourceList);
     if (destination.targetList !== plan.sourceList) this._refreshSiblingIndexes(destination.targetList);
     this._refreshMovedSubtree(plan.source.node, destination.nextParent);
+    if (this._filter) {
+      this.invalidateVisibility();
+      return true;
+    }
     this._moveVisibleSubtree(
       plan.source.node,
       plan.start,
@@ -338,4 +360,51 @@ export class HYTreeModel {
     }
     this._indexDirty = false;
   }
+}
+
+type CheckState = 'true' | 'false' | 'mixed';
+
+export function deriveTreeChecks(
+  data: readonly HYTreeNodeData[], checked: ReadonlySet<string>, linked: boolean,
+): Map<string, CheckState> {
+  const states = new Map<string, CheckState>();
+  const visit = (node: HYTreeNodeData, inherited: boolean): CheckState => {
+    const own = checked.has(node.id);
+    const carried = inherited && !node.disabled;
+    const children = (node.children ?? []).map(child => ({ child, state: visit(child, linked && !node.disabled && (own || carried)) }));
+    const available = children.filter(({ child }) => !child.disabled).map(({ state }) => state);
+    const state = linked && available.length && !node.disabled
+      ? available.every(value => value === 'true') ? 'true' : available.some(value => value !== 'false') ? 'mixed' : 'false'
+      : own || carried ? 'true' : 'false';
+    states.set(node.id, state);
+    return state;
+  };
+  for (const node of data) visit(node, false);
+  return states;
+}
+
+export function checkedTreeLeaves(index: ReadonlyMap<string, IndexedTreeNode>, states: ReadonlyMap<string, CheckState>): Set<string> {
+  const checked = new Set<string>();
+  for (const [id, state] of states) {
+    const node = index.get(id)?.node;
+    if (state === 'true' && node && (node.disabled || !node.children?.some(child => !child.disabled))) checked.add(id);
+  }
+  return checked;
+}
+
+export function toggleTreeCheck(
+  index: ReadonlyMap<string, IndexedTreeNode>, node: HYTreeNodeData, checked: ReadonlySet<string>,
+  states: ReadonlyMap<string, CheckState>, linked: boolean,
+): Set<string> {
+  const next = linked ? checkedTreeLeaves(index, states) : new Set(checked);
+  if (node.disabled) return next;
+  const turnOn = states.get(node.id) !== 'true';
+  const apply = (item: HYTreeNodeData): void => {
+    if (item.disabled) return;
+    if (turnOn && (!linked || !item.children?.some(child => !child.disabled))) next.add(item.id);
+    if (!turnOn) next.delete(item.id);
+    if (linked) for (const child of item.children ?? []) apply(child);
+  };
+  apply(node);
+  return next;
 }

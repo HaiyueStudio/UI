@@ -442,10 +442,10 @@ defineInputComponents();
 Form owns one real light-DOM `<form>` exposed as `formElement`. Children added to the host are moved into
 that form, so native controls and form-associated custom controls share one owner. Do not nest forms.
 `hy-input`, `hy-select`, `hy-checkbox`, `hy-radio`, `hy-mentions`, `hy-switch`, `hy-upload`,
-`hy-auto-complete` and `hy-tree-select` participate
-in native `FormData`, disabled fieldsets and reset, including inside an ordinary `<form>`. Other custom
-components require an application-owned named native input if they need submission. Reset restores the
-initial connected values silently. Existing input events and isolated component entry points are preserved.
+`hy-auto-complete`, `hy-tree-select`, `hy-date-picker`, `hy-time-picker`, `hy-cascader`, and
+`hy-range` participate in native `FormData`, disabled fieldsets and reset, including inside an
+ordinary `<form>`. The [extended controls](#extended-controls-and-native-forms) section covers compound
+form values. Reset restores the initial connected values silently.
 
 `layout` is `vertical` (default), `horizontal`, or `inline`; `--hy-form-gap` and `--hy-form-label-width`
 control spacing and horizontal labels. `values` and `formData` are fresh snapshots; repeated names become
@@ -1262,6 +1262,28 @@ instances ignore stale image events. Supply `alt` or `aria-label` for the user n
 makes the avatar decorative. `--hy-avatar-size`, `--hy-avatar-font-size`, `--hy-avatar-radius`,
 `--hy-avatar-bg-color` and `--hy-avatar-text-color` provide local overrides.
 
+### Avatar Group 头像组
+
+```js
+import { defineAvatarGroupComponents } from '@haiyue/ui/avatar-group';
+
+defineAvatarGroupComponents();
+```
+
+```html
+<hy-avatar-group max="2" size="small" gap="-8" separated aria-label="项目成员">
+  <hy-avatar text="林" alt="林设计师"></hy-avatar>
+  <hy-avatar text="周" alt="周编辑"></hy-avatar>
+  <hy-avatar text="徐" alt="徐工程师"></hy-avatar>
+</hy-avatar-group>
+```
+
+这个入口同时注册头像组和成员头像。设置 `max` 可控制直显人数，更多成员通过 `+N` 查看。
+`size` 设置组内默认尺寸，成员自己的 `size` 优先。`gap` 设置直显头像之间的像素距离，正值留白、零值相接、负值重叠。
+可用 `--hy-avatar-group-gap` 设置主题间距，或沿用 `--hy-avatar-group-overlap` 设置默认的重叠距离。
+`separated` 为直显头像加上沿头像形状绘制的分隔描边。用 `--hy-avatar-group-separator-color` 和 `--hy-avatar-group-separator-width` 配置描边颜色及宽度。
+程序可通过 `open` 控制溢出面板。现有的 `defineAvatarComponents()` 也会注册头像组。
+
 Card loading hides and makes its body inert without destroying inputs, and hides the footer until
 loading ends. `hoverable` adds a visual hover treatment; use actual slotted links/buttons for actions.
 Empty and Result preserve slotted controls, and Result exposes a labelled region without unsolicited
@@ -1300,13 +1322,200 @@ panel so transformed/overflow ancestors cannot clip it. The same slotted DOM sta
 normal-flow height is preserved while expanded. Keyboard activation uses the native button;
 Escape restores the focused container. Disconnect closes the panel and releases event listeners.
 
+## Extended controls and native forms
+
+- **Select** supports `multiple`, `values`, `maxCount`, `allowClear`, `virtual`, and
+  `searchProvider(query, signal)`. The single-selection `value` is a string. In multiple mode set
+  `values` to an array of strings and read the complete selection from `values` or the event detail.
+  Multiple values produce repeated `FormData` entries under the same name. Search preserves selected
+  options even when filtering or replacing the results. A provider receives an abort signal for each
+  debounced request. With the `remote` attribute, an application can alternatively listen for
+  `search` with `detail.query` and set `options` and `loading` itself.
+- **DatePicker and TimePicker** use `range` with `values = [start, end]` or the JSON
+  `range-value` attribute. Selecting both endpoints commits the range. A range-mode
+  `value-change` carries `{ values }`; the single-selection event keeps its existing shape.
+  `disabledDate` receives an ISO date string, `disabledTime` receives the displayed time format,
+  and a true return disables the value. DatePicker supports named `presets` with `label` and
+  `values`, and `formatOptions` accepts `Intl.DateTimeFormatOptions`.
+- **Native form values** for DatePicker and TimePicker are strings in single mode and JSON arrays
+  in range mode. Cascader submits JSON for its selected path or list of selected paths. Range
+  submits a number string or a JSON pair. Empty date and time ranges submit JSON `null` and empty
+  Cascader selections submit `[]`. Add `required` to reject an empty selection. All four honor
+  disabled fieldsets, restore their initial values on reset, and expose native validity methods.
+- **Table** supports `remote`, `total` (the server's filtered total), `loading` and
+  `selectable`. Set `total` before changing the page, provide the current page in `dataSource`,
+  and use `table-change` to request new data when the page, sort or filters change. The application
+  owns response ordering and cancellation. Apply the current response by setting its `total` before
+  `dataSource`. While a new query is pending, old rows are hidden and current-page selection is disabled.
+  Set `rowKey` to a stable unique property name (default
+  `id`) or function. `selection-change` reports `selectedRowKeys`, including off-page selections.
+  The header checkbox affects the current page. Use `sticky-header`, column `fixed: 'start' | 'end'`,
+  and `renderExpandedRow(record, index)` with `expandedRowKeys` for wider tables and row details.
+- **Tree, TreeSelect and Cascader** support hierarchy filtering and selection. Tree's `filterText`
+  reveals matching nodes and their ancestors without changing authored expansion, with an optional
+  `filterOption(query, node)` predicate. TreeSelect's `multiple check-linked` links parent and child
+  check states and submits the selected leaves. Without `check-linked`, selections are independent.
+  TreeSelect and Cascader can mark an unloaded branch with `hasChildren: true` and set
+  `loadChildren(optionOrPath, signal)` to return its children. Cascader's `searchable` searches loaded
+  paths, and `multiple` exposes the selected paths through `values`. Failed loads emit `load-error`.
+- **Form** adds `validateFields(names)`, `clearValidation(names?)`, and `scrollToField(name)`.
+  A FormItem validator receives `(value, signal, { values })` so it can read a snapshot of other
+  named fields in the same form.
+- **Input, Tabs and Range** add `allow-clear`, `show-count`, and a `type="textarea"` with
+  `rows`, `autosize` and `max-rows`. Tabs supports a global or per-item `closable` setting and a
+  cancelable `tab-close` event. In controlled mode the application handles the close request.
+  Range supports `vertical`, a value-to-label `marks` map, and `formatValue(value)`.
+- **Descriptions and Avatar** add custom container `breakpoints` with `minWidth` and `columns`,
+  a `label-width` attribute, and per-item `labelAlign` / `valueAlign`. Register
+  `hy-avatar-group` through `defineAvatarGroupComponents()` or `defineAvatarComponents()` and use `max` to show additional avatars
+  behind a disclosure button.
+
+## 进阶用法
+
+- **Table** 用 `rowSelectable(record, index)` 逐行限制交互选择。`selection-mode="single"`
+  启用单选，`hide-select-all` 隐藏全选。相邻列可以设置相同的 `group` 组成表头分组。
+  `multiple-sort` 允许按列追加排序，`sorts` 按优先级排列，`table-change`
+  同时返回首列 `sort` 和完整 `sorts`。本地 `summarize(rows)` 收到筛选后的全量记录，
+  远程表格通过 `summary` 接收服务端汇总。开启 `virtual` 后以固定行高渲染视窗内的行。
+  `virtual-row-height` 默认 40 px，展开详情占用同样高度的独立行，较长内容可在应用中打开详情面板。
+  列设置 `filterMultiple` 和 `filterOptions` 后，可以勾选多个选项。也可以用 `renderFilter(context)`
+  渲染筛选器，调用 `setValues()` 编辑草稿、`reset()` 清空草稿、`confirm()` 提交。`filterValues`、
+  `setFilterValues(key, values)` 和 `table-change.detail.filterValues` 提供完整数组，
+  旧的 `filters` 仍读取每列首项。同列条件满足任意一项即可，跨列条件须同时满足。
+  `HYTableChangeDetailWithFilterValues` 表示组件发出的完整事件。
+  `tree` 展开 `childrenKey`（默认 `children`）中的子行。懒加载分支用 `hasChildrenKey`
+  （默认 `hasChildren`）标记并提供 `loadChildren(record, signal)`。使用唯一的 `rowKey` 和
+  `expandedTreeKeys` 控制展开，监听 `tree-expand-change` 和 `tree-load-error`。
+  筛选命中的子行会带上祖先行，本地分页按可见的展开行计数。
+  展开状态和分页独立于本地汇总行的取值范围。远程树的回调 `index` 使用服务器根记录的绝对索引，
+  `row-click.detail.rowPath` 从该索引开始追加各层子节点位置。需要跨数据更新追踪记录时使用 `rowKey`。
+  `spanMethod({ record, column, rowIndex, columnIndex })` 返回 `{ rowSpan, colSpan }`，
+  行列索引从当前页的 0 开始，跨度受详情行、分页、固定列分组及树形首列的展开按钮约束。合并模式渲染当前页的完整表体。
+- **Form** 在 `hy-form-item` 上用 `dependencies="fieldA,fieldB"` 声明依赖。
+  `setFieldErrors(record)` 批量设置服务端错误，编辑对应字段时清除。
+  `getFieldState(path)` 查询 touched、dirty、status 和 error，`resetFieldStates(paths?)` 重置触碰与校验反馈。
+  可以用字段名或点路径数组调用 `getFieldValue(path)`、`setFieldValue(path, value)`，
+  并从 `structuredValues` 获取嵌套对象和数字路径数组。原生字段名仍用于 FormData。
+  `setFieldRows(container, keys, render)` 保留相同 key 的行和输入状态。业务负责生成字段路径及行的新增或删除操作。
+  `subscribeField(path, listener)` 订阅字段值及状态，返回取消订阅函数。也可以传入第三个参数
+  `false` 跳过初次通知。`initialValues` 配置初始值和重置值，
+  `setInitialValues(values, false)` 只配置下次重置用的值。`hy-form.reset()` 返回时默认值已生效，
+  直接调用原生 `formElement.reset()` 后可从 `form-reset` 事件读取完整重置结果。
+  程序更新原生字段时调用 `setFieldValue` 或发出对应的 input/change 事件，以通知订阅者。使用
+  `createFieldList(container, path, render, defaults)` 管理动态行，在行中用 `data-field="fieldName"`
+  标明字段。列表控制器提供 `add(defaults?, index?)`、`remove(index)`、`move(from, to)`、
+  `reset()`、`setError(message)` 和 `dispose()`。销毁后该句柄只支持重复调用 `dispose()`。
+  列表错误纳入表单提交校验。
+- **Select / TreeSelect** 用 `visible-tag-count` 设置持续展示的标签数，折叠的标签可用键盘打开和删除。
+  Select 的选项可加 `group`。虚拟模式中用 `renderOption(option)` 渲染自定义内容。
+  开启 `allow-create` 后，可在搜索框输入新值并按 Enter 创建。异步搜索完成后，Enter 优先使用
+  精确匹配的选项值或唯一的同名选项。现有选中限制继续由 `maxCount` 管理。
+  用 `renderSelectedLabel(option)` 定制单选文本，用 `renderTag(option)` 渲染多选标签的内容。
+  多选的可编辑搜索框可粘贴以逗号、分号或换行分隔的内容。配置 `tokenSeparators`
+  或 `token-separators` 可更换分隔符，并允许输入分隔符时批量录入。远程 Select 使用查到的选项 ID
+  和标签，查询失败的项留在搜索框。TreeSelect 仅录入已加载、可选的树节点。
+- **Tree** 用 `checkable` 打开复选框，`check-linked` 启用联动。
+  JS 属性 `checkedKeys`、`halfCheckedKeys` 与 `check-change` 分别提供完整和部分勾选状态。
+  为未加载分支设置 `hasChildren`、为节点设置 `disabled`，并提供 `loadChildren(node, signal)`。
+  `canDrag(node)` 和 `canDrop(source, target, position)` 可以控制拖放。分支加载完成后才可向其中拖入或粘贴节点。
+- **DatePicker / TimePicker** 用 `editable` 开启可验证的手输面板。DatePicker 支持
+  `picker="date|month|year|week|quarter|datetime"`。范围选择可配合 `dual-panel unlink-panels`
+  独立翻动面板。DateTime 提交本地墙上时间
+  `YYYY-MM-DDTHH:mm`。DateTime 的 `min` 和 `max` 接受同样的分钟格式，纯日期边界包含当天全天。
+  对单值事件中的 `date` 使用 UTC 字段读取相同的年月日时分。应用在需要同步到服务端时间轴时指定时区。
+  月和年分别提交 `YYYY-MM` 和 `YYYY`，范围继续提交两个端点。
+  ISO 周提交 `YYYY-Www`，季度提交 `YYYY-Qn`。选择周或季度时，日期边界与该周期有重叠即可，
+  `disabledDate` 收到周一或季度首日。非 DateTime 单值模式设置 `multiple` 后，
+  通过 `multipleValues` 读写多选值，FormData 保存排序、去重后的 JSON 数组。范围仍通过 `values` 处理。
+- **Upload** 用 `list-type="picture|picture-card"` 显示缩略图。已有文件可提供 `url`、
+  `thumbnailUrl`，本地图片直接用 File 预览。`file-preview` 可取消，`renderFile(file)`
+  可自定义名称区域，同时保留内置进度、重试、移除和上传回调。自定义渲染失败时回退到文件名，
+  并发出 `file-render-error`，其 `detail` 提供 `file` 和 `error`。
+- **InputNumber** 从 `@haiyue/ui/input-number` 注册 `hy-input-number`。
+  支持 `precision`、`min`、`max`、`step`、`step-strict`、`unit`、`formatter` 和 `parser`。
+  展示格式与提交分开，FormData 收集数字字符串。方向键和按钮可按步长调整。
+  普通编辑取满足精度和上下界的最近数值，区间内没有可用值时提示无效。严格步进保留步点的实际精度。
+- **Tabs** 通过 `placement` 选择 `top`、`bottom`、`start` 或 `end`。
+  开启 `overflow-menu` 后，标签溢出时可用菜单跳转。可异步的 `beforeChange(next, previous, signal)`
+  返回 false 时保留原标签，`addable` 发出 `tab-add`。
+- **本地化** 在应用根或局部容器设置 `data-hy-locale="zh-CN"`，可切换通用的分页、表格、
+  校验、弹窗、日期时间和上传提示。默认是英文，业务自定义标签与消息按原值显示。
+  若组件连接后才给其祖先创建 ShadowRoot，在插槽就绪后从该宿主发出
+  `new Event('hy-locale-refresh', { bubbles: true, composed: true })`，即可同步后代的语言作用域。
+- **Drawer** 的 `beforeClose(reason, signal)` 可返回布尔值或 Promise。返回 `false` 或抛出异常时保留抽屉。
+  关闭按钮、遮罩、Esc 和 `close()` 共享检查，等待期间合并重复请求。直接设置 `open = false` 可立即关闭。
+  用 `drawer-close-error` 处理检查失败。
+
+## 独立业务组件
+
+这些组件可从根入口统一注册，也可按下表的子路径导入并调用各自的注册函数。
+示例页的「业务组件」区包含配置和表单用法。
+
+| 自定义元素 | 子路径 | 常用配置 |
+| --- | --- | --- |
+| `hy-config-provider` | `@haiyue/ui/config-provider` | 可嵌套的 `locale`、`messages`、`size`、`dir` 及 `componentTokens`。尺寸作用于常用输入和选择控件，局部组件令牌可覆盖主题值。 |
+| `hy-color-picker` | `@haiyue/ui/color-picker` | HEX、RGB(A)、预设颜色、`alpha`、`format`、`compact`。通过 `value-change` 读取颜色。 |
+| `hy-transfer` | `@haiyue/ui/transfer` | 传入 `options` 与 `values`，支持两侧搜索、批量移动、禁用选项、`renderItem` 和 `filterMethod`。 |
+| `hy-calendar` | `@haiyue/ui/calendar` | 支持独立月视图、年视图、`header` 插槽、`viewDate`、`weekStart`、`disabledDate`、`renderCell` 和 `view-change`。选中值为本地 ISO 日期。 |
+| `hy-input-tag` | `@haiyue/ui/input-tag` | `values`、`maxCount`、`tokenSeparators`。支持 Enter、批量粘贴、退格和逐个移除。 |
+| `hy-input-otp` | `@haiyue/ui/input-otp` | `length`、`mask`、`alphanumeric`。保留前导零，支持系统验证码自动填充，用户输入完整后触发 `complete`。 |
+
+读写控件支持 `name`、`required`、`disabled`、`readonly` 和原生表单重置。
+Transfer 和 InputTag 通过同名 FormData 条目提交多值，其余控件分别提交颜色、日期或验证码字符串。
+
+## 业务能力扩展
+
+example 页的「业务能力扩展」区提供完整交互示例。
+
+- **Table** 可选的 `dataProvider(query, signal)` 返回 `{ rows, total }`，启用后自动进入远程模式。分页、排序和筛选变更会取消旧请求，只有当前请求可以提交行与总数。已有的 `remote`、`table-change` 和手动赋值方式可继续使用。失败时触发 `data-error` 并显示 `error` 插槽，调用 `reload()` 重试。
+- **Table 列与行定位** 各列可设置 `resizable`、`minWidth` 和 `overflowTooltip`（`true`、`header` 或 `body`）。拖动调整手柄或按左右方向键可修改宽度，通过 `column-resize` 保存 `detail.widths`，赋值给 `columnWidths` 恢复。使用 `scrollToRow(key)` 定位本地可见数据中的行或远程表当前页的行。
+- **Form** 使用 `resetFields(['title', ['members', 0, 'name']])` 重置指定字段，传入列表路径 `'members'` 可恢复整个列表。使用 `validateFields(paths, { recursive: true, validateOnly: true, dirty: true })` 递归静默校验已修改的字段。开启 `scroll-to-first-error` 可在提交失败时滚动并聚焦首个失败字段。
+- **作用域反馈** 通过 `getHYFeedback(trigger)` 查找最近的 ConfigProvider，或从 Provider 读取 `feedback`。服务包含 `toast`、`notification` 和返回 `Promise<boolean>` 的 `confirm({ heading, content, signal })`。可用 `AbortSignal` 取消确认，Provider 离开页面也会结束未完成的确认。
+- **Select 与 TreeSelect** 支持 `filterOption(query, option)`、`searchDebounce`、`searchProvider(query, signal)`、`retrySearch()` 以及 `popup-footer` 插槽。远程模式由提供方筛选结果。Select 在使用页脚插槽时自动启用自定义下拉，使用 Tab 可从搜索框进入页脚操作。
+- **DatePicker** 支持 `disabledDate(date, { picker, phase, from })`，`from` 在选择范围结束值时提供起点。日期时间可用 `disabledTime(dateTime, context)` 禁用特定时间，规则也会验证手工输入。范围值继续按时间顺序提交。
+- **Upload** 用 `max-concurrent` 或 `maxConcurrent` 限制传输并发，自动上传和 `upload()` 共享同一队列。默认值 `0` 表示不限并发，取消或移除也适用于排队文件。
+- **Calendar 与 Transfer** 日历用 `mode="year"` 显示月份网格，可通过 `goToDate()` 和 `header` 插槽自定义导航。穿梭框用 `checkedKeys = { source, target }` 受控管理勾选，并在 `checked-change` 中接受新状态。`target-order` 控制已选项显示顺序，可用 `original`、`append` 或 `prepend`，两侧各有独立的页脚插槽。
+
+| 自定义元素 | 子路径 | 常用配置 |
+| --- | --- | --- |
+| `hy-grid` / `hy-grid-item` | `@haiyue/ui/grid` | 默认 12 列，支持 `columns`、间距及 `span`。用 `span-xs` 到 `span-xxl` 或 `spans` 覆盖响应式跨度。 |
+| `hy-space` | `@haiyue/ui/space` | `direction`、`wrap`、`gap`、`align`、`justify`，支持 RTL。 |
+| `hy-statistic` | `@haiyue/ui/statistic` | `value`、`precision`、`locale`、`formatOptions`，以及标签、前缀、后缀插槽。 |
+| `hy-countdown` | `@haiyue/ui/countdown` | `deadline` 为毫秒时间戳，`format` 支持 `D HH mm ss`。每个截止时间到达时触发一次 `finish`。 |
+| `hy-date-picker-panel` | `@haiyue/ui/date-picker-panel` | 内联显示日期选择器，沿用日期类型、范围规则、键盘交互及原生表单值。 |
+| `hy-scrollbar` | `@haiyue/ui/scrollbar` | `height`、`distance`、`scrollTo()`、`scrollToEnd()` 与 `end-reached`。可由业务设置 `loading` 和 `finished`，也可传入 `loadMore(signal)` 由组件处理重试。加载结果返回 `{ done: true }` 时停止触底请求。 |
+
+## Header 页头
+
+`hy-header` 提供原生页头及导航地标。可调用 `defineHaiyueUI()` 统一注册，也可按需导入。
+
+```js
+import { defineHeaderComponents } from '@haiyue/ui/header';
+
+defineHeaderComponents();
+```
+
+```html
+<hy-header sticky aria-label="工作区页头" navigation-label="工作区导航">
+  <a slot="brand" href="/">工作区</a>
+  <a slot="navigation" href="/projects">项目</a>
+  <button slot="actions" type="button">新建项目</button>
+  <span>团队空间 / 我的项目</span>
+</hy-header>
+```
+
+`brand`、`navigation`、`actions` 对应顶部主行，默认插槽可放面包屑或其他附加内容。
+窄容器下导航自动换行，链接和按钮保留原生 Tab 顺序。空导航不占空间也不创建可访问地标。
+`sticky` 吸附到所属滚动容器的顶部，`bordered="false"` 隐藏下沿边框。
+可通过 `--hy-header-height`、`--hy-header-max-width`、`--hy-header-bg-color` 和 `--hy-header-sticky-offset` 修改外观与吸附位置。
+
 ## Independent release checks
 
 UI releases independently of Engine.
 
 ```bash
 npm ci
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run release:check
 ```
 

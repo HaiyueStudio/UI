@@ -8,6 +8,8 @@ on:
       - .github/workflows/pages.yml
       - examples/**
       - scripts/build-pages.mjs
+      - scripts/dist-files.mjs
+      - scripts/verify-pages.mjs
       - src/**
       - themes/**
       - package.json
@@ -40,6 +42,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
 
       - name: Validate package
         run: npm run prepack

@@ -2,11 +2,14 @@ import { hasSlotContent } from './internal/presentation.js';
 
 export type HYDescriptionsLayout = 'horizontal' | 'vertical';
 export type HYDescriptionsSize = 'small' | 'default';
+export interface HYDescriptionsBreakpoint { minWidth: number; columns: number; }
 export interface HYDescriptionItem {
   key?: string;
   label: string;
   value?: string | number | boolean | null;
   span?: number | 'filled';
+  labelAlign?: 'start' | 'center' | 'end';
+  valueAlign?: 'start' | 'center' | 'end';
 }
 interface DescriptionRow { element: HTMLDivElement; label: HTMLSlotElement; value: HTMLSlotElement; }
 
@@ -20,7 +23,8 @@ export class HYDescriptions extends HTMLElement {
   private _items: HYDescriptionItem[] = [];
   private _observer: ResizeObserver | null = null;
   private _width = 0;
-  static get observedAttributes(): string[] { return ['heading', 'items', 'column', 'layout', 'bordered', 'size', 'responsive', 'empty-text', 'aria-label']; }
+  private _breakpoints: HYDescriptionsBreakpoint[] = [];
+  static get observedAttributes(): string[] { return ['heading', 'items', 'column', 'layout', 'bordered', 'size', 'responsive', 'empty-text', 'aria-label', 'label-width']; }
   constructor() {
     super(); const root = this.attachShadow({ mode: 'open' }); const style = document.createElement('style');
     style.textContent = `
@@ -28,7 +32,7 @@ export class HYDescriptions extends HTMLElement {
       header { display: flex; align-items: center; justify-content: space-between; gap: var(--hy-space-6, 12px); margin-bottom: var(--hy-space-8, 16px); }
       h3 { flex: 1; min-width: 0; margin: 0; font-size: var(--hy-font-size-md, 14px); font-weight: var(--hy-font-weight-semibold, 600); overflow-wrap: anywhere; }
       dl { display: grid; grid-template-columns: repeat(var(--_columns, 3), minmax(0, 1fr)); gap: var(--hy-descriptions-row-gap, var(--hy-space-6, 12px)) var(--hy-descriptions-column-gap, var(--hy-space-10, 20px)); margin: 0; min-width: 0; }
-      .item { display: grid; grid-template-columns: var(--hy-descriptions-label-width, minmax(0, 1fr)) minmax(0, 2fr); min-width: 0; gap: var(--hy-space-4, 8px); }
+      .item { display: grid; grid-template-columns: var(--_label-width, var(--hy-descriptions-label-width, minmax(0, 1fr))) minmax(0, 2fr); min-width: 0; gap: var(--hy-space-4, 8px); }
       dt, dd { min-width: 0; margin: 0; overflow-wrap: anywhere; } dt { color: var(--hy-secondary-text-color, #a9add4); }
       :host([layout="vertical"]) .item { grid-template-columns: minmax(0, 1fr); }
       :host([bordered]) dl { gap: 1px; overflow: hidden; border: 1px solid var(--hy-border-color, #343765); border-radius: var(--hy-descriptions-radius, var(--hy-radius-md, 6px)); background: var(--hy-border-color, #343765); }
@@ -77,6 +81,18 @@ export class HYDescriptions extends HTMLElement {
   set responsive(value: boolean) { this.setAttribute('responsive', String(value)); }
   get emptyText(): string { return this.getAttribute('empty-text') ?? '—'; }
   set emptyText(value: string) { this.setAttribute('empty-text', value); }
+  get labelWidth(): string { return this.getAttribute('label-width') ?? ''; }
+  set labelWidth(value: string | number) {
+    if (typeof value === 'number' && Number.isFinite(value)) this.setAttribute('label-width', `${Math.max(0, value)}px`);
+    else if (typeof value === 'string' && value.trim()) this.setAttribute('label-width', value);
+    else this.removeAttribute('label-width');
+  }
+  get breakpoints(): HYDescriptionsBreakpoint[] { return this._breakpoints.map(item => ({ ...item })); }
+  set breakpoints(value: readonly HYDescriptionsBreakpoint[]) {
+    this._breakpoints = value.filter(item => Number.isFinite(item.minWidth) && item.minWidth >= 0 && Number.isInteger(item.columns) && item.columns >= 1 && item.columns <= 6)
+      .map(item => ({ ...item })).sort((a, b) => b.minWidth - a.minWidth);
+    this._layout();
+  }
   private _normalize(value: unknown): HYDescriptionItem[] {
     if (!Array.isArray(value)) return [];
     const keys = new Set<string>();
@@ -86,11 +102,15 @@ export class HYDescriptions extends HTMLElement {
       keys.add(key);
       const itemValue = raw?.value;
       return { key, label: String(raw?.label ?? ''), value: typeof itemValue === 'string' || typeof itemValue === 'number' || typeof itemValue === 'boolean' ? itemValue : null,
+        ...(raw?.labelAlign ? { labelAlign: raw.labelAlign } : {}),
+        ...(raw?.valueAlign ? { valueAlign: raw.valueAlign } : {}),
         span: raw?.span === 'filled' ? 'filled' : Math.max(1, Math.min(6, Math.floor(Number(raw?.span)) || 1)) };
     });
   }
   private _layout(): void {
-    const columns = this.responsive && this._width < 480 ? 1 : this.responsive && this._width < 720 ? Math.min(2, this.column) : this.column;
+    const configured = this._breakpoints.find(item => this._width >= item.minWidth)?.columns;
+    const automatic = this._width < 480 ? 1 : this._width < 720 ? Math.min(2, this.column) : this.column;
+    const columns = this.responsive ? configured ?? automatic : this.column;
     this._list.style.setProperty('--_columns', String(columns));
     let occupied = 0;
     for (const item of this._items) {
@@ -102,6 +122,10 @@ export class HYDescriptions extends HTMLElement {
     }
   }
   private _render = (): void => {
+    const labelWidth = this.labelWidth;
+    const track = `min(${labelWidth}, 60%)`;
+    if (labelWidth && CSS.supports('width', track)) this._list.style.setProperty('--_label-width', track);
+    else this._list.style.removeProperty('--_label-width');
     if (this._heading.textContent !== this.heading) this._heading.textContent = this.heading;
     const heading = Boolean(this.heading) || hasSlotContent(this._heading);
     this._header.firstElementChild!.toggleAttribute('hidden', !heading); this._extra.hidden = !hasSlotContent(this._extra); this._header.hidden = !heading && this._extra.hidden;
@@ -120,6 +144,8 @@ export class HYDescriptions extends HTMLElement {
         element.append(term, definition); row = { element, label, value }; this._rows.set(key, row);
       }
       if (row.label.textContent !== item.label) row.label.textContent = item.label;
+      (row.label.parentElement as HTMLElement).style.textAlign = item.labelAlign ?? '';
+      (row.value.parentElement as HTMLElement).style.textAlign = item.valueAlign ?? '';
       const value = item.value == null || item.value === '' ? this.emptyText : String(item.value);
       if (row.value.textContent !== value) row.value.textContent = value;
       if (this._list.children[index] !== row.element) this._list.insertBefore(row.element, this._list.children[index] ?? null);

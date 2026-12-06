@@ -1,6 +1,6 @@
 import { HYFormControl } from './internal/form-control.js';
 
-export type HYInputType = 'text' | 'number' | 'color' | 'search' | 'password';
+export type HYInputType = 'text' | 'number' | 'color' | 'search' | 'password' | 'textarea';
 export type HYInputSearchSource = 'enter' | 'button' | 'api';
 
 export interface HYInputChangeDetail {
@@ -22,17 +22,22 @@ export class HYInput extends HTMLElement {
   private readonly _prefixSlot = document.createElement('slot');
   private readonly _prefixText = document.createElement('span');
   private readonly _input = document.createElement('input');
+  private readonly _textarea = document.createElement('textarea');
+  private readonly _clearButton = document.createElement('button');
+  private readonly _count = document.createElement('span');
   private readonly _suffix = document.createElement('span');
   private readonly _suffixSlot = document.createElement('slot');
   private readonly _suffixText = document.createElement('span');
   private readonly _searchButton = document.createElement('button');
   private readonly _formControl = new HYFormControl(this, this._input);
+  private _autosizeObserver: ResizeObserver | null = null;
+  private _measuredWidth = -1;
 
   static get observedAttributes(): string[] {
     return [
       'type', 'value', 'min', 'max', 'step', 'placeholder', 'disabled', 'readonly',
       'required', 'name', 'autocomplete', 'aria-label', 'title', 'prefix', 'suffix', 'minlength', 'maxlength', 'pattern',
-      'search-label',
+      'search-label', 'allow-clear', 'show-count', 'rows', 'autosize', 'max-rows',
     ];
   }
 
@@ -46,7 +51,7 @@ export class HYInput extends HTMLElement {
         display: flex;
         width: 100%;
         min-width: 0;
-        height: var(--hy-input-height, var(--hy-control-height-sm, 28px));
+        height: var(--hy-input-height, var(--hy-default-control-height, var(--hy-control-height-sm, 28px)));
         box-sizing: border-box;
         align-items: stretch;
         overflow: hidden;
@@ -60,7 +65,7 @@ export class HYInput extends HTMLElement {
       .control:focus-within { border-color: var(--hy-focus-border-color, #3d6fa8); box-shadow: 0 0 0 2px var(--hy-focus-ring-color, rgba(61, 111, 168, 0.24)); }
       .control.invalid { border-color: var(--hy-invalid-border-color, #b64f62); }
       .control.disabled, .control.readonly { opacity: 0.55; }
-      input {
+      input, textarea {
         flex: 1 1 auto;
         width: 0;
         min-width: 0;
@@ -73,6 +78,12 @@ export class HYInput extends HTMLElement {
         font: var(--hy-input-font, var(--hy-font-size-sm, 12px) var(--hy-font-family, system-ui, sans-serif));
         color-scheme: inherit;
       }
+      .control.multiline { height: auto; }
+      textarea { padding-block: var(--hy-space-3, 6px); line-height: 1.5; resize: vertical; }
+      :host([autosize]) textarea { field-sizing: content; resize: none; min-height: calc(var(--_rows, 2) * 1lh + var(--hy-space-3, 6px) * 2); max-height: calc(var(--_max-rows, 8) * 1lh + var(--hy-space-3, 6px) * 2); }
+      .clear { flex: 0 0 auto; align-self: center; margin-inline: 3px; background: transparent; border: 0; color: inherit; cursor: pointer; }
+      :host([allow-clear]) input[type="search"]::-webkit-search-cancel-button { display: none; }
+      [hidden] { display: none !important; }
       input:disabled, input:read-only { cursor: default; }
       input[type="color"] { min-width: 42px; padding: calc(var(--hy-space-1, 2px) + 1px); cursor: pointer; }
       input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
@@ -120,6 +131,10 @@ export class HYInput extends HTMLElement {
     this._prefixText.className = 'affix-text';
     this._prefix.append(this._prefixSlot, this._prefixText);
     this._input.part.add('input');
+    this._textarea.part.add('input', 'textarea');
+    this._clearButton.className = 'clear'; this._clearButton.type = 'button'; this._clearButton.part.add('clear-button');
+    this._clearButton.textContent = '×'; this._clearButton.setAttribute('aria-label', 'Clear input');
+    this._count.className = 'affix'; this._count.part.add('count'); this._count.setAttribute('aria-hidden', 'true');
     this._suffix.className = 'affix suffix';
     this._suffix.part.add('suffix');
     this._suffixSlot.name = 'suffix';
@@ -129,7 +144,7 @@ export class HYInput extends HTMLElement {
     this._searchButton.type = 'button';
     this._searchButton.part.add('search-button');
     this._searchButton.textContent = '⌕';
-    this._control.append(this._prefix, this._input, this._suffix, this._searchButton);
+    this._control.append(this._prefix, this._input, this._textarea, this._suffix, this._count, this._clearButton, this._searchButton);
     root.append(style, this._control);
   }
 
@@ -137,6 +152,9 @@ export class HYInput extends HTMLElement {
     this._input.addEventListener('input', this._onInput);
     this._input.addEventListener('change', this._onChange);
     this._input.addEventListener('keydown', this._onKeydown);
+    this._textarea.addEventListener('input', this._onInput);
+    this._textarea.addEventListener('change', this._onChange);
+    this._clearButton.addEventListener('click', this._onClear);
     this._searchButton.addEventListener('click', this._onSearchClick);
     this._prefixSlot.addEventListener('slotchange', this._onSlotChange);
     this._suffixSlot.addEventListener('slotchange', this._onSlotChange);
@@ -145,9 +163,15 @@ export class HYInput extends HTMLElement {
   }
 
   disconnectedCallback(): void {
+    this._autosizeObserver?.disconnect();
+    this._autosizeObserver = null;
+    this._textarea.style.removeProperty('height');
     this._input.removeEventListener('input', this._onInput);
     this._input.removeEventListener('change', this._onChange);
     this._input.removeEventListener('keydown', this._onKeydown);
+    this._textarea.removeEventListener('input', this._onInput);
+    this._textarea.removeEventListener('change', this._onChange);
+    this._clearButton.removeEventListener('click', this._onClear);
     this._searchButton.removeEventListener('click', this._onSearchClick);
     this._prefixSlot.removeEventListener('slotchange', this._onSlotChange);
     this._suffixSlot.removeEventListener('slotchange', this._onSlotChange);
@@ -162,11 +186,26 @@ export class HYInput extends HTMLElement {
   set value(value: string) {
     const text = String(value);
     if (this.getAttribute('value') !== text) this.setAttribute('value', text);
-    if (this._input.value !== text) this._input.value = text;
+    if (this._editor.value !== text) this._editor.value = text;
     this._syncValidity();
   }
 
   get valueAsNumber(): number { return this._input.valueAsNumber; }
+  private get _editor(): HTMLInputElement | HTMLTextAreaElement { return this.type === 'textarea' ? this._textarea : this._input; }
+  get allowClear(): boolean { return this.hasAttribute('allow-clear'); }
+  set allowClear(value: boolean) { this.toggleAttribute('allow-clear', value); }
+  get showCount(): boolean { return this.hasAttribute('show-count'); }
+  set showCount(value: boolean) { this.toggleAttribute('show-count', value); }
+  get rows(): number { return this._rowCount('rows', 2); }
+  set rows(value: number) { this.setAttribute('rows', String(value)); }
+  get maxRows(): number { return Math.max(this.rows, this._rowCount('max-rows', 8)); }
+  set maxRows(value: number) { this.setAttribute('max-rows', String(value)); }
+  get autosize(): boolean { return this.hasAttribute('autosize'); }
+  set autosize(value: boolean) { this.toggleAttribute('autosize', value); }
+  private _rowCount(name: string, fallback: number): number {
+    const value = Number(this.getAttribute(name) ?? fallback);
+    return Number.isFinite(value) ? Math.max(1, Math.floor(value)) : fallback;
+  }
 
   get prefix(): string { return this.getAttribute('prefix') ?? ''; }
   set prefix(value: string) { this._setOptionalAttribute('prefix', value); }
@@ -183,7 +222,7 @@ export class HYInput extends HTMLElement {
   get readOnly(): boolean { return this.hasAttribute('readonly'); }
   set readOnly(value: boolean) { this.toggleAttribute('readonly', value); }
 
-  get valid(): boolean { return this._input.validity.valid; }
+  get valid(): boolean { return this._editor.validity.valid; }
   get form(): HTMLFormElement | null { return this._formControl.internals.form; }
   get validity(): ValidityState { return this._formControl.internals.validity; }
   get validationMessage(): string { return this._formControl.internals.validationMessage; }
@@ -194,28 +233,38 @@ export class HYInput extends HTMLElement {
   formResetCallback(): void { this._formControl.reset(); this._syncValidity(); }
   formStateRestoreCallback(state: string | File | FormData | null): void { this._formControl.restore(state); }
 
-  override focus(options?: FocusOptions): void { this._input.focus(options); }
-  select(): void { this._input.select(); }
+  override focus(options?: FocusOptions): void { this._editor.focus(options); }
+  select(): void { this._editor.select(); }
   search(): boolean { return this._emitSearch('api'); }
 
   private _sync(): void {
     const type = this.type;
-    if (this._input.type !== type) this._input.type = type;
+    const multiline = type === 'textarea';
+    const editor = this._editor;
+    this._formControl.useControl(editor);
+    this._input.hidden = multiline; this._textarea.hidden = !multiline;
+    this._control.classList.toggle('multiline', multiline);
+    if (!multiline && this._input.type !== type) this._input.type = type;
+    if (multiline && this._textarea.rows !== this.rows) this._textarea.rows = this.rows;
+    if (multiline) {
+      this._textarea.style.setProperty('--_rows', String(this.rows));
+      this._textarea.style.setProperty('--_max-rows', String(this.maxRows));
+    }
     const value = this.value;
-    if (this._input.value !== value) this._input.value = type === 'color' && !/^#[0-9a-f]{6}$/iu.test(value) ? '#000000' : value;
+    if (editor.value !== value) editor.value = type === 'color' && !/^#[0-9a-f]{6}$/iu.test(value) ? '#000000' : value;
     for (const name of ['min', 'max', 'step', 'placeholder', 'name', 'autocomplete', 'aria-label', 'title', 'minlength', 'maxlength', 'pattern']) {
       const attribute = this.getAttribute(name);
       if (attribute === null) {
-        if (this._input.hasAttribute(name)) this._input.removeAttribute(name);
-      } else if (this._input.getAttribute(name) !== attribute) this._input.setAttribute(name, attribute);
+        if (editor.hasAttribute(name)) editor.removeAttribute(name);
+      } else if (editor.getAttribute(name) !== attribute) editor.setAttribute(name, attribute);
     }
     // Reassigning even an unchanged placeholder or state can split Chromium's undo group.
     const disabled = this.disabled || this._formControl.disabled;
-    if (this._input.disabled !== disabled) this._input.disabled = disabled;
-    if (this._input.readOnly !== this.readOnly) this._input.readOnly = this.readOnly;
-    if (this._input.required !== this.hasAttribute('required')) this._input.required = this.hasAttribute('required');
+    if (editor.disabled !== disabled) editor.disabled = disabled;
+    if (editor.readOnly !== this.readOnly) editor.readOnly = this.readOnly;
+    if (editor.required !== this.hasAttribute('required')) editor.required = this.hasAttribute('required');
     this._searchButton.hidden = type !== 'search';
-    this._searchButton.disabled = this.disabled;
+    this._searchButton.disabled = disabled;
     this._searchButton.setAttribute('aria-label', this.searchLabel);
     this._control.classList.toggle('disabled', this.disabled);
     this._control.classList.toggle('readonly', this.readOnly);
@@ -235,7 +284,52 @@ export class HYInput extends HTMLElement {
     container.hidden = !hasAssignedContent && !text;
   }
 
-  private _syncValidity(): void { this._control.classList.toggle('invalid', !this.valid); this._formControl.sync(); }
+  private _syncValidity(): void {
+    this._control.classList.toggle('invalid', !this.valid);
+    this._formControl.sync();
+    const editor = this._editor;
+    this._clearButton.hidden = !this.allowClear || !editor.value || this.type === 'color' || editor.disabled || editor.readOnly;
+    this._count.hidden = !this.showCount;
+    if (this.showCount) this._count.textContent = editor.maxLength >= 0 ? `${editor.value.length} / ${editor.maxLength}` : String(editor.value.length);
+    this._syncAutosize();
+  }
+  private _syncAutosize(): void {
+    if (this.type !== 'textarea' || !this.autosize || CSS.supports('field-sizing', 'content')) {
+      if (this._autosizeObserver) {
+        this._autosizeObserver.disconnect();
+        this._autosizeObserver = null;
+        this._textarea.style.removeProperty('height');
+      }
+      return;
+    }
+    if (!this.isConnected) return;
+    if (!this._autosizeObserver) {
+      this._measuredWidth = -1;
+      this._autosizeObserver = new ResizeObserver(entries => {
+        const width = entries[0]?.contentRect.width ?? 0;
+        if (this._measuredWidth === width) return;
+        this._measuredWidth = width;
+        this._measureTextarea();
+      });
+      this._autosizeObserver.observe(this._textarea);
+    }
+    this._measureTextarea();
+  }
+  private _measureTextarea(): void {
+    if (!this._textarea.clientWidth) return;
+    const scrollTop = this._textarea.scrollTop;
+    this._textarea.style.height = '0px';
+    this._textarea.style.height = `${this._textarea.scrollHeight}px`;
+    this._textarea.scrollTop = scrollTop;
+  }
+  private _onClear = (): void => {
+    if (this._clearButton.hidden) return;
+    this.value = '';
+    this.focus();
+    this._editor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    this._onChange();
+    this.dispatchEvent(new Event('clear', { bubbles: true, composed: true }));
+  };
 
   private _setOptionalAttribute(name: string, value: string): void {
     const normalized = String(value ?? '').trim();
@@ -246,15 +340,15 @@ export class HYInput extends HTMLElement {
   private _onSlotChange = (): void => { this._syncAffixes(); };
 
   private _onInput = (): void => {
-    this.setAttribute('value', this._input.value);
+    this.setAttribute('value', this._editor.value);
     this._syncValidity();
   };
 
   private _onChange = (): void => {
-    this.setAttribute('value', this._input.value);
+    this.setAttribute('value', this._editor.value);
     const number = this.type === 'number' && Number.isFinite(this._input.valueAsNumber) ? this._input.valueAsNumber : null;
     this.dispatchEvent(new CustomEvent<HYInputChangeDetail>('value-change', {
-      detail: { value: this._input.value, valueAsNumber: number, valid: this.valid },
+      detail: { value: this._editor.value, valueAsNumber: number, valid: this.valid },
       bubbles: true,
       composed: true,
     }));
@@ -282,5 +376,5 @@ export function defineInputComponents(): void {
 }
 
 function normalizedType(value: string | null): HYInputType {
-  return value === 'number' || value === 'color' || value === 'search' || value === 'password' ? value : 'text';
+  return value === 'number' || value === 'color' || value === 'search' || value === 'password' || value === 'textarea' ? value : 'text';
 }

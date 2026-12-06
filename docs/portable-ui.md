@@ -20,7 +20,7 @@ G03 实现纯逻辑层。公开入口为 `@haiyue/ui/core` 和 `@haiyue/ui/porta
 
 `commit(revision, mutations)` 在 UI 线程执行；create 只分配浅节点，insert 确定 parent/before/可选 slot。update 完整替换 props；move 保留实例；remove 递归解绑和释放整棵子树（页面不会再对子孙发送重复 remove）。后端不能自行遍历作者 children 创建第二套节点。未挂载节点也必须在失败后的 dispose 中释放。
 
-只有成功 commit 才接受 revision。后端失败应抛 `HYUIError('renderer', message, {key,operation,revision},cause)`；page 标记 faulted，停止写入并保留最新待提交数据。调用 `rebuild(freshRenderer)` 显式释放旧后端，再从最新数据恢复，已有订阅保留。无法声称系统控件操作能原子回滚。dispose 继续尝试所有清理，多个异常用 AggregateError 报告。
+只有成功 commit 才接受 revision。后端失败应抛 `HYUIError('renderer', message, {key,operation,revision},cause)`，page 标记 faulted，停止写入并保留最新待提交数据。调用 `rebuild(freshRenderer)` 尝试释放旧后端并从最新数据恢复，已有订阅保留。即使旧后端清理失败，重建仍会继续。调用方可检查 `status` 确认新后端是否已挂载，清理失败通过 `AggregateError` 报告。dispose 继续尝试所有清理。
 
 `suspend()` 阻止事件并积累状态，`resume()` 一次提交最终差异。旧后端/已释放页面的迟到事件被 epoch 忽略。同步属性回调在提交期间被抑制；异步原生 property-change 回声仍必须由适配器识别写入来源/revision，G06 单独验收。
 
@@ -35,6 +35,8 @@ Select/Tabs 用 `HYSelectionController`；Button/Toggle/Slider 各有控制器�
 IME 顺序为 start → update* → end → 最终 valueChange；确认输入法的 Enter 不提交，后续显式提交或 blur 才 commit。后端调用 `enter(wasComposing)`，必须提供真实事件里的合成确认信息；多行 Enter 不提交。合成期间外部修改排队，结束后先报告用户最终值，再应用最新权威 revision；更晚被应用接受的输入可取代排队值。原生输入事件、选区、撤销栈和候选框由适配器持有，不能用此纯逻辑测试代替真机 IME 验收。
 
 焦点由 page 使用 scoped key 管理。打开 Dialog 聚焦其中首个有效目标；隐藏/移除当前目标优先留在有效 Dialog，再恢复打开者，最后默认焦点/页面根。活跃 modal 阻止后台控件动作。shell 选择唯一的返回键 owner，调用 `back()`；非 dismissible modal 也消费返回键，但不发送 cancel。平台 Tab 环绕、实际无障碍焦点与物理输入属于后端验收。
+
+多个 Dialog 可见时，最近打开的 Dialog 接收焦点和返回事件。同一批次同时显示的 Dialog 按 scoped key 排序。
 
 ## 特殊视图和主题
 

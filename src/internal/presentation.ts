@@ -19,3 +19,12 @@ export function presentationIcon(kind: 'empty' | 'avatar' | 'success' | 'info' |
   }
   return svg;
 }
+export function safeHref(value: string | undefined, base: string): string | null {
+  if (!value) return null;
+  try {
+    const { protocol } = new URL(value, base);
+    return ['http:', 'https:', 'mailto:', 'tel:'].includes(protocol) ? value : null;
+  } catch {
+    return null;
+  }
+}

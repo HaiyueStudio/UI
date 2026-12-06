@@ -2,10 +2,18 @@ import { defineHaiyueUI } from '../dist/index.js';
 import { installCodeEditors } from './vendor/codemirror.js';
 import { initializeGalleryThemes } from './theme-editor.js';
 import { initializePresentationExamples } from './presentation-examples.js';
+import { initializeComponentUpgrades } from './component-upgrades.js';
+import { initializeAdvancedControls } from './advanced-controls.js';
+import { initializeBusinessControls } from './business-controls.js';
+import { initializeWorkflowControls } from './workflow-controls.js';
 
 defineHaiyueUI();
 initializeGalleryThemes();
 initializePresentationExamples();
+initializeComponentUpgrades();
+initializeAdvancedControls();
+initializeBusinessControls();
+initializeWorkflowControls();
 
 const byId = id => document.getElementById(id);
 const setBoolean = (element, name, value) => element.toggleAttribute(name, Boolean(value));
@@ -853,6 +861,16 @@ byId('drawer-open').addEventListener('click', () => drawerLive.show());
 byId('drawer-placement').addEventListener('change', event => { drawerLive.placement = event.target.value; });
 byId('drawer-mask').addEventListener('change', event => { drawerLive.mask = event.target.checked; });
 byId('drawer-destroy').addEventListener('change', event => { drawerLive.destroyOnHidden = event.target.checked; });
+byId('drawer-close-guard').addEventListener('change', event => {
+  drawerLive.beforeClose = event.target.checked ? async reason => {
+    writeEvent(byId('drawer-event'), 'beforeClose', { reason, approved: false });
+    queueMicrotask(() => {
+      event.target.checked = false;
+      drawerLive.beforeClose = null;
+    });
+    return false;
+  } : null;
+});
 drawerLive.addEventListener('click', event => {
   if (event.composedPath().some(target => target instanceof Element && target.id === 'drawer-close')) drawerLive.close('action');
 });

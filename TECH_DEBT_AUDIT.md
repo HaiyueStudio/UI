@@ -1,0 +1,506 @@
+# Haiyue UI 技术债审计
+
+审查日期 2026-12-05。范围为 `D:\HaiyueStudio\UI` 独立仓库，基线为 `44c9102`，包含工作区尚未提交的组件升级。
+
+## 第四轮审查 · 业务组件与进阶功能
+
+审查日期 2026-12-05。范围为五个新表单控件、ConfigProvider，以及本轮 Table、Form、Select、TreeSelect、DatePicker、Drawer、示例和发布兼容性变更。Git 基线仍为 `44c9102`。发现表中的源码行号记录审查时的定位，修复回归见下表。
+
+### 第四轮修复与回归
+
+| 编号 | 修复与验证 |
+| --- | --- |
+| B01–B02、B22–B24 | 提交批次按输入顺序合并，清空取消待提交批次。真实粘贴遵循只读和加载状态，选项资料变化会更新定制标签并保留焦点。 [批次](test/browser/business-boundaries.spec.mjs#L19) · [粘贴和标签](test/browser/business-boundaries.spec.mjs#L48) |
+| B03–B04、B14–B21 | FormItem 校验跟随新控件的实际提交。列表先准备新行再提交结构，销毁后撤销旧句柄，默认值写入后建立字段基线。订阅覆盖重入、异常隔离、空文件和查询次数。宿主 reset 同步应用配置默认值，原生 reset 在 `form-reset` 时可读完整结果。 [字段提交与 OTP](test/browser/business-boundaries.spec.mjs#L83) · [列表](test/browser/business-boundaries.spec.mjs#L107) · [订阅](test/browser/business-boundaries.spec.mjs#L151) · [重置](test/browser/business-boundaries.spec.mjs#L199) |
+| B05–B13 | 树加载复用未受影响的行，失败结果可重试。作废旧筛选会话并尊重已消费的 Escape。合并保留树形展开控件，汇总使用完整筛选结果，分页复用树索引。远程树的 `index` 是根记录绝对索引，点击事件的 `rowPath` 可定位后代。旧事件字段可继续用于构造 `HYTableChangeDetail`，完整字段使用 `HYTableChangeDetailWithFilterValues`。 [树加载](test/browser/business-boundaries.spec.mjs#L218) · [筛选](test/browser/business-boundaries.spec.mjs#L256) · [跨度与汇总](test/browser/business-boundaries.spec.mjs#L291) · [索引](test/browser/business-boundaries.spec.mjs#L314) · [类型契约](test/table-consumer-types.test.mjs#L6) |
+| B25–B28 | DatePicker 单选提交回焦，ISO 周的指针和键盘共享约束，日格渲染使用同一选中快照。Calendar 跳过禁用日期，短月保留最接近的日号。 [焦点与周](test/browser/business-boundaries.spec.mjs#L352) · [多选](test/browser/business-boundaries.spec.mjs#L370) · [Calendar](test/browser/business-boundaries.spec.mjs#L387) |
+| B29–B36 | Drawer 用同一栈协调焦点和视觉层级，Tab 遍历组合树。ColorPicker 随 fieldset 关闭，响应已打开面板的 RTL 与草稿错误语言。Transfer 刷新后保持选项焦点，空目标侧有焦点回退。皮肤相对颜色在实时预览作用域取样。 [Drawer](test/browser/business-boundaries.spec.mjs#L400) · [ColorPicker](test/browser/business-boundaries.spec.mjs#L436) · [Transfer](test/browser/business-boundaries.spec.mjs#L456) · [皮肤](test/browser/business-boundaries.spec.mjs#L472) |
+
+修复后的类型检查、构建、125 项 Node 测试、79 个 API 入口和 npm 制品检查通过。独立组件浏览器套件 449 项通过，含 18 个新增场景在 Chromium 与 WebKit 各跑一次。60 项 Web 适配器用例和 7 个 Pages 示例验证通过。
+
+### 摘要
+
+- **36 项发现，5 项 High、25 项 Medium、6 项 Low。** 五项高优先问题会丢失已录入数据、恢复已经清空的选项、阻止修正后的表单提交，或让过期列表句柄改写当前表单。
+- Select 使用同一个请求槽管理搜索与已分隔的批量录入。快速录入 `Alpha;Beta;` 只提交 `beta`。清空按钮也无法阻止仍在等待的批次重新写入 FormData。见 B01–B02。
+- 新控件的 `value-change` 与 FormItem 的监听白名单未对齐。InputTag 已更新值，旧服务端错误仍阻挡提交。动态表单列表还需要显式限制已销毁句柄。见 B03–B04。
+- Table 懒加载会卸载别行正在编辑的输入框。自定义筛选上下文可跨关闭和重开继续提交。树形列合并时，子分支的展开按钮可被覆盖。见 B05–B07。
+- Chromium 与 WebKit 对只读 Select 的原生粘贴行为存在差异。Drawer 在两个浏览器上均可把键盘焦点限制在关闭按钮，多个 Drawer 的视觉与键盘顺序也能分离。见 B22、B29–B30。
+- 本轮专题与皮肤测试 24 项通过，另用定向探针检查交错请求、失败分支、原生提交、真实键盘和浏览器差异。现有测试通过后仍出现表中问题。
+
+### 架构与审查范围
+
+独立 Web Components 按子路径发布，各自持有 Shadow DOM、交互状态和事件。新控件用 `HYEditableValue` 与 `HYValueField` 共享 ElementInternals 的提交与重置。`HYForm` 用真实 form 接管控件，`HYFormItem` 再决定哪些用户事件启动字段验证。控件本身的原生提交成功与 FormItem 接收变化是两层独立约定。ConfigProvider 通过组合树查找语言与消息，通过 CSS 继承传递主题尺寸和方向。 [原生字段基础](src/internal/editable-value.ts#L19) · [表单监听](src/form-item.ts#L52) · [作用域查找](src/internal/locale.ts#L35) · [ConfigProvider](src/config-provider.ts#L8)
+
+Table 同时计算筛选、树、分页和 DOM 行，DatePicker 同时管理值模式与面板导航。两者的重复工作分别集中在树遍历和逐日期单元格的选择判定。主生产源码静态扫描覆盖 114 个模块和 287 条运行时相对引用，未发现循环、断链或第三方运行时导入。近六个月 60 次提交，根入口改动 19 次。当前 Table 1,526 行、Select 782 行、DatePicker 633 行、Form 505 行。规模用于定位要验证的状态交界。 [表格数据派生](src/table.ts#L1359) · [日期面板](src/date-picker.ts#L350) · [发布边界](README.md#L19) · [Portable 协议](docs/portable-ui.md#L1)
+
+### 发现与缺失的回归
+
+High 用于已复现的数据丢失、非预期写入及表单阻断。Medium 用于功能、键盘、类型兼容性或可量化的性能问题。Low 用于局部兼容性、反馈与文档边界。S 表示局部修复，M 表示需要协调状态或生命周期。本节默认事实来自 Chromium 和 WebKit 的可重复探针，单浏览器、编译与静态确认的情况在各条注明。
+
+| 编号 | 类别 | 源码 | 严重度 | 工作量 | 现象 | 修复和回归建议 |
+| --- | --- | --- | --- | --- | --- | --- |
+| B01 · RESOLVED | Select 异步录入 | [select.ts:557](src/select.ts#L557) · [select.ts:571](src/select.ts#L571) · [select.ts:641](src/select.ts#L641) | High | M | 远程查询尚未完成时连续录入 `Alpha;`、`Beta;`，第一批的信号被取消，两批响应后 FormData 只有 `beta`。继续输入普通查询也复用同一取消入口。 | 分离搜索草稿和已录入批次的请求所有权，逐批按有效顺序合并。测试两批交错完成和批次中继续输入搜索。 |
+| B02 · RESOLVED | Select 清空语义 | [select.ts:175](src/select.ts#L175) · [select.ts:582](src/select.ts#L582) · [select.ts:605](src/select.ts#L605) | High | S | 有一个已选项时录入远程批次，在等待状态点击清空，数组先变空，随后两项被旧响应填回。两项请求信号均未取消。 | 清空时使批次失效并清除查询草稿。验证返回的键、FormData 及事件在迟到响应后仍保持清空结果。 |
+| B03 · RESOLVED | 表单提交与状态 | [form-item.ts:63](src/form-item.ts#L63) · [form-item.ts:203](src/form-item.ts#L203) · [editable-value.ts:64](src/internal/editable-value.ts#L64) | High | S | 给 InputTag 设服务端重复错误，键入新标签并按 Enter 后值已变化，旧错误仍让 `submit()` 返回 false。新控件的共享提交事件未进入 FormItem 白名单。 | 为新控件接入提交事件并避免原生输入和提交事件重复验证。测试标签添加和移除、颜色预设、Calendar 选择、Transfer 移动及旧错误失效。 |
+| B04 · RESOLVED | 动态列表所有权 | [form.ts:150](src/form.ts#L150) · [form.ts:169](src/form.ts#L169) · [form.ts:190](src/form.ts#L190) | High | M | 销毁列表后在同一容器创建新列表，旧句柄仍能调用 `add()` 把新列表的 Sam 换成 Stale，新句柄的 `keys` 却保持原样。先移除容器再销毁还会抛错。 | 行操作核验句柄所属的有效列表，容器断开时也能注销。补充重建后旧句柄的增删改、reset 和重复 dispose。 |
+| B05 · RESOLVED | Table 编辑草稿 | [table.ts:931](src/table.ts#L931) · [table.ts:1244](src/table.ts#L1244) | High | M | 等待一个分支加载时编辑另一行，响应完成会卸载输入框，焦点消失，草稿从 `local draft` 恢复成 `saved`。 | 对加载完成做按稳定行键的增量更新，复用未受影响的行。测试有选区和未提交草稿时加载成功及失败。 |
+| B06 · RESOLVED | Table 筛选会话 | [table.ts:844](src/table.ts#L844) · [table.ts:856](src/table.ts#L856) · [table.ts:898](src/table.ts#L898) | Medium | M | 关闭自定义筛选器再重开，两次拿到相同 context。旧会话的延迟任务可写入 `Apple`、提交并关闭新弹层。 | 每次打开创建有身份的草稿会话，关闭后使其失效。测试取消后迟到的异步提交与重开后的新输入。 |
+| B07 · RESOLVED | Table 树形列合并 | [table.ts:1075](src/table.ts#L1075) · [table.ts:1164](src/table.ts#L1164) | Medium | M | 在树形首列跨两行合并，子行只剩数值列。子分支的展开控件与首列一起被跳过，孙节点无法从界面进入。 | 给树形控制留独立位置，或裁掉会覆盖可展开行的跨度。测试首列 rowspan、嵌套分支与按需加载组合。 |
+| B08 · RESOLVED | Table 汇总契约 | [table.ts:957](src/table.ts#L957) · [table.ts:965](src/table.ts#L965) · [table.ts:1427](src/table.ts#L1427) · [README.md:1355](README.md#L1355) | Medium | M | 相同数据和筛选条件下，父记录为 1、子记录为 9，折叠时汇总为 1，展开后变成 10。文档将汇总口径描述为筛选后的全量记录。 | 分开计算命中的全量记录与可见分页行。测试相同数据下改变展开状态和分页后的汇总。 |
+| B09 · RESOLVED | Table 远程索引 | [table.ts:1359](src/table.ts#L1359) · [table.ts:1403](src/table.ts#L1403) · [README.md:965](README.md#L965) | Medium | M | 远程每页两条根记录。第一页加入两个后代后产生索引 `0,1,2,3`，第二页根记录再次得到 `2,3`。同一页后续根的原始索引也会向后偏移。 | 为远程行分别定义服务器根索引和后代路径。补充跨页的行点击和渲染回调契约，标明稳定身份使用 `rowKey`。 |
+| B10 · RESOLVED | Table 懒加载响应 | [table.ts:1217](src/table.ts#L1217) · [table.ts:1235](src/table.ts#L1235) | Medium | S | loader resolve 一个错误对象时被当作成功的空数组。展开键仍在，展开按钮消失，未发出 `tree-load-error`。 | 在入缓存前验证响应，错误进入失败和重试路径。分别测试空数组、拒绝和畸形响应。 |
+| B11 · RESOLVED | Table 嵌套弹层 | [table.ts:895](src/table.ts#L895) | Medium | S | 自定义输入先对 Escape 调用 `preventDefault()`，表格仍关闭筛选器并丢弃草稿。 | 上层响应 Escape 前检查事件消费状态。测试第一次关闭内部候选，第二次才关闭外层筛选。 |
+| B12 · RESOLVED | Table 树遍历性能 | [table.ts:430](src/table.ts#L430) · [table.ts:1403](src/table.ts#L1403) · [table.ts:1504](src/table.ts#L1504) | Medium | M | Chromium 中 100 个根节点各有 100 个折叠子节点，一次排序或翻页调用 `rowKey` 30,420 次。单独读 `total` 调用 20,200 次。 | 为同一数据和懒加载版本构建一次树索引，复用总数和派生视图。用回调次数约束折叠大树的普通分页成本。 |
+| B13 · RESOLVED | Table 类型兼容性 | [table.ts:63](src/table.ts#L63) · [table.ts:73](src/table.ts#L73) | Medium | S | 独立 TypeScript 消费夹具用旧字段构造已注解的 `HYTableChangeDetail`，报 TS2741 缺少 `filterValues`。订阅真实事件的读取方可以接收额外字段。 | 让基线 detail 支持旧对象形状，另提供包含完整字段的窄类型，或明确作为主版本契约变更。加入前后消费方声明编译。 |
+| B14 · RESOLVED | 动态列表初始状态 | [form.ts:147](src/form.ts#L147) · [form.ts:162](src/form.ts#L162) · [form-item.ts:56](src/form-item.ts#L56) | Medium | S | 带默认值的新行和 reset 重建行在任何编辑前就为 `dirty=true`。FormItem 连接时记下空值，接着才收到默认值。 | 在默认值应用后只对新行或重置行建立基线。测试新增、移动、编辑后重排和重置各自的 dirty 和 touched。 |
+| B15 · RESOLVED | 动态列表异常 | [form.ts:150](src/form.ts#L150) · [form.ts:169](src/form.ts#L169) · [form.ts:247](src/form.ts#L247) | Medium | M | render 抛错时，`add()` 已写入新 key。下一次正常新增后，先前失败的行意外复活且没有默认值。 | 在提交行和 key 前完成渲染，失败时保留原状态。回归需检查 keys、DOM、FormData 与依赖验证一致。 |
+| B16 · RESOLVED | Form 订阅重入 | [form.ts:116](src/form.ts#L116) · [form.ts:301](src/form.ts#L301) | Medium | S | 初次监听回调内用 `setFieldValue()` 写原生输入。监听在回调返回后才注册，记录只有旧值，同字段的新值没有后续通知。 | 先注册并建立快照，再调用立即通知。处理首次回调异常并测试立即通知中更新同一字段。 |
+| B17 · RESOLVED | Form 通知隔离 | [form.ts:371](src/form.ts#L371) · [form.ts:379](src/form.ts#L379) | Medium | S | 同批两个字段变化，第一个监听器抛错，第二个监听器没收到新值，尽管 FormData 已更新。 | 按订阅人隔离通知异常并统一报告。测试同批其他订阅继续执行及后续批次仍可用。 |
+| B18 · RESOLVED | Form 订阅性能 | [form.ts:364](src/form.ts#L364) · [form.ts:371](src/form.ts#L371) · [form.ts:389](src/form.ts#L389) | Medium | M | 同一个表单有 200 个字段和订阅，一次编辑触发 201 次 `querySelectorAll('hy-form-item')`。两浏览器计数相同。 | 每批建立一次字段索引，复用精确路径和归一化路径解析。新增大表单单字段变更的查询次数断言。 |
+| B19 · RESOLVED | OTP 键盘提交 | [form.ts:498](src/form.ts#L498) · [input-otp.ts:25](src/input-otp.ts#L25) | Medium | S | 填满验证码后按真实 Enter，有可用提交按钮的 `hy-form` 仍发出 0 次 `form-submit`。现有键盘代理仅识别 `hy-input`。 | 扩展明确支持隐式提交的单行控件，保留 InputTag 等已消费 Enter 的优先权。测试完整、未完成、IME 和禁用状态。 |
+| B20 · RESOLVED | Form 重置时序 | [form.ts:480](src/form.ts#L480) · [README.md:1375](README.md#L1375) | Low | S | 调用原生 `reset()` 后立即读 FormData，拿到原生初始空值。微任务及 `form-reset` 后才看到配置的默认值。原有测试只等待最终值。 | 明确配置默认值的生效时点和读值入口。若宿主 `reset()` 要承诺同步结果，补同一调用栈断言和取消 reset 用例。 |
+| B21 · RESOLVED | Form 文件订阅 | [form.ts:364](src/form.ts#L364) · [form-control.ts:36](src/internal/form-control.ts#L36) | Low | S | 空 file 输入在构建 FormData 时生成新的无名零字节 File。编辑无关文本字段也触发该文件字段订阅。 | 对同一空文件表示做稳定比较，保留真实用户文件的身份及变化检测。补空值、选取、清除和无关字段编辑。 |
+| B22 · RESOLVED | Select 浏览器粘贴 | [select.ts:187](src/select.ts#L187) · [select.ts:395](src/select.ts#L395) | Medium | S | `multiple virtual` 且未启用搜索时，内部 input 为只读。Chromium 真实 Ctrl+V 仍派发可信 paste 并选择两项，WebKit 对同个只读输入未派发事件，值为空。普通输入在两个浏览器都能贴同一剪贴板。 | 粘贴入口显式检查可编辑性，复用输入能力判定。测试真正的键盘粘贴、只读及正常批量录入。 |
+| B23 · RESOLVED | TreeSelect 选项加载 | [tree-select.ts:207](src/tree-select.ts#L207) · [tree-select.ts:272](src/tree-select.ts#L272) · [tree-select.ts:346](src/tree-select.ts#L346) | Medium | S | `loading=true` 时选项树为空，普通选择拒绝操作，粘贴仍从旧选项写入两个值。 | 批量入口与普通选择使用同一可用条件。测试 loading、已禁用祖先和结束加载后的重试。 |
+| B24 · RESOLVED | 选中标签渲染 | [select.ts:411](src/select.ts#L411) · [tree-select.ts:181](src/tree-select.ts#L181) | Medium | S | TreeSelect 已选项同 key 同 label，从启用变成禁用后，定制标签仍显示 `A:false`。两组件的标签复用键只跟踪值、显示文本与折叠上限，回调却拿到完整选项。 | 更新已选选项资料时精准刷新对应标签并保留移除按钮焦点。测试 disabled 和 Select group 变化。 |
+| B25 · RESOLVED | DatePicker 选择后焦点 | [date-picker.ts:454](src/date-picker.ts#L454) · [date-picker.ts:615](src/date-picker.ts#L615) | Medium | S | 用方向键打开季度面板，移动至 Q2 后按 Enter，值正确提交为 `2026-Q2`，焦点跌到 `BODY`。范围选择有独立的回焦路径。 | 单选提交和清除移除有焦点节点时恢复触发器。补 week、quarter、普通日期的全键盘打开、提交及下一次 Tab。 |
+| B26 · RESOLVED | DatePicker ISO 周边界 | [date-picker.ts:289](src/date-picker.ts#L289) · [date-picker.ts:423](src/date-picker.ts#L423) · [date-picker.ts:556](src/date-picker.ts#L556) | Medium | S | `min=2021-01-01`、`max=2021-01-03`、选中 `2020-W53` 时，12 月 29 日按周期重叠规则可点击，键盘从 12 月 28 日按右键却留在原处。 | 键盘和指针共用同一周期可用规则。测试 ISO 跨年、周内仅有部分日期在约束内，以及 RTL 下的方向键。 |
+| B27 · RESOLVED | DatePicker 多选性能 | [date-picker.ts:235](src/date-picker.ts#L235) · [date-picker.ts:251](src/date-picker.ts#L251) · [date-picker.ts:422](src/date-picker.ts#L422) | Medium | M | 预选 80 个日期时，打开一次日网格触发 `disabledDate` 3,723 次。每个单元格重复读取、解析、验证全部已选值。 | 每次渲染准备一次选中集合，网格用集合判断。测试跨月多选与约束切换，按调用次数区分网格开销和选中项开销。 |
+| B28 · RESOLVED | Calendar 键盘导航 | [calendar.ts:77](src/calendar.ts#L77) · [calendar.ts:88](src/calendar.ts#L88) | Medium | S | 禁用 4 月 16 日后，4 月 15 日按右键跳回 4 月 1 日。4 月 15 日按 PageDown 则跳到 5 月 1 日。 | 沿当前导航方向寻找可用日期，翻月保留日号并在短月裁剪。覆盖禁用日期、跨月和同一日期的 roving tabindex。 |
+| B29 · RESOLVED | Drawer 可达性 | [drawer.ts:11](src/drawer.ts#L11) · [drawer.ts:403](src/drawer.ts#L403) | Medium | M | 有遮罩且内容只有 `hy-input` 时，从关闭按钮按 Tab 会反复回到关闭按钮。焦点集合忽略未给宿主 tabindex 的自定义控件及其 Shadow DOM。 | 按组合树查找可聚焦入口及真实活动节点。补正反 Tab、禁用字段和打开嵌套 ColorPicker 的键盘测试。 |
+| B30 · RESOLVED | Drawer 层级与焦点 | [drawer.ts:22](src/drawer.ts#L22) · [drawer.ts:364](src/drawer.ts#L364) · [drawer.ts:376](src/drawer.ts#L376) | Medium | M | 逆 DOM 顺序打开两个 Drawer 后，指针命中 DOM 后者，焦点和 Escape 归最新打开者。程序关闭后台 Drawer 又会把焦点送到前台遮罩后的外部触发器。 | 使用同一顺序决定视觉层、指针、Escape 和焦点恢复。测试正逆序、关闭非顶部层、重开与无蒙层组合。 |
+| B31 · RESOLVED | ColorPicker fieldset 生命周期 | [color-picker.ts:106](src/color-picker.ts#L106) · [color-picker.ts:172](src/color-picker.ts#L172) · [editable-value.ts:59](src/internal/editable-value.ts#L59) | Medium | S | 选色器打开后禁用父 fieldset，弹层隐藏但 `open` 属性保留。恢复 fieldset 时弹层自行重开。直接禁用控件走关闭属性路径。 | fieldset 禁用复用关闭与草稿清理，移除禁用时保持闭合。测试 popup、有效性和 FormData。 |
+| B32 · RESOLVED | RTL 动态定位 | [config-provider.ts:38](src/config-provider.ts#L38) · [anchored-popup.ts:27](src/internal/anchored-popup.ts#L27) · [anchored-popup.ts:64](src/internal/anchored-popup.ts#L64) | Low | M | WebKit 中已打开的 ColorPicker 从 LTR 改 RTL 后，面板仍在原横坐标约 450。关闭重开才移到约 290。锚点大小和位置未变。 | 给已开的共享弹层一个作用域方向刷新入口。定向测试打开后动态切换、关闭后无观察器残留。 |
+| B33 · RESOLVED | ColorPicker 校验语言 | [color-picker.ts:128](src/color-picker.ts#L128) · [color-picker.ts:165](src/color-picker.ts#L165) | Low | S | 输入无效颜色时从中文切到英文，触发器文案已更新，校验消息保留中文。草稿保存的是预先翻译的字符串。 | 保存草稿错误状态，在渲染或同步有效性时获取当前消息。测试带无效草稿切换语言与消息覆盖。 |
+| B34 · RESOLVED | Transfer 语言刷新焦点 | [editable-value.ts:52](src/internal/editable-value.ts#L52) · [transfer.ts:126](src/transfer.ts#L126) · [transfer.ts:152](src/transfer.ts#L152) | Medium | M | 正在聚焦某个选项复选框时切换 Provider 的 locale，列表全量替换，焦点落到 `BODY`。 | 按选项键复用复选框或恢复同项焦点，文本和状态可单独更新。测试两侧勾选时改变语言和渲染器。 |
+| B35 · RESOLVED | Transfer 搜索后焦点 | [transfer.ts:103](src/transfer.ts#L103) · [transfer.ts:113](src/transfer.ts#L113) | Low | S | 对侧搜索遮住全部移入项时仍可完成移动，Chromium 停在已禁用移动按钮，WebKit 则失焦到 `BODY`。 | 无可聚焦目标行时把焦点交给对侧搜索或列表。补两侧均有过滤及最后一项被移走的用例。 |
+| B36 · RESOLVED | 皮肤相对颜色预览 | [theme-editor.js:38](examples/theme-editor.js#L38) · [theme-editor.js:125](examples/theme-editor.js#L125) · [theme-editor.js:191](examples/theme-editor.js#L191) | Low | S | WebKit 中输入合法的 `currentColor`，预览计算为 `rgb(51, 36, 30)`，选色器的色样却是黑色。用于取样的 canvas 不在预览的 CSS 上下文中。 | 在实时预览的样式作用域解析相对颜色，或明确限制可由色样表达的格式。加入 CSS 上下文颜色与 alpha 保持测试。 |
+
+### 优先处理的五组问题
+
+1. **B01–B02 · 批量录入的生命周期。** 给已分隔并发出的批次独立控制器。普通搜索继续按输入版本取消，清空、重置、禁用等权威操作同时清理批次。结案条件是实际 FormData、事件顺序与可见标签一致。
+2. **B03 · 新控件接入 FormItem。** 共享一个明确的组件提交语义，避免输入草稿清除服务端错误。锁定用户改值、同值操作与旧错误保留的组合。
+3. **B04、B14–B15 · 动态列表提交。** 在行视图和默认值都准备好后提交 keys。旧 handle 的访问限制放在每条操作入口，重置保留明确的默认值基线。
+4. **B05–B07 · Table 的局部状态。** 将请求完成与整表 DOM 重建解耦，自定义筛选的异步结果只提交到当前会话，树形展开控件在支持的跨度组合里持续可达。
+5. **B22、B25–B26、B29–B30 · 原生键盘契约。** 直接以物理键盘操作验证只读、提交回焦、周期约束和多个遮罩层，覆盖 Chromium 与 WebKit。
+
+### 快速修复
+
+- [x] B02 清空使远程录入批次失效。
+- [x] B03 扩展新控件提交事件的 FormItem 覆盖。
+- [x] B10 拒绝畸形懒加载响应并保留重试。
+- [x] B11 尊重自定义筛选器消费的 Escape。
+- [x] B16 先登记订阅再执行首次回调。
+- [x] B19 补足 OTP 真实 Enter 提交。
+- [x] B22 显式拒绝不可编辑搜索框粘贴。
+- [x] B25 单次日期选择后恢复触发器焦点。
+- [x] B31 fieldset 禁用时关闭弹层。
+
+### 回归覆盖建议
+
+| 路径 | 当前用例 | 缺口 |
+| --- | --- | --- |
+| 搜索、标签与表单 | [成功、失败和禁用项](test/browser/business-controls.spec.mjs#L170) · [原生提交及重置](test/browser/business-controls.spec.mjs#L19) | 两批交错、清空时网络等待、真实只读粘贴、loading TreeSelect、同标签更新资料、新控件清除服务端错误。 |
+| Table 状态组合 | [筛选和跨度](test/browser/business-controls.spec.mjs#L52) · [过期树请求](test/browser/business-controls.spec.mjs#L97) | 延迟筛选上下文、树控件被覆盖、加载期间编辑、汇总口径、跨页索引及运行时坏数据。 |
+| Form 事务与可访问性 | [动态行顺序和整表重置](test/browser/business-controls.spec.mjs#L123) | renderer 抛错后恢复、过期句柄、订阅首次重入和单监听器失败、文件字段、真实 OTP Enter。 |
+| 时间与弹层 | [规范值及双面板](test/browser/business-controls.spec.mjs#L198) · [抽屉与嵌套 Escape](test/browser/business-controls.spec.mjs#L228) | 周边界与方向键、单选提交回焦、Calendar 禁用日、叠层逆序、组合树 Tab、fieldset 中的打开状态。 |
+| 主题、包与浏览器 | [ConfigProvider](test/browser/business-controls.spec.mjs#L156) · [皮肤选色](test/browser/gallery-theme-editor.spec.mjs#L124) · [包检查](scripts/verify-package.mjs#L32) | 已打开弹层切换方向和语言、相对颜色、两种 npm JSON 形状的直接单测，以及公开类型的旧消费者编译。当前主组件 WebKit 筛选包含业务组件套件，皮肤嵌套弹层套件仅列入 Chromium。 [浏览器配置](playwright.config.mjs#L5) |
+
+### 看起来可疑但当前设计合理
+
+- 开启跨度时使用整页真实表体，浏览器可以按连续行和列计算 rowspan。该组合及降级路径已写入契约。B07 针对树形控制的可达性。 [渲染选择](src/table.ts#L515) · [文档](README.md#L1365)
+- Transfer 和 InputTag 以同名的多个原生 FormData 条目表示数组，OTP 用字符串保存前导零。独立组件测试验证了这一机制和原生重置。 [共享提交](src/internal/editable-value.ts#L74) · [用例](test/browser/business-controls.spec.mjs#L19)
+- ISO 周使用 UTC 计算周次以避开夏令时天长变化。DateTime 保持墙上时间值的提交约定。本轮 B26 涉及键盘边界判定。 [ISO 周计算](src/internal/date-grid.ts#L28) · [墙上时间](README.md#L1394)
+- 关闭或替换数据后使懒加载响应失效已有回归，审查中的 B05 来自仍属当前数据的合法响应。 [请求所有权用例](test/browser/business-controls.spec.mjs#L97)
+- npm pack 结果同时接受数组和以包名索引的对象，包文件清单及离线消费检查通过。把两种形状直接写成测试可减少对本机 npm 版本的依赖。 [结果解析](scripts/npm-pack-result.mjs#L1) · [离线消费](test/portable/package.test.mjs#L16)
+
+### 待确认的公开契约
+
+- Calendar 将选中 ISO 日期与浏览月份独立存储。重置后值能恢复，浏览过的月份仍可保留，恢复的日期可能不在屏幕上。是否需要同时恢复浏览月份或提供独立的浏览重置选项？ [视图属性](src/calendar.ts#L55) · [原生重置](src/internal/editable-value.ts#L60)
+- 列表错误已明确纳入整表提交校验。`validateFields(['rows'])` 目前只处理 FormItem，列表错误对定向校验可见性需要约定。无事件的原生 property 写入也需要使用 `setFieldValue` 或发出事件才能可靠通知订阅者。 [定向校验](src/form.ts#L329) · [订阅来源](src/form.ts#L368)
+
+### 验证与范围限制
+
+- 本轮类型检查、构建、79 个入口的公开 API 检查和 123 项 Node 测试均通过。Node V8 记录到的产物行覆盖 21.21%，仅代表 Node 执行，未计入浏览器 DOM 交互。
+- 本轮专题 24 项全部通过，Chromium 15 项、WebKit 9 项。复跑 R02/R06/R08/R10/R15/R17/R18/R19，在两个浏览器各通过 8 项。表中的浏览器探针为与实现分开的临时验证，报告所列缺口待转为正式回归。
+- Firefox 和真机 Safari/iOS 未运行，尤其无法用桌面 WebKit 的录像确认系统验证码自动填充与触屏输入法行为。
+- 本地依赖没有安装 `knip`、`madge`、`depcheck` 或 `ast-grep`。使用 TypeScript AST、`rg`、包边界用例和实际浏览器探针。`npm audit` 连接 Registry 返回 `EACCES`，外部漏洞公告未核验。新增代码中的默认展示文字走 DOM 文本、属性或已解析颜色路径，未在本轮范围发现可证实的原始 HTML 透传。
+
+## 第三轮审查 · 26 项修复的边界复核
+
+审查日期 2026-12-05。本轮范围为 A01–A25 与 F29 的修复、相关公共 API，以及新增的浏览器和门禁用例。代码仍以 `44c9102` 为 Git 基线，前后多轮实现共处工作区。下表区分已复现的边界、明确源自本轮实现的行为，以及原有路径上仍未覆盖的风险。
+
+### 修复与回归覆盖
+
+| 编号 | 修复行为 | 回归测试 |
+| --- | --- | --- |
+| R01、R04、R05 | 服务端错误绑定到被拒绝的值，同值失焦及写入不会清除反馈。数字编辑取精度和区间的交集，严格步进共用网格生成和校验。 | [数字输入](test/browser/audit-boundary-regressions.spec.mjs#L8) |
+| R02、R17 | 切换 provider 会重发当前查询，过期响应不能提交原始键。显式设置的失败回退可以选择，新建仍要求查询成功。 | [Select](test/browser/audit-boundary-regressions.spec.mjs#L140) |
+| R03、R20 | 上传结果独立于自定义文件名渲染，渲染失败回退到文件名并通知应用。因文件移除而关闭预览时，焦点回到可用的上传按钮。 | [Upload](test/browser/audit-boundary-regressions.spec.mjs#L202) |
+| R06–R08 | 直接、失焦、变更和依赖校验使用同一作用域，依赖更新使旧校验失效。定向操作优先识别精确原生字段名。 | [Form](test/browser/audit-boundary-regressions.spec.mjs#L72) |
+| R09、R10、R19 | 分步确认采用手输端点，月份和年份网格可通过键盘聚焦与导航，DateTime 按日期投影标记起止日。 | [日期与时间](test/browser/audit-boundary-regressions.spec.mjs#L262) |
+| R11–R14 | 成功粘贴和删除在发出选择事件前重绘，筛选及键盘展开触发新可见分支，失败分支由显式展开重试，移动前按同一规则保留已勾选后代。 | [Tree](test/browser/audit-boundary-regressions.spec.mjs#L327) |
+| R15、R16 | 汇总更新单独刷新表尾。Tabs 异步批准时查看焦点是否仍属于发起状态，保留正在编辑的外部输入。 | [Table](test/browser/audit-boundary-regressions.spec.mjs#L421) · [Tabs](test/browser/audit-boundary-regressions.spec.mjs#L244) |
+| R18、R21 | 晚建 ShadowRoot 的宿主发出 `hy-locale-refresh` 注册新作用域，常规 slot 变化由相关 ShadowRoot 监听。 | [本地化](test/browser/audit-boundary-regressions.spec.mjs#L450) |
+| R22 | 快照从实际编译后的 JS 确认值导出，从声明解析并记录引用目标。隔离用例覆盖值导出改成 `export type` 和同名别名改指其他类型。 | [API 门禁](test/api-gate.test.mjs#L9) |
+
+修复验证使用同一份构建产物。123 项 Node 测试和 60 项 Web 适配器用例通过。组件浏览器全套的 394 项中，393 项直接通过；剩余的 WebKit 搜索回退用例超时后改为等待实际查询事件，随后在 Chromium 和 WebKit 分别通过。20 个新增浏览器用例覆盖此次行为变更。类型检查、73 个 API 入口、包体积和 7 个 Pages 示例均通过，发布压缩包实测 351,394 字节。
+
+### 摘要
+
+- 记录 **22 项发现**，含 **3 项 High、15 项 Medium、4 项 Low**。主要风险涉及服务端校验失效、提交非预期的选项键，以及上传成功后被误标为可重试。
+- InputNumber 值为 5，设置服务端错误后首次提交失败。只聚焦再失焦，字段仍为 `dirty=false`，相同值却能再次提交。见 R01。
+- Select 的旧搜索被取消后，换入的新 provider 调用次数为 0，直接按 Enter 仍可把查询文本写进 FormData。见 R02。
+- Upload 的传输实际成功后，名称渲染异常会把文件标为失败。重试再次发出传输。见 R03。
+- 表格滚动保留重叠窗口的编辑器，但刷新汇总仍会重建同一行。Tree 的筛选、键盘展开、成功粘贴和删除还存在状态与视图不同步。见 R11–R15。
+- F29 原先的本地类型收窄已受保护。值导出改为仅类型，以及同名导入改指另一个已入快照的类型，两种变更仍能通过门禁。见 R22。
+
+### 架构与审查范围
+
+独立 Web Components 将公开属性、Shadow DOM、原生表单状态和事件组合在同一组件中。Form 通过真实的 light DOM 表单获取提交快照，FormItem 管理校验和服务端错误。Table 和 Tree 有独立的可视窗口或树模型。此次复审重点是同一状态通过多条入口被修改时，数据、焦点、草稿和提交值能否一致。共享的本地化观察器需要覆盖组合树和插槽生命周期。 [Form](src/form.ts#L32) · [Table 行窗口](src/table.ts#L822) · [Tree 模型](src/tree-model.ts#L30) · [本地化订阅](src/internal/locale.ts#L60)
+
+无 DOM 的 Portable 协议与 Web 浏览器适配仍各自独立。公共类型门禁从 TypeScript 声明建立快照，覆盖根入口和组件子路径。近六个月共 60 次提交，根入口涉及 19 次、Tabs 12 次。复核时 Table 为 1,201 行、Tree 为 1,166 行、Select 为 684 行，新增专题浏览器用例文件为 529 行。状态衔接与测试组合比单纯文件大小更能解释本轮问题。 [Portable 约定](docs/portable-ui.md#L3) · [API 快照](scripts/api-surface.mjs#L54)
+
+### 发现与缺失的回归
+
+High 代表错误提交或重复外部副作用。Medium 代表可触发的功能、交互和兼容性错误。Low 代表局部表达、验证门禁缺口或可量化但尚无真实负载耗时的开销。S 为局部修复，M 为需要协调状态入口或生命周期。
+
+可以明确追溯到修复的变化包括 Tree 成功回调重扫失败分支（R13）、Select 搜索失败标志屏蔽应用回退（R17），以及文档级 slot 属性触发全部本地化订阅（R21）。R01 的无修改失焦和 R03 的上传异常仍走原有路径，是本轮复审补出的测试边界。
+
+| 编号 | 类别 | 源码 | 严重度 | 工作量 | 现象 | 修复和回归建议 |
+| --- | --- | --- | --- | --- | --- | --- |
+| R01 · RESOLVED | 提交与服务端错误 | [input-number.ts:60](src/input-number.ts#L60) · [input-number.ts:197](src/input-number.ts#L197) · [form-item.ts:186](src/form-item.ts#L186) | High | S | InputNumber 未编辑时失焦仍发出 `value-change`，FormItem 清除已有服务端错误。被拒绝的值 `5` 在 `dirty=false` 时从提交失败变成提交成功。现有测试仅覆盖有输入的失焦。 | 增加“第一次拒绝 → 单纯聚焦失焦 → 仍拒绝 → 实质编辑后才清除”的完整操作。把变更通知或服务端错误失效绑定到已提交的值确实变化。 |
+| R02 · RESOLVED | 异步查询与错误键 | [select.ts:274](src/select.ts#L274) · [select.ts:525](src/select.ts#L525) · [select.ts:644](src/select.ts#L644) | High | M | Chromium、WebKit 均复现。查询 `Canonical label` 时换 provider，旧查询被中止，替换 provider 仍调用 0 次，选项区一度显示旧列表。Enter 写入原始文本，而新数据源本会返回键 `42`。当前 A20 用例只覆盖同一个 provider 完成查询。 | 把可选择和可创建状态绑定到查询及 provider 的身份。更换 provider 后重新发出非空查询或清除查询。测试替换、迟到结果和 Enter 的先后顺序。 |
+| R03 · RESOLVED | Upload 传输与渲染错误 | [upload.ts:207](src/upload.ts#L207) · [upload.ts:261](src/upload.ts#L261) | High | M | 传输已返回成功响应 `uploaded`，`renderFile` 在 `done` 状态抛错，组件把文件标为可重试的 `error`。重试使传输次数从 1 变成 2。现有回归只验证进度更新的节点与焦点。 | 将自定义渲染及其异常与传输状态分离，使用默认文件名回退。测试成功响应、成功事件、最终状态和网络调用次数同时成立。 |
+| R04 · RESOLVED | InputNumber 约束交集 | [input-number.ts:69](src/input-number.ts#L69) · [input-number.ts:167](src/input-number.ts#L167) · [input-number.ts:212](src/input-number.ts#L212) | Medium | S | `precision=1, max=2.345` 时输入 3，失焦显示 `2.3`，内部值和 FormData 为 `2.345`，控件仍有效。先舍入再裁边会重新引入超精度值。 | 明确精度和上下界的交集并共享格式化结果。增加非对齐 min/max 在聚焦、失焦和提交时的一致性断言。 |
+| R05 · RESOLVED | InputNumber 严格步进 | [input-number.ts:173](src/input-number.ts#L173) · [input-number.ts:222](src/input-number.ts#L222) | Medium | M | `min=value=100000000, step=.01, step-strict` 时，点击加号生成 `100000000.01`，控件随即提示不符合步长。生成和校验使用浮点差除步长并以固定容差判断，放大了大原点上的舍入误差。 | 用共享十进制网格或尺度相关的比较生成和校验。测试大原点、小步长、正反方向以及最终有效性。 |
+| R06 · RESOLVED | FormItem 校验入口 | [form-item.ts:99](src/form-item.ts#L99) · [form-item.ts:186](src/form-item.ts#L186) · [form.ts:252](src/form.ts#L252) | Medium | M | 依赖触发的验证已按字段缩小范围，但 FormItem 自己的 `change` / `blur` 仍捕获整个表单。B 的校验等待时编辑无关 C，B 的错误消失。现有 A04 测试只从依赖字段 A 发起验证。 | 让同一表单内的单字段入口共享作用域。分别测直接调用、change、blur、依赖触发，并保留整表提交的并发保障。 |
+| R07 · RESOLVED | 动态依赖配置 | [form.ts:252](src/form.ts#L252) · [form.ts:283](src/form.ts#L283) · [form-item.ts:85](src/form-item.ts#L85) | Medium | S | 正在校验时将依赖从 A 改到 B，再改 B。旧 closure 只看 A，被视为仍有效且抑制新请求，最后显示依据过期 B 值得出的错误。 | 把当前依赖列表纳入校验版本。测试等待期间修改依赖声明和新依赖值，要求旧结果作废。 |
+| R08 · RESOLVED | 表单路径兼容性 | [form.ts:67](src/form.ts#L67) · [form.ts:194](src/form.ts#L194) · [form.ts:212](src/form.ts#L212) | Medium | S | 同时存在原生名 `line[0].qty` 和 `line.0.qty` 时，精确读取可以分别取值，`validateFields(['line[0].qty'])` 却执行了另一个字段的规则，`clearValidation` 清除两处错误。原用例只有一个原生名字。 | 为所有定向操作统一精确名优先的解析。测试两种原生名字同存时的读取、设错、清错、校验及 FormData。 |
+| R09 · RESOLVED | TimePicker 编辑确认 | [time-picker.ts:254](src/time-picker.ts#L254) · [time-picker.ts:277](src/time-picker.ts#L277) · [time-picker.ts:363](src/time-picker.ts#L363) | Medium | M | 在原值 08:15–09:45 的范围输入 07:30，按 “Set start time” 后会推进到结束端点，但起始编辑器恢复 08:15。已有用例只切换时间列，再走独立的 Apply。 | 给手输和列选择统一端点草稿，或明确两个确认入口的含义。测试手输后分别按 Apply、确认起点和确认终点。 |
+| R10 · RESOLVED | DatePicker 键盘操作 | [date-picker.ts:142](src/date-picker.ts#L142) · [date-picker.ts:374](src/date-picker.ts#L374) · [date-picker.ts:474](src/date-picker.ts#L474) | Medium | S | 月份或年份模式按 ArrowDown 打开后，焦点留在触发器。打开时只查找每日网格中的 `data-date`，期间按钮使用另一套标记。 | 给月份及年份网格各提供当前或首个可用期间的焦点入口。测试纯键盘打开、边界导航和提交。 |
+| R11 · RESOLVED | Tree 模型与 DOM | [tree.ts:607](src/tree.ts#L607) · [tree.ts:929](src/tree.ts#L929) · [tree.ts:1055](src/tree.ts#L1055) · [tree.ts:1081](src/tree.ts#L1081) | Medium | S | 成功粘贴后，`data` 已含 `a-copy`，两帧后 DOM 仍只有旧节点。删除后同样仍可看到已删除的 `c`。选择同步先消费树的可视脏标记，后续条件跳过重绘。原 A02 只测试拒绝粘贴与成功拖放。 | 结构写入后显式统一刷新，再更新选中和联动事件。测试成功粘贴和删除的数据、行与选中一致性。 |
+| R12 · RESOLVED | Tree 懒加载入口 | [tree.ts:238](src/tree.ts#L238) · [tree.ts:871](src/tree.ts#L871) · [tree.ts:1006](src/tree.ts#L1006) | Medium | M | 筛选时被隐藏的预展开懒分支在清空筛选后显示为展开，加载次数为 0。用 ArrowRight 展开含预展开懒子节点的父级，也能得到展开但无请求的子分支。现有 A12 只覆盖初始就可见。 | 统一处理从隐藏到可见的已展开分支，包括筛选清除、键盘与指针展开。确保每个新可见分支触发一次加载。 |
+| R13 · RESOLVED | Tree 重试生命周期 | [tree.ts:1006](src/tree.ts#L1006) · [tree.ts:1029](src/tree.ts#L1029) | Medium | S | 两个预展开分支并行请求，A 失败后 B 成功。B 成功会重扫所有展开分支，A 未经用户操作又调用 1 次，总数为 2。 | 跟踪每个分支已尝试状态。成功后只调度新进入的后代，失败重试由显式操作触发。测试交错完成、错误事件数和有限重试。 |
+| R14 · RESOLVED | Tree 勾选来源 | [tree.ts:308](src/tree.ts#L308) · [tree.ts:794](src/tree.ts#L794) · [tree-model.ts:367](src/tree-model.ts#L367) · [tree-model.ts:386](src/tree-model.ts#L386) | Medium | M | 赋值勾选父节点和鼠标勾选同一父节点时，移动前读到相同的勾选快照。将子节点移出后，赋值路径丢失子节点勾选，点击路径保留并使新父级半选。现有用例直接赋值勾选叶子。 | 统一勾选意图及已加载叶子的表示，明确移动后已选叶子的归属。相同数据分别经 API 和鼠标设置后执行相同拖放。 |
+| R15 · RESOLVED | 虚拟 Table 刷新边界 | [table.ts:408](src/table.ts#L408) · [table.ts:764](src/table.ts#L764) · [table.ts:778](src/table.ts#L778) | Medium | M | 持续编辑可见行时设置 `table.summary = { id: 20 }`，会清空窗口缓存，输入框断开、丢失焦点与草稿。A05 的滚动复现已通过，现有回归没覆盖数据行保持不变的汇总刷新。 | 将汇总和其他独立区域单独刷新。测试有焦点的自定义单元格和详情在汇总更新前后保持原节点。 |
+| R16 · RESOLVED | Tabs 异步焦点 | [tabs.ts:265](src/tabs.ts#L265) · [tabs.ts:356](src/tabs.ts#L356) · [tabs.ts:383](src/tabs.ts#L383) | Medium | S | WebKit 按 ArrowRight 发起待批准切换，用户移焦到组件外输入框，随后批准会把焦点抢回新标签。已有用例覆盖权威值更新、关闭和菜单留焦点。 | 批准后仍提交标签值。仅在焦点仍属于原发起区域时执行焦点迁移，并断言外部输入可持续接收按键。 |
+| R17 · RESOLVED | Select 搜索失败回退 | [select.ts:222](src/select.ts#L222) · [select.ts:341](src/select.ts#L341) · [select.ts:537](src/select.ts#L537) | Medium | S | Chromium、WebKit 中，provider 拒绝后，应用通过 `search-error` 回调设置缓存 options。属性能读到缓存键 `42`，列表仍为 0 项，Enter 不能选回退值。新失败标志仅在取消或再搜时清理。 | 为当前查询的显式应用回退定义恢复入口，保持阻止从失败结果随意创建。测试错误后应用提供回退，再到恢复正常 provider。 |
+| R18 · RESOLVED | 局部语言初始化顺序 | [locale.ts:60](src/internal/locale.ts#L60) · [locale.ts:83](src/internal/locale.ts#L83) | Medium | M | 分页器先连接，随后父组件添加开放 ShadowRoot 并分配到带中文设置的 slot。分配成功，标签却维持英文，ShadowRoot 内切换语言也不触发刷新。修改不相干的文档 slot 属性后才恢复。现有用例在挂载前先建好 ShadowRoot。 | 测试宿主晚升级或晚分配的接入顺序。为此类宿主提供可靠的刷新入口，或明确要求先建插槽作用域再连接子组件。 |
+| R19 · RESOLVED | DateTime 范围表达 | [date-picker.ts:351](src/date-picker.ts#L351) · [date-picker.ts:366](src/date-picker.ts#L366) | Low | S | 范围 12 月 4 日 09:00 到 6 日 09:45 的三个日期标记依次为 `false,true,true`。日网格用日期串直接比较有时间后缀的端点，遗漏首日。 | 比较统一的日期投影。覆盖单日 datetime、同日范围及跨日范围的 `aria-selected`。 |
+| R20 · RESOLVED | Upload 预览关闭焦点 | [upload.ts:234](src/upload.ts#L234) · [upload.ts:267](src/upload.ts#L267) · [image-viewer.ts:75](src/internal/image-viewer.ts#L75) | Low | S | WebKit 聚焦缩略图并打开预览，删除正在预览的文件后弹窗正确关闭，但焦点落到 `BODY`。旧触发器已先删除，viewer 无可用回退。 | 从当前文件预览删除后移焦到相邻缩略图或上传按钮。现有 A24 测试可追加打开前及关闭后的焦点断言。 |
+| R21 · RESOLVED | 本地化观察开销 | [locale.ts:65](src/internal/locale.ts#L65) · [locale.ts:89](src/internal/locale.ts#L89) | Low | S | Chromium、WebKit 的固定夹具中，300 个分页器挂载后，给无关的普通 div 修改一次 `slot`，300 个分页器都重新读取语言作用域，各 1 次。文档级属性观察新增了普通布局赋值的全量广播。 | 区分真实相关的插槽分配与文档无关变更。用多个互不相关的作用域验证更新通知范围。 |
+| R22 · RESOLVED | 发布 API 门禁 | [api-surface.mjs:80](scripts/api-surface.mjs#L80) · [api-surface.mjs:108](scripts/api-surface.mjs#L108) · [api-gate.test.mjs:9](test/api-gate.test.mjs#L9) | Low | M | 原本地别名收窄已可捕获。隔离副本把类改为 `export type` 后仍匹配 73 个入口。另一隔离夹具改变同名导入的解析目标，两种类型都已入快照，门禁通过，消费代码却报 TS2345。两者都属于门禁盲区。 | 记录每个导出的类型和值可用性，以及每条签名解析到的引用目标，增加这两种消费端测试。 |
+
+### 优先处理的五项
+
+1. **R01 · 阻止无修改重提被拒绝的值。** 先锁定同值聚焦失焦与服务端错误的用例，再决定由数字框减少无效提交事件，还是由 FormItem 按值决定错误失效。
+2. **R02 · 给 Select 查询明确的所有者。** 用查询版本关联 provider、可选结果和 Enter。替换数据源时启动新查询，晚到结果只作用于自己的版本。
+3. **R03 · 分离上传成功和名称渲染。** 容错范围限定在视图更新，传输成功后保持成功响应和状态。测试渲染异常、成功事件和显式重试次数。
+4. **R06/R07 · 统一字段校验及其版本。** 校验快照跟踪字段身份、字段值和依赖集合。FormItem 直接触发与表单依赖触发复用它，整表提交继续捕获整表。
+5. **R11–R13 · 统一树结构与可见性事件。** 成功结构写入只刷新一次。新可见懒分支按分支状态进入调度，失败分支等明确的重试操作。补充分支隐藏、成功编辑和并行请求的组合测试。
+
+### 快速修复
+
+- [x] R01 聚焦与失焦且值不变时保留服务端反馈。
+- [x] R08 统一定向路径的精确匹配规则。
+- [x] R10 打开月年面板时聚焦当前或首个可用期间。
+- [x] R11 成功粘贴和删除后显式刷新树视图。
+- [x] R16 异步批准时按当前焦点归属决定是否迁移。
+- [x] R17 让明确提供的搜索回退结果可选择。
+
+### 看起来可疑但当前设计合理
+
+- 整表提交继续校验整个快照符合事务边界。现场问题只在字段级验证共用了过宽的快照。 [整表快照](src/form.ts#L239) · [字段快照](src/form.ts#L252)
+- Form 的行重排将当前有焦点的行留在原处并移动兄弟节点。这是缺少 `moveBefore` 时保留自定义控件和焦点的有效回退，测试确实禁用了该接口。 [表单实现](src/form.ts#L119) · [强制回退用例](test/browser/audit-advanced-regressions.spec.mjs#L84)
+- 虚拟滚动只同步可见行，并缓存当前数据视图的可选键。已复测滚动仍保留编辑器且谓词调用为 0，汇总刷新单独列为 R15。 [窗口用例](test/browser/audit-advanced-regressions.spec.mjs#L189)
+- DateTime 使用 UTC 字段承载本地墙上时分，夏令时跳变的展示和提交现已一致。报告把它作为明确的公开约定，区间首日标记是独立缺口。 [墙上时间](README.md#L1373) · [时区用例](test/browser/audit-advanced-regressions.spec.mjs#L360)
+- 原生折叠标签与分组固定表头原本的复现在当前实现已通过。保留稳定的详情节点及同轴固定偏移即可。 [固定表头测试](test/browser/audit-advanced-regressions.spec.mjs#L234) · [折叠标签测试](test/browser/audit-advanced-regressions.spec.mjs#L268)
+
+### 公开行为约定
+
+- DateTime 单值事件继续使用原先记录的墙上时间约定。消费者从 `detail.value` 或 `detail.date` 的 UTC 字段读取选择值。 [日期时间约定](README.md#L1373)
+- 普通数字编辑在配置的精度和上下界内取值，交集为空时标记无效。严格步进使用步点的实际精度。 [数字输入约定](README.md#L1384)
+- Open ShadowRoot 晚创建时，在插槽就绪后从宿主发出 `hy-locale-refresh`，使后代注册新作用域。 [本地化约定](README.md#L1391)
+
+### 回归验证
+
+- 类型检查和构建通过。Node 套件 123 项通过，API 当前基线匹配 73 个入口。新增专题浏览器回归共 42 项通过，Chromium 和 WebKit 各 21 项。
+- Node 覆盖采样中 123 项全部通过，记录到的产物行覆盖为 21.97%。此数字只涵盖 Node 进程，未合并浏览器 DOM 交互覆盖。TypeScript 静态相对引用扫描涉及 105 个模块、356 条边，未见循环，运行时依赖声明为空。
+- 定向探针使用本地构建。R01–R03、R17–R18 和 R21 已在 Chromium、WebKit 分别复现。其他字段和 Tree / Table 边界主要使用 Chromium，Tabs、Upload 焦点使用 WebKit。门禁缺口在隔离副本中验证。
+- `npm audit` 向 registry 查询时返回 `EACCES`。本地没有安装 `knip`、`madge`、`depcheck` 或 `ast-grep`，未据此推断在线依赖公告或全量死导出结论。
+
+## 第二轮审查 · 进阶组件
+
+审查日期 2026-12-05。核对 `44c9102` 基线之上的进阶组件变更、示例和相关 API 门禁。发现表保留审查时的源码位置，修复表链接到当前回归测试。High 涉及错误提交或关键数据加载被阻断，Medium 涉及功能、兼容性、可访问性或高频性能，Low 涉及局部界面和发布检查。S 为局部改动，M 为需要统一多个状态入口或补组合回归的改动。
+
+第三轮补充发现的相关边界及对应回归见上方修复表。
+
+### 修复与回归覆盖
+
+| 编号 | 修复行为 | 回归测试 |
+| --- | --- | --- |
+| A01、A10 | 数字编辑立即同步符合精度的提交值，外部赋值同步替换编辑草稿，严格步进在可达点停止。 | [数字输入](test/browser/audit-advanced-regressions.spec.mjs#L8) |
+| A02、A11–A13 | 未加载分支拒绝子项写入，展开时可正常加载。数据移动刷新半选状态，并保留独立展开按钮的原生键盘操作。 | [Tree](test/browser/audit-advanced-regressions.spec.mjs#L117) |
+| A03、A07、A25 | 权威状态写入取消待定切换，关闭和后继选择一起生效，溢出菜单将已选项滚入视窗。示例可直接打开菜单。 | [Tabs](test/browser/audit-advanced-regressions.spec.mjs#L401) |
+| A04、A08、A09 | 依赖校验按字段及其依赖判断结果有效性，括号和数组路径统一查询。同 key 行重排保留当前编辑器。 | [Form](test/browser/audit-advanced-regressions.spec.mjs#L42) |
+| A05、A14–A16 | 虚拟窗口内复用单元格和详情编辑器，滚动复用当前可选行缓存。固定分组头跟随列偏移，多列排序提供方向和顺序描述。 | [Table](test/browser/audit-advanced-regressions.spec.mjs#L189) |
+| A06、A20–A22 | 创建模式筛选本地项，异步搜索完成后优先匹配现有值或唯一同名项。标签折叠保留焦点，组合祖先及 slot 变动触发语言同步。 | [Select 和本地化](test/browser/audit-advanced-regressions.spec.mjs#L268) |
+| A17–A19 | 日期导航按整个视图区间校验，DateTime 展示、事件及表单值保留相同墙上时间。TimePicker 列交互保留手输端点。 | [日期和时间](test/browser/audit-advanced-regressions.spec.mjs#L335) |
+| A23、A24 | 上传进度保留同一个自定义操作节点，预览按当前文件 UID 跟踪更新和关闭。 | [Upload](test/browser/audit-advanced-regressions.spec.mjs#L488) |
+| F29 | 公共声明快照沿类型引用记录间接签名。隔离的类型收窄复现现在被门禁拒绝。 | [API 门禁](test/api-gate.test.mjs#L9) |
+
+修复后，123 项 Node 测试和 414 项浏览器用例全部通过。浏览器结果包括独立组件 354 项和 Web 适配器 60 项，21 个新增回归用例分别在 Chromium 和 WebKit 运行。类型检查、73 个 API 入口和 7 个 Pages 示例通过。发布包实测为 348,901 字节，按实测容量更新基线，压缩包体积余量为 3,000 字节。
+
+### 摘要
+
+- **25 项新发现及 1 项首轮残留**，合计 **2 项 High、21 项 Medium、3 项 Low**。
+- **InputNumber 的编辑和提交读到不同的值。** `precision=1` 时，输入中的 `2.345` 可以提交，失焦后才变成 `2.3`。程序写入的值也会被仍在焦点内的旧草稿覆盖。见 A01。
+- **Tree 可永久跳过一个分支的远端加载。** 将节点拖入未加载分支后，展开该分支的加载回调调用次数为 0。粘贴走同一类本地写入路径。见 A02。
+- **组合操作暴露状态同步问题。** Tabs 的异步切换可以覆盖应用刚设定的标签。表单改动无关字段会使进行中的依赖校验被丢弃。虚拟表格滚动时会重建还在视窗内的编辑器。见 A03–A05。
+- **浏览器交互与本地化仍有缺口。** Chromium 和 WebKit 均出现 Select 创建模式键盘选错值，以及 slotted 分页器语言切换后仍保留旧文案。以纽约时区验证 DateTime 时，界面显示的时间和实际提交相差一小时。见 A06、A18、A22。
+
+### 架构与审查范围
+
+独立 Web Components 管理各自的 Shadow DOM、事件、焦点及表单值，通过 [根入口](src/index.ts#L1) 或组件子路径显式注册。Form 的原生表单所有权、选择器的提交值和日期校验应在同一个用户操作边界上保持一致。Tree 的树模型维护结构及可视行缓存，Table 的视图快照驱动行窗口和选择状态。跨组件共用代码集中于 [共享表单状态](src/internal/form-control.ts#L1)、[标签折叠](src/internal/tag-overflow.ts#L1)、[范围值](src/internal/picker-range.ts#L1) 和 [本地化](src/internal/locale.ts#L27)。
+
+Portable 仍由无 DOM 的 [节点协议](docs/portable-ui.md#L3) 定义，Web 适配层负责浏览器焦点与事件。进阶组件主要从独立入口提供，发布检查覆盖 [公共声明](scripts/api-surface.mjs#L30)、包文件清单和 [部署产物](scripts/verify-pages.mjs#L49)。过去六个月的 60 次提交中，`src/index.ts` 涉及 19 次，`src/tabs.ts` 涉及 12 次。本轮工作区内 Table 增至 1,172 行，Tree 增至 1,123 行，Select 增至 650 行。审查重点放在这些模块频繁运行的状态转换及 DOM 更新路径。
+
+### 发现
+
+| 编号 | 类别 | 位置 | 严重度 | 工作量 | 现象与影响 | 建议 |
+| --- | --- | --- | --- | --- | --- | --- |
+| A01 · RESOLVED | 表单值一致性 | [input-number.ts:63](src/input-number.ts#L63) · [input-number.ts:149](src/input-number.ts#L149) | High | M | Chromium 中聚焦输入 `2.345`，`precision=1` 的 Form 提交成功且值为 `2.345`，随后失焦变为 `2.3`。编辑 `2` 期间调用 `setFieldValue('v', 10)`，旧草稿失焦时会覆盖程序写入。 | 让可提交的编辑值在同步到表单前遵循精度，保留部分输入的显示草稿。外部写入应更新或失效旧草稿。 |
+| A02 · RESOLVED | 懒加载数据 | [tree.ts:768](src/tree.ts#L768) · [tree.ts:975](src/tree.ts#L975) · [tree.ts:1017](src/tree.ts#L1017) | High | Chromium 中把节点拖进未加载的目标分支后，展开时远端加载回调调用 0 次。拖放和粘贴都能提前填入子项，而加载器以子数组非空作为已加载的条件。 | 对两个入口统一检查加载状态。先加载再按 ID 合并，或禁用目标分支内的写入直到加载完成。 |
+| A03 · RESOLVED | 异步状态 | [tabs.ts:139](src/tabs.ts#L139) · [tabs.ts:344](src/tabs.ts#L344) | Medium | WebKit 中发起 Foxtrot → Bravo 的异步切换，应用随后写 Charlie 又写回 Foxtrot，旧请求批准后仍覆盖成 Bravo，信号未取消。 | 权威值、选项或选项来源变动时取消旧切换。校验请求令牌后再应用值和焦点。 |
+| A04 · RESOLVED | 异步表单校验 | [form.ts:192](src/form.ts#L192) · [form.ts:219](src/form.ts#L219) · [form-item.ts:123](src/form-item.ts#L123) | Medium | 改 A 后 B 开始依赖校验。异步结果返回前改无关 C，B 的错误被丢弃，校验调用仍只有 1 次。 | 单字段依赖校验只跟踪字段及其声明依赖，或在失效时重排校验。提交继续校验整表快照。 |
+| A05 · RESOLVED | 交互状态 | [table.ts:802](src/table.ts#L802) · [table.ts:814](src/table.ts#L814) | Medium | Chromium 中虚拟窗口滚动后第 7 行仍可见，其自定义输入框却被移除，焦点和草稿丢失。现有焦点恢复仅处理识别得到的内部 `part`。 | 以稳定行 key 保留重叠区间的节点，根据列、行版本和展开状态更新必要内容。 |
+| A06 · RESOLVED | Select 键盘操作 | [select.ts:263](src/select.ts#L263) · [select.ts:339](src/select.ts#L339) · [select.ts:604](src/select.ts#L604) | Medium | 单开 `allow-create`，输入无匹配项的 `zz` 后按 ↓ 和 Enter。Chromium 与 WebKit 仍显示 Wood、Steel，并把 Wood 的 ID `42` 提交。 | 让本地创建模式共享搜索过滤及活动项重置，仅在当前查询允许创建时接受新值。 |
+| A07 · RESOLVED | Tabs 关闭事务 | [tabs.ts:318](src/tabs.ts#L318) · [tabs.ts:344](src/tabs.ts#L344) | Medium | WebKit 中关闭当前项，且 `beforeChange` 拒绝切到相邻项后，`options` 已删除当前项，渲染和 `value` 仍保留它。 | 先得出后继项及切换结果，再一起提交列表、值与焦点。 |
+| A08 · RESOLVED | 字段路径 | [form.ts:64](src/form.ts#L64) · [form.ts:83](src/form.ts#L83) · [form.ts:191](src/form.ts#L191) | Medium | `line[0].qty` 能得到 `structuredValues.line[0].qty === 7`，数组路径 `['line', 0, 'qty']` 读取和查状态都返回 undefined，写 9 后仍为 7。 | 读取、写入、状态、错误和依赖使用统一路径解析。提交仍使用控件原始 name。 |
+| A09 · RESOLVED | 动态表单行 | [form.ts:104](src/form.ts#L104) · [input-number.ts:100](src/input-number.ts#L100) · [README.md:1364](README.md#L1364) | Medium | Chromium 中对正在编辑的同 key 行重排，保留了节点身份，但焦点丢失，草稿 `1.` 变为 `1`。 | 在平台支持时使用保状态的移动接口，并为其他浏览器补焦点与草稿恢复路径。 |
+| A10 · RESOLVED | 数字严格步进 | [input-number.ts:155](src/input-number.ts#L155) · [input-number.ts:194](src/input-number.ts#L194) | Medium | 严格步进设为 `0.6`、上限 `1`、当前值 `0.6`。点击加号后组件生成 `1`，随后将自己的结果标为步进无效。 | 先算出区间内最后可达步点，到边界时禁用或忽略相应方向操作。 |
+| A11 · RESOLVED | Tree 勾选联动 | [tree.ts:391](src/tree.ts#L391) · [tree.ts:778](src/tree.ts#L778) · [tree-model.ts:141](src/tree-model.ts#L141) | Medium | 把已勾选子项从 p1 移至 p2 后，`halfCheckedKeys` 仍为 `['p1']`，后续展开才更正。增量维护了可视缓存，勾选衍生状态未失效。 | 将联动勾选失效与结构修改绑定，并在状态改变时同步绘制和事件。 |
+| A12 · RESOLVED | Tree 初始化 | [tree.ts:203](src/tree.ts#L203) · [tree.ts:381](src/tree.ts#L381) · [tree.ts:975](src/tree.ts#L975) | Medium | 预设 `expanded: true, hasChildren: true` 的分支显示展开却不加载，第一次点开关反而收起。 | 初始化展开复用正常加载入口，覆盖回调先于和晚于数据赋值的顺序。 |
+| A13 · RESOLVED | Tree 可访问性 | [tree.ts:788](src/tree.ts#L788) | Medium | Chromium 中焦点在独立展开按钮时按空格，树全局按键处理勾选了父节点，分支保持关闭。 | 根据事件组合路径让展开按钮处理原生空格，或把展开动作纳入树项的统一键盘模型。 |
+| A14 · RESOLVED | Table 固定分组 | [table.ts:641](src/table.ts#L641) · [table.ts:1116](src/table.ts#L1116) | Medium | 横向滚动 160 px 后，固定叶子表头留在 x=9，其分组头移动到 x=-151。 | 分组已按固定方向切段，复用该段首列或末列的偏移和粘滞层级。 |
+| A15 · RESOLVED | Table 滚动开销 | [table.ts:802](src/table.ts#L802) · [table.ts:946](src/table.ts#L946) · [table.ts:964](src/table.ts#L964) | Medium | 500 行、无分页的夹具中，一次虚拟窗口切换调用 `rowSelectable` 511 次。窗口渲染后重新计算了整页可选行。 | 按视图版本缓存整页可选 key，滚动同步只更新窗口内的选择控件。 |
+| A16 · RESOLVED | Table 多列排序可访问性 | [table.ts:612](src/table.ts#L612) | Medium | 次级排序方向和优先级只显示在按钮视觉内容中。按钮的 `aria-label` 覆盖其子内容，次级表头也无排序状态。 | 保留首列的 `aria-sort`，在各排序按钮描述中提供方向和优先级。 |
+| A17 · RESOLVED | DatePicker 月份边界 | [date-picker.ts:357](src/date-picker.ts#L357) · [date-picker.ts:413](src/date-picker.ts#L413) | Medium | 视图为 2026 年 2 月、最小日期为 2025-06-01 时，上一年被禁用，2025 年仍有合法月份。 | 按切换后的完整时间区间判断导航，覆盖整年、年份网格和双月视图。 |
+| A18 · RESOLVED | DateTime 时区兼容性 | [date-picker.ts:237](src/date-picker.ts#L237) · [date-picker.ts:269](src/date-picker.ts#L269) · [README.md:1373](README.md#L1373) | Medium | Chromium 使用 America/New_York 时区时接受并提交 `2026-03-08T02:30`，触发器却显示当天 3:30 AM。用本地 Date 格式化时发生夏令时归一化。 | 按墙上时间的原始年月日时分格式化。若决定按真实时区校验，在接收值时就拒绝不存在的时间。 |
+| A19 · RESOLVED | TimePicker 编辑草稿 | [time-picker.ts:255](src/time-picker.ts#L255) · [time-picker.ts:299](src/time-picker.ts#L299) | Medium | 可编辑范围已有 `08:15`，手输改为 `07:30` 后点小时列，重绘将手输端点还原为 `08:15`。 | 手输框与面板读写同一份范围草稿，避免重绘时用提交值覆写正在编辑的端点。 |
+| A20 · RESOLVED | Select 异步创建 | [select.ts:499](src/select.ts#L499) · [select.ts:612](src/select.ts#L612) | Medium | 创建与异步搜索并用时，界面显示 Loading…，按 Enter 仍提交原始键 `Wood`。随后 provider 返回现有项 Wood / `42`，错误的键继续留在 FormData。 | 创建与选项列表共享查询等待状态，并在当前查询完成后明确匹配与新建的优先顺序。 |
+| A21 · RESOLVED | Select 标签折叠 | [select.ts:356](src/select.ts#L356) · [tag-overflow.ts:6](src/internal/tag-overflow.ts#L6) | Medium | Chromium 已聚焦折叠按钮时，重新赋等价 options 会移除按钮、清空焦点。远程结果返回和属性刷新也会重建标签区。 | 按标签值更新节点并复用折叠容器，或在其有焦点时按稳定标识恢复。 |
+| A22 · RESOLVED | Shadow DOM 本地化 | [locale.ts:27](src/internal/locale.ts#L27) · [locale.ts:56](src/internal/locale.ts#L56) | Medium | Chromium 和 WebKit 中，分页器经过 slot 继承 ShadowRoot 内部容器的中文。容器改为 `en-US` 后仍显示“下一页”，直到别的属性触发重绘。 | 让观察订阅与读取使用同一套组合祖先遍历，并在 slot 分配变化后更新订阅。 |
+| A23 · RESOLVED | Upload 自定义渲染 | [upload.ts:246](src/upload.ts#L246) · [upload.ts:258](src/upload.ts#L258) | Medium | WebKit 中进度更新到 40% 时，`renderFile` 即便返回同一个按钮，节点也被文件名文本替换再插回，按钮失去焦点。 | 先算出自定义或默认结果，在节点身份或文本有实际变化时才更新名称区。 |
+| A24 · RESOLVED | Upload 预览生命周期 | [upload.ts:139](src/upload.ts#L139) · [upload.ts:194](src/upload.ts#L194) · [upload.ts:225](src/upload.ts#L225) | Low | 删除正在预览的远程 URL 文件后，WebKit 中列表清空，预览仍显示旧文件。移除无关本地缩略图又可能关闭当前预览。 | 按当前预览的 UID 与来源在列表变动时更新弹窗，独立管理 Blob URL 的回收。 |
+| A25 · RESOLVED | Tabs 溢出演示与定位 | [tabs.ts:302](src/tabs.ts#L302) · [tabs.ts:367](src/tabs.ts#L367) · [advanced-controls.js:44](examples/advanced-controls.js#L44) | Low | WebKit 的窄栏中，从菜单选中末项后滚动位置仍为 0，激活标签处在可视区域外。进阶示例只有两项，无法实际展示溢出菜单。 | 保留菜单焦点，沿标签栏滚动轴展示激活项。示例加入足够多的选项并验证菜单可达。 |
+| F29 · RESOLVED | 公共类型兼容性 | [api-surface.mjs:30](scripts/api-surface.mjs#L30) · [form.ts:5](src/form.ts#L5) · [form.ts:65](src/form.ts#L65) | Low | 直接导出的声明签名已受保护。在隔离副本从本地类型 `SettableFormValue` 删除 `boolean`，公开表单写入 API 失去布尔值支持，未修改的 73 入口快照仍通过。 | 纳入公开签名引用的本地类型，或为这类明确承诺的入参加独立消费端编译用例。 |
+
+### 优先处理的五项
+
+1. **A01 · 数字值和草稿。** 在输入事件同步 FormData 前用同一个合法值路径处理精度。以“保持焦点时提交”和“正在编辑时外部赋值”两条测试锁定行为。
+2. **A02 · 未加载树分支。** 在移动和粘贴真正改写数据前统一识别未加载目标。用带隐藏远端同级节点的夹具验证后续展开仍能请求并显示它们。
+3. **A03 · 标签切换请求的所有权。** 给等待中的切换和待恢复焦点使用同一请求令牌。在应用设值后完成旧 Promise，应保留应用值。A07 可复用同一事务路径处理关闭。
+4. **A04 · 划定表单校验作用域。** 保存目标和依赖的值或版本作为结果应用条件。测试编辑无关字段时依赖错误能显示，以及依赖字段再次编辑时旧结果会失效。
+5. **A05 · 保留重叠窗口中的编辑器。** 用行 key 定位视窗内保留的行，增删滚入滚出的行。实测小幅滚动后，窗口内编辑器的节点身份、焦点和值应一致。
+
+### 快速修复
+
+- [x] A10 在严格步进的最后可达值禁用增量操作。
+- [x] A14 让固定列分组头跟随该组固定偏移。
+- [x] A16 在排序按钮上提供可访问的方向与优先级。
+- [x] A17 用候选视图的完整范围计算导航边界。
+- [x] A23 去掉 Upload 每次进度更新中对相同自定义节点的重复插入。
+
+### 看起来可疑但当前设计合理
+
+- 虚拟表格使用固定行高，并把展开详情计算为一行。本地汇总使用完整筛选集，远程汇总由服务端提供。这些行为均有文档约定，视窗内草稿丢失单列在 A05。[Table 进阶约定](README.md#L1352)
+- 表单提交采用单独捕获的整表快照，可防止校验期间修改让载荷绕过验证。依赖校验需要更小的版本范围，见 A04。[提交快照](src/form.ts#L167)
+- DateTime 对外值使用无时区的字符串，符合应用自行指定服务端时区的约定。A18 可在展示层解决。[日期时间约定](README.md#L1372)
+- Tag 折叠采用原生 `details/summary`，适合键盘展开并保持所有值参与表单。保留这一结构并处理 A21 的节点生命周期即可。TreeSelect 已按标签签名跳过部分刷新，可作为局部参考。[共享折叠](src/internal/tag-overflow.ts#L6) · [TreeSelect 标签](src/tree-select.ts#L161)
+- Upload 的定制回调仅负责名称区，内置进度、重试和移除继续由组件管理，范围符合文档。[上传进阶约定](README.md#L1376)
+
+### 公开行为约定
+
+- DateTime 的 `min` / `max` 支持日期及分钟精度的墙上时间。纯日期涵盖整天，单值事件中的 `date` 通过 UTC 字段保留用户选择的年月日时分。[进阶用法](README.md#L1373)
+- Select 的 Enter 在搜索完成后依次匹配原始值、唯一同名标签，再创建新选项。同名项有多个时可从现有列表明确选择。[进阶用法](README.md#L1365)
+
+### 原审查核验与限制
+
+- 底层 TypeScript 源码静态相对引用包含 105 个模块、356 条边，扫描未见循环。扫描包括类型引用，范围为 `src` 中可解析到本地源文件的静态引用。软件包的运行时依赖声明为空。
+- TypeScript 主项目和无 DOM portable 类型检查通过，API 快照覆盖 73 个入口。123 项 Node 测试通过，V8 行覆盖 22.23%，仅代表这组 Node 进程，浏览器互动覆盖未计入。
+- 独立组件浏览器回归 312 项通过（Chromium 全套 268 项、WebKit 关键用例 44 项），Web 适配器 Chromium 和 WebKit 共 60 项通过。两套回归均以状态码 0 退出。
+- npm 制品通过包边界、文件清单和体积校验，压缩包为 344,711 字节，含 216 个文件。Chromium 在 `/UI/` 路径通过 7 个 GitHub Pages 示例的发布冒烟测试。
+- 重点问题使用本地产物在 Chromium 或 WebKit 定向复现。A16 基于可访问标记静态判读，未经真实读屏器验证。A15 的调用次数取自固定夹具。
+- 常规回归未覆盖多数交叉操作。进阶测试目前覆盖标签基础折叠与创建、Tree 勾选继承、普通日期范围和 Tabs 直接点击取消，可将表中复现扩展为实际事件序列。[进阶用例](test/browser/advanced-controls.spec.mjs#L78)
+- `npm audit` 查询 registry 返回 `EACCES`，本轮无在线依赖公告结果。环境未安装 `knip`、`madge`、`depcheck` 或 `ast-grep`，采用现有检查与 TypeScript 源码扫描。审查的进阶功能范围内，安全卫生未见可确认的新问题。
+
+## 第一轮修复记录
+
+第一轮原始复现均已修复。F29 的间接类型收窄、值导出丢失以及引用改指均有门禁回归。后文保留原始复现、当时的源码位置与修复建议。
+
+| 编号 | 已修复内容 |
+| --- | --- |
+| F01、F02、F11、F12、F24、F34 | Form 使用同批校验和提交快照，提交前复核静默修改。原生输入按类型读写，原生多选按数组校验。FormItem 只管理有效编辑控件的 ARIA 状态，表单文档补齐新增控件。 |
+| F03、F08、F13、F19、F20 | Table 等待新查询时隐藏旧行，加载态保留筛选输入。在一次操作内复用筛选和分页结果，恢复排序与分页焦点，筛选面板可越过表格裁切。 |
+| F04、F09、F10、F17、F18 | Tree 挂载时保留 JS 数据，使用限制后的虚拟窗口并保留活动行。筛选期间保护原展开状态。TreeSelect 懒加载改变联动值时同步事件与 FormData。 |
+| F07、F14、F15、F16、F21、F22、F23、F35、F36 | 日期时间范围保留仍有效的提交值，秒级可选性按会话复用。共享弹层仅在打开时订阅定位，包括祖先 ShadowRoot 滚动。Cascader 修复回车与懒加载提交，Select 清除隐藏查询，纵向 Range 分开标记与提示，头像组按展开控件处理键盘焦点。 |
+| F05、F06、F26、F27、F32、F38 | Tabs 根据批次终态验证插槽和去重，Portable 统一模态栈。协议验证拒绝不可枚举和访问器数据，故障重建可报告旧后端释放错误。固定尺寸输入的纯值更新可跳过平台资源测量。 |
+| F25、F33 | 配置驱动的导航统一验证 URL 协议。Image 的错误事件优先报告浏览器实际选择的资源。 |
+| F28、F29、F30、F31、F37 | 构建清理源文件已删除的产物，打包比对源码清单。API 快照包含公共声明签名。浏览器行为回归替代相关私有实现断言，WebKit 覆盖关键 Web Components，Pages 在部署路径下加载实际产物。 |
+
+Chromium 复测同一个 100 行排序场景，筛选回调由 700 次降到 100 次。重新挂载 200 个闭合的选择器时，document 的指针监听从 200 个降到 0 个。
+
+本地制品校验会拒绝与源码不符的文件清单，Pages 冒烟测试已验证能够拒绝入口 JS 中缺失的模块。在线依赖公告查询仍受环境网络限制。
+
+## 摘要
+
+- 发现 **38 项**，其中 **6 项 High、26 项 Medium、6 项 Low**。优先处理表单值、远程表格和可移植页面的状态一致性。
+- **Form 可以提交未经校验的值**。Chromium 中校验器取得 `ok`，等待期间通过 `hy-input.value` 写入 `bad`，提交成功且载荷为 `bad`。同一个表单的 `setValues()` 会静默跳过普通原生输入。见 F01、F02。
+- **远程 Table 翻页后仍可操作上一页的行**。复现中页码已变成第 2 页，当前页全选仍选了第 1 页的记录。设置加载状态还会关闭正在输入的筛选器。见 F03、F08。
+- **Tree 筛选可以留下空白列表**。滚到 1,000 行列表的后段再筛出 200 行，虚拟窗口起点超过结果末尾，等待两帧后仍无行。见 F04。
+- **可移植页面的 Tabs 和 Dialog 存在批次边界问题**。合法的同父级插槽迁移能让页面进入故障状态。同时打开的 Dialog 会出现原生置顶层和适配器焦点归属不一致。见 F05、F06。
+- **三处性能热点可以量化**。本地 Table 一次排序对 100 行执行了 700 次筛选回调。启用秒且全部禁用时，TimePicker 单次打开执行了 90,146 次禁用判断。200 个关闭的弹层注册了 600 个全局监听和 200 个观察器。见 F13–F15。
+
+## 架构概览
+
+独立组件由 `src/index.ts` 聚合，也可通过各子路径显式注册。各组件负责 Shadow DOM、ARIA、表单和主题表现，`src/internal/` 共享表单关联、弹层定位等逻辑。高频路径集中在表单字段同步、Table 排序筛选、Tree 虚拟滚动和弹层事件。示例页展示公共入口，发布脚本检查入口、导出和包体积。[入口约定](README.md#L19) · [发布脚本](package.json#L312)
+
+另一条入口由 `src/core/` 定义不依赖 DOM 的节点、属性、事件协议，`src/portable/` 负责 `HYPage` 事务、按 key 差量更新和故障后重建，`src/adapters/web/` 将协议映射到浏览器控件并管理焦点、资源和原生事件。多数风险发生在一个批次内部跨越两层约定时。例子包括先更新 Tabs 属性再迁移子节点、一个 Dialog 同时参加逻辑键盘路由和浏览器顶层排序。[可移植契约](docs/portable-ui.md#L3) · [Web 适配器](docs/web-adapter.md#L3) · [架构决议](docs/for-ai/adr/2026-10-16-g05-web-adapter.md)
+
+| 路径 | 职责 |
+| --- | --- |
+| `src/*.ts`、`src/internal/`、`themes/` | 独立组件、共享浏览器逻辑、CSS 变量主题 |
+| `src/core/`、`src/portable/` | 可移植节点协议、状态订阅和差量更新 |
+| `src/adapters/web/` | Web 控件映射、输入、焦点和外部资源生命周期 |
+| `examples/` | 组件用法、皮肤配置和可移植示例 |
+| `test/`、`scripts/`、`review/`、`.github/workflows/` | 浏览器与 Node 测试、API 和制品检查、发布流程 |
+
+### 文件规模与改动频率
+
+行数统计覆盖 `src`、`examples`、`test`、`scripts`、`themes` 的 232 个源码、样式、页面与脚本文件，共约 31,900 行，排除生成产物。改动次数按过去六个月提交涉及的文件计数。
+
+| 排名 | 最大文件 | 行数 | 改动最频繁的文件 | 次数 |
+| --- | --- | ---: | --- | ---: |
+| 1 | `examples/index.html` | 1,598 | `README.md` | 30 |
+| 2 | `examples/examples.js` | 1,200 | `CHANGELOG.md` | 25 |
+| 3 | `src/tree.ts` | 1,012 | `test/ui-surface.test.mjs` | 23 |
+| 4 | `src/table.ts` | 955 | `examples/index.html` | 22 |
+| 5 | `src/internal/qrcodegen.ts` | 833 | `examples/examples.js` | 22 |
+| 6 | `examples/examples.css` | 750 | `src/index.ts` | 19 |
+| 7 | `src/cascader.ts` | 644 | `examples/examples.css` | 15 |
+| 8 | `test/ui-surface.test.mjs` | 637 | `src/tabs.ts` | 12 |
+| 9 | `src/select.ts` | 593 | `test/package-boundaries.test.mjs` | 7 |
+| 10 | `src/index.ts` | 588 | `src/adapters/web/styles.ts` | 6 |
+| 11 | `src/range.ts` | 499 | `src/input.ts` | 6 |
+| 12 | `src/mentions.ts` | 426 | `test/web-adapter/package.test.mjs` | 5 |
+| 13 | `src/notification.ts` | 418 | `test/browser/gallery-shell.spec.mjs` | 5 |
+| 14 | `src/resizable.ts` | 415 | `test/web-adapter/contracts.spec.mjs` | 5 |
+| 15 | `src/virtual-mouse.ts` | 414 | `src/adapters/web/controls.ts` | 4 |
+| 16 | `src/drawer.ts` | 396 | `src/select.ts` | 4 |
+| 17 | `src/carousel.ts` | 383 | `src/range.ts` | 4 |
+| 18 | `src/input.ts` | 380 | `src/adapters/web/renderer.ts` | 4 |
+| 19 | `src/tree-model.ts` | 363 | `src/radio.ts` | 4 |
+| 20 | `src/date-picker.ts` | 350 | `src/dialog.ts` | 4 |
+
+## 审查发现
+
+High 指可导致错误数据提交或关键页面操作失效。Medium 指可触发的功能、键盘、性能或制品问题。Low 指影响较局部的契约、文档或测试问题。工作量 S 为局部改动，M 为跨状态路径或需组合回归，L 为跨多层的契约调整。
+
+| ID | Category | File:Line | Severity | Effort | Description | Recommendation |
+| --- | --- | --- | --- | --- | --- | --- |
+| F01 | 表单契约 | [src/form.ts:89](src/form.ts#L89)、[src/form-item.ts:86](src/form-item.ts#L86) | High | M | Chromium 中给异步校验器读取 `ok`，等待时以公开属性写入 `bad`，`submit()` 返回 true 且事件携带 `bad`。表单只按变更事件跟踪版本，静默属性写入绕过了它。跨字段校验还可能发布过期状态。 | 校验绑定字段和上下文快照。发布字段结果和提交前核对当前值与校验输入，变化时废弃结果。覆盖公开属性写入、`setValues()` 和依赖字段变化。 |
+| F02 | 表单契约 | [src/form.ts:45](src/form.ts#L45)、[src/form-item.ts:77](src/form-item.ts#L77) | High | S | 原生 `HTMLInputElement` 都有 `checked` 属性，`setValues()` 因此把普通输入当复选框处理。Chromium 中原生文本框在赋值后仍为 `before`。 | 原生分支只对 checkbox/radio 使用 `checked`，显式保留自定义勾选控件的分支。用原生 text、number、date 和 checkbox/radio 走公开 API 做回归。 |
+| F03 | 远程数据契约 | [src/table.ts:434](src/table.ts#L434)、[src/table.ts:697](src/table.ts#L697)、[src/table.ts:848](src/table.ts#L848) | High | M | 远程翻页立即使用新偏移渲染旧行。Chromium 中第 2 页显示 `3–4 of 9`，当页全选选中上一页 ID `[1,2]`。点击旧行还会带上新页索引。 | 区分请求中的查询状态和已提交数据的查询状态。等待期间清空旧行，或维持旧页标识并停用旧行操作。收到响应时一起提交行、总数和对应页。 |
+| F04 | 虚拟滚动 | [src/tree.ts:376](src/tree.ts#L376)、[src/internal/virtual-range.ts:23](src/internal/virtual-range.ts#L23) | High | M | Chromium 中 1,000 行滚到 24,000 px 后筛出 200 行，计算的起点超过结果末尾，等待两帧后 DOM 仍无数据行。占位高度使浏览器也无法自行收紧到有效窗口。 | 复用已有的虚拟窗口计算，先按新总高度限制偏移，再计算可见范围和占位。覆盖筛选与动态删行后的窗口恢复。 |
+| F05 | 架构与事务 | [src/portable/tree.ts:45](src/portable/tree.ts#L45)、[src/adapters/web/renderer.ts:168](src/adapters/web/renderer.ts#L168)、[docs/portable-ui.md:11](docs/portable-ui.md#L11) | High | M | WebKit 中把同一输入节点从 `old` 插槽迁移到 `new`，同时替换 Tabs 的 options，页面进入 `faulted`。适配器在处理父节点 UPDATE 时检查了旧子节点所属插槽，MOVE 尚未执行。 | 在批次末尾验证变更涉及的 Tabs 的最终子节点关系。保留非法终态诊断，并断言迁移后实例、草稿和焦点保留。 |
+| F06 | 架构与焦点 | [src/portable/page.ts:161](src/portable/page.ts#L161)、[src/adapters/web/renderer.ts:207](src/adapters/web/renderer.ts#L207)、[src/adapters/web/renderer.ts:266](src/adapters/web/renderer.ts#L266)、[src/dialog.ts:159](src/dialog.ts#L159) | High | L | WebKit 中先打开树序靠后的 Dialog，再打开靠前的 Dialog。点击命中后打开的 Dialog，焦点却留在先打开的 Dialog。可见弹窗的操作和 Escape 都未触发对应动作。 | 确立按可见性和打开顺序维护的共享模态栈，给返回键、焦点恢复和浏览器 top layer 使用一致的置顶规则。覆盖同时打开、重开和重排。 |
+| F07 | 选择值一致性 | [src/date-picker.ts:145](src/date-picker.ts#L145)、[src/date-picker.ts:324](src/date-picker.ts#L324)、[src/time-picker.ts:116](src/time-picker.ts#L116)、[src/time-picker.ts:269](src/time-picker.ts#L269) | Medium | M | DatePicker 和 TimePicker 区间选择期间调整 min，可使第一步草稿失效。第二次点击会提交空值并关闭弹层，即使原有已提交区间仍符合新约束。 | 约束更新时重验草稿端点。若草稿失效则重新开始选择，保留仍有效的已提交区间。 |
+| F08 | 交互与渲染 | [src/table.ts:321](src/table.ts#L321)、[src/table.ts:561](src/table.ts#L561)、[src/table.ts:608](src/table.ts#L608) | Medium | M | 远程筛选输入触发查询，业务在处理事件时设置 `loading = true`，现有属性回调重建表头，首个字符后筛选器关闭并丢失焦点。 | 独立同步加载、总数和行区域，保存表头及筛选输入节点。新增真实连续输入的远程响应测试。 |
+| F09 | 筛选状态 | [src/tree.ts:452](src/tree.ts#L452)、[src/tree.ts:642](src/tree.ts#L642)、[README.md:1330](README.md#L1330) | Medium | S | 筛选下的展开按钮显示为可用，点击时修改原始展开集合，当前可见行却没有响应。清空筛选会暴露改变，违反保留原展开状态的文档。 | 筛选时禁用无效的展开操作，或另存筛选期间的展开状态。使指针与键盘行为一致。 |
+| F10 | 变更通知 | [src/tree-select.ts:201](src/tree-select.ts#L201)、[src/tree-select.ts:249](src/tree-select.ts#L249) | Medium | M | 已选未加载父项 `a` 后，加载出的联动子项 `b` 改写了 `value` 和原生 FormData，应用收到的最后一个 `value-change` 仍为 `[a]`。 | 让用户提交和懒加载联动归一化使用同一提交逻辑，规范化后值改变时同步通知，并覆盖外部受控回填。 |
+| F11 | 数据快照 | [src/form.ts:39](src/form.ts#L39)、[src/form.ts:89](src/form.ts#L89)、[src/form-item.ts:114](src/form-item.ts#L114) | Medium | M | `detail.values` 和 `detail.formData` 由不同的 FormData 构造，原生 `formdata` 监听器可让它们对同一字段返回不同值。每个 FormItem 还为校验上下文重复读取表单值。 | 从同一份 FormData 派生提交载荷的两个字段，在一次校验批次共享一份上下文。覆盖有原生 `formdata` 监听器的用法。 |
+| F12 | 资源生命周期 | [src/form-item.ts:129](src/form-item.ts#L129)、[src/date-picker.ts:255](src/date-picker.ts#L255) | Medium | M | FormItem 的属性恢复表持有每次渲染的 Shadow DOM 按钮。打开、校验、关闭日期选择器五次后，仍连接的 FormItem 累计持有 225 个已与 DOM 分离的按钮。 | 只接管字段声明的焦点入口，更新时恢复并移除已不属于当前字段的记录。加重复开关弹层的资源回归。 |
+| F13 | 性能 | [src/table.ts:651](src/table.ts#L651)、[src/table.ts:848](src/table.ts#L848)、[src/table.ts:935](src/table.ts#L935) | Medium | M | 本地一次排序对 100 行调用 700 次筛选谓词。分页收紧、可见行、汇总以及事件快照反复构建相同的处理结果。 | 为一次操作生成并复用行结果、总数与页切片。维持排序稳定性和公开读取语义，用回调次数做回归。 |
+| F14 | 性能 | [src/time-picker.ts:203](src/time-picker.ts#L203)、[src/time-picker.ts:249](src/time-picker.ts#L249) | Medium | M | Chromium 中秒级精度且全部候选禁用时，一次打开调用 `disabledTime` 90,146 次。启用状态判定在显示各列时重复扫描候选。 | 以步进、约束和谓词版本构建一次候选可用索引，按时、分、秒聚合可用状态。限制每次打开的重复回调次数。 |
+| F15 | 性能 | [src/internal/anchored-popup.ts:27](src/internal/anchored-popup.ts#L27)、[src/date-picker.ts:65](src/date-picker.ts#L65)、[src/cascader.ts:67](src/cascader.ts#L67) | Medium | M | 连接 100 个关闭的 DatePicker 和 100 个关闭的 Cascader，注册 200 个 document 指针监听、200 个 document 滚动监听、200 个 window resize 监听和 200 个 ResizeObserver。日常滚动会遍历闭合实例的监听。 | 弹层可见时才订阅定位和外部退出，关闭或卸载时一起释放。覆盖多层菜单和同一弹层反复开启。 |
+| F16 | 弹层定位 | [src/internal/anchored-popup.ts:27](src/internal/anchored-popup.ts#L27)、[src/internal/anchored-popup.ts:56](src/internal/anchored-popup.ts#L56) | Medium | M | 捕获监听只装在 ownerDocument。Chromium 中滚动祖先 ShadowRoot 内的容器后，AvatarGroup 锚点移动 26 px，顶层弹层位置未更新。 | 可见期间监听祖先 ShadowRoot 的捕获滚动，并复用同一清理路径。以嵌套 Shadow DOM 的滚动容器做回归。 |
+| F17 | 初始化一致性 | [src/tree.ts:198](src/tree.ts#L198)、[src/tree.ts:244](src/tree.ts#L244)、[src/tree.ts:341](src/tree.ts#L341) | Medium | S | 创建 Tree、设置 `tree.data`、再插入 DOM 时，连接流程因缺少 `data` 属性把属性模式写入的数据清空。 | 首次连接时仅在属性存在时读入，显式移除属性仍按既定语义处理。覆盖挂载前赋值和重挂载。 |
+| F18 | 无障碍 | [src/tree.ts:393](src/tree.ts#L393)、[src/tree.ts:838](src/tree.ts#L838) | Medium | M | 滚动 1,000 行的虚拟 Tree 会回收活动行，宿主 `aria-activedescendant` 仍指向已移出的 ID。 | 保留活动行的可访问节点，或在回收时同步暴露的活动项。以鼠标滚动后继续键盘导航验证引用有效。 |
+| F19 | 键盘焦点 | [src/table.ts:415](src/table.ts#L415)、[src/table.ts:561](src/table.ts#L561)、[src/table.ts:828](src/table.ts#L828) | Medium | S | 浏览器中触发排序或下一页后，原按钮被替换，`shadowRoot.activeElement` 变为 null。 | 保存对应按钮节点或按列和分页操作恢复焦点。翻到末页时聚焦仍可操作的分页控件。 |
+| F20 | 弹层裁切 | [src/table.ts:155](src/table.ts#L155)、[src/table.ts:227](src/table.ts#L227) | Medium | M | 宽约 130 px 的表格内，最后一列筛选弹层越过 scroller 左边界，部分控件被裁切。 | 使用可越过滚动容器的共享定位机制，沿用 Escape、外部点击和焦点恢复语义。 |
+| F21 | 表单键盘路由 | [src/cascader.ts:226](src/cascader.ts#L226)、[src/form.ts:120](src/form.ts#L120) | Medium | S | Cascader 搜索框有匹配项时按 Enter 会提交整个 Form，路径仍为空。Form 把该 Shadow DOM 内的搜索输入当作普通提交编辑器。 | 搜索弹层消费 Enter 并处理活动候选，同时限制 Form 的隐式提交代理范围。 |
+| F22 | 异步选择一致性 | [src/cascader.ts:530](src/cascader.ts#L530)、[src/cascader.ts:555](src/cascader.ts#L555)、[README.md:789](README.md#L789) | Medium | S | 开启 `change-on-select` 后，点击已加载的父项会提交路径，点击懒加载父项并成功加载后值仍为空。 | 懒加载和已加载的分支共用提交判定，并检查触发加载的分支仍为活动路径。 |
+| F23 | 查询状态 | [src/select.ts:464](src/select.ts#L464)、[src/select.ts:495](src/select.ts#L495) | Medium | S | 在本地虚拟 Select 搜索 Alpha 并选择后，重开时输入框显示所选标签，结果仍受上次隐藏查询限制，Bravo 无法在默认列表看到。 | 关闭或提交时清理本地查询。若要支持持久查询，把它作为可见状态并明确行为。 |
+| F24 | 原生字段一致性 | [src/form-item.ts:73](src/form-item.ts#L73)、[src/form.ts:39](src/form.ts#L39) | Medium | S | 原生 `select[multiple]` 的 FormData 能收集 A、B 两项，FormItem 只读取第一项字符串。校验 `min: 2` 会把两项已选判为不足。 | 校验取值识别原生多选，使用 `selectedOptions` 的值数组，与自定义多选保持一致。 |
+| F25 | 安全卫生 | [src/anchor.ts:162](src/anchor.ts#L162)、[src/breadcrumb.ts:196](src/breadcrumb.ts#L196)、[src/menu.ts:147](src/menu.ts#L147) | Medium | S | Anchor 与 Breadcrumb 把配置数据中的 URL 直接写入可导航链接，Menu 已有协议限制。消费方从外部取导航数据时，这几个组件的 URL 信任边界不同。静态确认。 | 对配置驱动的导航共享协议校验，保留相对链接和页内片段。拒绝链接仍可渲染为文字或不可导航项。 |
+| F26 | 可移植数据契约 | [src/core/validation.ts:37](src/core/validation.ts#L37)、[src/core/validation.ts:152](src/core/validation.ts#L152)、[src/core/data.ts:18](src/core/data.ts#L18) | Low | S | Node 中把必填的 Text 属性放在不可枚举的自有属性上，`hyNode()` 通过验证却生成空 props，后续挂载才报错。对象验证和复制读取的属性范围不一致。 | 让验证与复制使用相同字段集合，在入口立即报出具体属性。补描述符和数组访问器边界测试。 |
+| F27 | 故障恢复 | [src/portable/page.ts:227](src/portable/page.ts#L227)、[src/adapters/web/renderer.ts:311](src/adapters/web/renderer.ts#L311)、[docs/portable-ui.md:23](docs/portable-ui.md#L23) | Medium | M | 旧渲染器的 `dispose()` 抛错会阻止 `rebuild()` 接入新后端。可构造一直抛错的公开渲染器，使页面持续故障。 | 定义失败清理与重新挂载的顺序，报告旧后端释放错误，并让应用可以在释放结果明确时重建。 |
+| F28 | 发布制品 | [package.json:304](package.json#L304)、[package.json:313](package.json#L313)、[scripts/verify-package.mjs:31](scripts/verify-package.mjs#L31)、[review/package-budget.json:8](review/package-budget.json#L8) | Medium | S | `tsc` 写入已有 dist，删除或重命名前的 JS 与声明可能残留。在隔离副本加入一对小型旧文件后，`npm pack --dry-run` 将两者列入包内，212 个文件仍符合允许路径和包预算。 | 在新的输出目录构建候选包，或打包前清理专用构建目录。用当前源入口计算制品清单，并增加删除模块的候选包回归。 |
+| F29 | API 回归 | [scripts/api-surface.mjs:12](scripts/api-surface.mjs#L12) | Low | M | API 快照比较导出名和种类。同名函数参数收窄、事件 detail 类型变更、接口字段变为必填都可通过这个检查。 | 为消费量大的公开属性、事件和函数加声明或独立消费方编译检查。 |
+| F30 | 测试设计 | [test/ui-surface.test.mjs:322](test/ui-surface.test.mjs#L322)、[test/ui-surface.test.mjs:636](test/ui-surface.test.mjs#L636) | Low | S | 部分测试匹配私有方法名、标签构造形式和源码中的调用顺序。重命名或移动代码可触发失败，匹配成功也无法确认浏览器行为。 | 把已有可运行 fixture 用于断言 placeholder、渲染结果或 options 所有权等公开行为。继续保留针对真正包边界的静态检查。 |
+| F31 | 浏览器测试 | [playwright.config.mjs:3](playwright.config.mjs#L3)、[test/web-adapter/playwright.config.mjs:10](test/web-adapter/playwright.config.mjs#L10)、[.github/workflows/check.yml:15](.github/workflows/check.yml#L15) | Low | S | 主组件套件只跑 Chromium。CI 已安装 WebKit，WebKit 当前用于适配器测试，独立字段和弹层升级缺乏相应发布门槛。 | 选取依赖原生表单、top layer、图片渲染的关键主组件案例，纳入 WebKit 回归。 |
+| F32 | Tabs 值契约 | [src/tabs.ts:122](src/tabs.ts#L122)、[src/tabs.ts:153](src/tabs.ts#L153)、[src/tabs.ts:190](src/tabs.ts#L190) | Medium | S | 独立 Tabs 的 options 存在重复 value 时，两个标签被同时标为选中，相同 value 的两个面板同时可见。空字符串也与无选择混用。 | 属性和 JS options 走统一归一化，为非法、空或重复的值定义确定行为，并检查单选不变量。 |
+| F33 | 错误事件 | [src/image.ts:77](src/image.ts#L77) | Low | S | 响应式图片只设置 srcset 时，失败候选存在于浏览器的 `currentSrc`，`image-error.detail.src` 却是空字符串。加载事件已使用 `currentSrc`。 | 错误时优先记录实际失败候选，保留已写入 URL 作为后备，覆盖 srcset 和 fallback。 |
+| F34 | 文档漂移 | [README.md:444](README.md#L444)、[README.md:1318](README.md#L1318) | Low | S | 表单章节称其他组件需由应用自行提供提交控件。后文和现有实现已支持 DatePicker、TimePicker、Cascader 和 Range 的原生表单关联。 | 更新 Form 章节的支持列表，链接复杂值在 FormData 中的编码说明。 |
+| F35 | 布局 | [src/range.ts:124](src/range.ts#L124)、[src/range.ts:310](src/range.ts#L310) | Medium | S | 纵向 Range 同时启用 marks 与 show-value，值恰好落在刻度处时即时数值提示遮住刻度文字，Chromium 中可测得矩形重叠。 | 把刻度和即时数值放在不同侧，或为提示预留空间。用相同值命中刻度的布局回归验证。 |
+| F36 | 复合弹层键盘操作 | [src/avatar.ts:128](src/avatar.ts#L128)、[src/avatar.ts:154](src/avatar.ts#L154) | Medium | S | AvatarGroup 声明打开对话框，Enter 打开后焦点还在触发按钮。接着 Tab 到下一个页面控件再按 Escape，弹层仍开着。 | 将纯展示弹层实现为 disclosure，协调展开状态和失焦后的行为。若保留 dialog 语义，则管理进入、Escape 和返回焦点。 |
+| F37 | 发布冒烟覆盖 | [scripts/verify-pages.mjs:7](scripts/verify-pages.mjs#L7)、[scripts/verify-pages.mjs:26](scripts/verify-pages.mjs#L26)、[.github/workflows/pages.yml:44](.github/workflows/pages.yml#L44) | Medium | M | Pages 检查扫描固定 HTML 和其中的引用。隔离副本中让示例入口 JS 引用一个缺失模块，检查仍报告 7 页通过。按该路径发布可得到 HTML 能载入、交互模块缺失的页面。 | 在 `/UI/` 路径前缀启动已构建站点，使用浏览器冒烟捕获页面异常和同源模块或资源请求失败。 |
+| F38 | 布局性能 | [src/adapters/web/renderer.ts:59](src/adapters/web/renderer.ts#L59)、[src/adapters/web/renderer.ts:246](src/adapters/web/renderer.ts#L246) | Medium | M | WebKit 中 16 个 `PlatformView` 同屏时，更新旁边一个固定尺寸输入框使扫描额外执行 16 次同步 `getBoundingClientRect()`，外部资源的布局回调次数没有增加。 | 跟踪已连接的平台资源，识别可证明不会影响其布局的更新，再合并可延迟的测量。保留样式或尺寸变化时的现有测量路径。 |
+
+## 优先修复的五组问题
+
+1. **F01、F11 表单校验与提交快照**  
+   在 `HYForm` 内创建单次验证上下文，将每个字段的取值、依赖字段和表单版本与同一执行批次绑定。等待异步结果后先比对版本和仍可静默变化的字段，再更新状态和派发事件。由一份 FormData 派生成功提交的两种载荷。在真实浏览器中用可手动解除阻塞的校验器覆盖属性写入和跨字段更新。
+2. **F02、F24 原生字段读写**  
+   在原生 input 分支按 type 分派 checkable 与普通值，原生多选从 `selectedOptions` 读取数组。保留自定义组件各自的复合值转换。回归矩阵走 `setValues → FormItem.validate → form.values`，覆盖 text、number、date、checkbox/radio 与 select multiple。
+3. **F03、F08 远程 Table 查询与已提交数据**  
+   保留现有远程请求事件和应用侧请求所有权。将显示中的页、总数和行绑定到同一查询，发起新查询时暂停旧行选择和点击，收到对应数据再恢复。加载态仅更新状态区。用可延迟的响应验证连续筛选、快速翻页和当页全选。
+4. **F04、F09、F18 Tree 筛选与虚拟窗口**  
+   基于新结果数限制 scrollTop，复用 `calculateVirtualListRange` 得到行范围与上下占位。独立维护筛选时的展开行为，保证活动项引用跟着虚拟窗口更新。组合回归覆盖先滚动再筛选、点击筛选中的 disclosure、清空筛选及键盘继续操作。
+5. **F05、F06 Portable DOM 批次与模态栈**  
+   先把 Tabs 校验移到批次终态，分别锁定合法同 key 迁移和非法终态。再以单一模态顺序协调页面策略和浏览器层。分别测试移动焦点中的 TextInput、同级 Dialog 逆序打开、关闭、重开和焦点恢复，并同时跑 Chromium 与 WebKit。
+
+## 快速修复清单
+
+- [x] F02 修正原生输入的 `checked` 与 `value` 分支。
+- [x] F09 统一 Tree 筛选中的指针与键盘展开行为。
+- [x] F17 保留 Tree 在挂载前设置的数据。
+- [x] F19 恢复 Table 重渲染后的排序、分页焦点。
+- [x] F21 拦住 Cascader 搜索 Enter 的误提交。
+- [x] F22 修正 Cascader 懒加载分支的 `change-on-select`。
+- [x] F23 重开虚拟 Select 时清理隐藏的本地筛选。
+- [x] F24 按数组读取原生 select 多选。
+- [x] F25 统一配置驱动链接的协议守卫。
+- [x] F28 为候选包使用干净的 dist。
+- [x] F32 归一化独立 Tabs 的重复标识。
+- [x] F35 解决纵向 Range 即时数值与刻度重叠。
+- [x] F36 修正 AvatarGroup 弹层语义和键盘退出。
+
+## 看起来可疑但当前设计合理
+
+- `src/index.ts` 很长。显式列举按组件入口和注册器可以审查公开 ABI，包边界测试也覆盖独立路径。自动把整库注册并入导入会改变调用方行为。[根入口](src/index.ts#L1) · [包边界测试](test/package-boundaries.test.mjs#L4)
+- `qrcodegen.ts` 在大文件榜靠前。它是带上游许可证的独立编码器，保留原结构有利于核对上游变更，二维码测试已有解码回归。[编码器](src/internal/qrcodegen.ts#L1) · [二维码测试](test/browser/qr-code.spec.mjs)
+- `HYForm` 用真实 light DOM form 接管子节点。原生控件和 form-associated Web Components 因此共享同一个表单所有者，FormData、reset 和 fieldset 行为可以走浏览器自身接口。[真实 form 的所有权](src/form.ts#L8)
+- 适配器给按钮图标写入 `innerHTML`。输入是图标目录的键，输出由冻结的数值路径生成，常量 SVG 的内容无需再走任意 HTML 清洗。[适配器使用处](src/adapters/web/controls.ts#L68) · [图标目录](src/portable/icons.ts#L13)
+- Image 的 `fit` 已有真实浏览器回归，验证五种取值、有意义的截图像素差异和图片节点复用。F33 的错误报告来自另一条事件路径。[Image fit 回归](test/browser/image-fit.spec.mjs#L20)
+- `HYAnchoredPopup` 已把监听和观察器放入统一清理。F15 建议缩短订阅存活时间，已有拆卸逻辑可直接复用。[弹层清理](src/internal/anchored-popup.ts#L27)
+- Portable 对同父级保留节点实例、失败后显式重建的契约有 ADR 和测试约束。F05 可在 Web 适配器的批次校验处修复，保持共享协议的差量语义。[核心 ADR](docs/for-ai/adr/2026-10-16-portable-ui-core.md) · [跨层合约测试](test/web-adapter/contracts.spec.mjs)
+
+## 验证与范围限制
+
+- 已复跑 TypeScript 主项目及无 DOM portable 类型检查、构建、72 个公开入口的 API 快照和 122 项 Node 测试。
+- 独立组件 Chromium 套件 245 项通过。Web 适配器 Chromium 与 WebKit 共 54 项通过。npm 制品的文件与体积检查通过，Pages 静态校验通过 7 个页面。
+- 浏览器专项探针使用本地构建，验证表中主要状态、键盘和性能问题。计数来自单个固定夹具，耗时和产线负载所需容量应另按实际页面测量。
+- Node V8 覆盖采样执行同一批 122 项测试，收录文件行覆盖为 22.63%，未计 Playwright 中的组件执行。浏览器用例需要独立合并覆盖数据后才能评估库整体行覆盖。
+- TypeScript AST 扫描 102 个生产模块的 228 条静态运行时导入和导出边，未发现循环、缺失相对链接或第三方运行时导入。扫描范围限静态边，公开包依赖声明也为空。
+- `npm audit` 对 npm registry 的漏洞查询返回 `EACCES`，依赖公告检查仍待完成。环境没有安装 `knip`、`madge`、`depcheck` 或 `ast-grep`，本次采用 TypeScript AST、`rg`、现有包检查及定向测试，未生成全量死导出报告。
+- 硬编码密钥、SQL、鉴权和 CORS 在本组件库审查范围内无实质发现。导航链接接收配置数据的具体问题见 F25。
+
+## 待维护者确认
+
+- 安全政策仍列 `0.1.x`，当前包版本为 `0.2.3`，私密报告入口指向另一个仓库。需要确认 UI 的受支持版本，以及安全报告是否有意集中到该仓库。[支持范围](SECURITY.md#L5) · [报告入口](SECURITY.md#L9) · [包版本](package.json#L3)
+- 远程 Table 消费方是否需要在新请求等待时继续查看上一个结果？这个决定影响 F03 中显示空表还是保留带原页码的只读旧行。
+- 虚拟 Select 若有跨次打开保留搜索的需求，宜明确并始终展示搜索状态。当前的隐藏查询可作为 F23 的默认行为修复依据。
+

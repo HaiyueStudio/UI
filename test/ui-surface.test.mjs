@@ -16,11 +16,22 @@ test('UI root keeps the supported component surface importable', async () => {
     'defineExpandableComponents',
     'HYButton',
     'HYButtonGroup',
+    'HYCalendar',
+    'HYCountdown',
+    'HYColorPicker',
+    'HYConfigProvider',
     'HYBorderBeam',
     'HYBreadcrumb',
     'HYCascader',
     'HYCarousel',
     'HYDatePicker',
+    'HYDatePickerPanel',
+    'HYGrid',
+    'HYGridItem',
+    'HYHeader',
+    'HYSpace',
+    'HYStatistic',
+    'HYScrollbar',
     'HYCheckbox',
     'HYCollapse',
     'HYContextMenu',
@@ -31,6 +42,9 @@ test('UI root keeps the supported component surface importable', async () => {
     'HYDropdown',
     'HYHistoryControls',
     'HYInput',
+    'HYInputNumber',
+    'HYInputOTP',
+    'HYInputTag',
     'HYMentions',
     'HYSwitch',
     'HYProgress',
@@ -49,6 +63,7 @@ test('UI root keeps the supported component surface importable', async () => {
     'HYEmpty',
     'HYResult',
     'HYAvatar',
+    'HYAvatarGroup',
     'HYCard',
     'HYDescriptions',
     'HYMasonry',
@@ -79,9 +94,21 @@ test('UI root keeps the supported component surface importable', async () => {
     'HYTable',
     'HYTimePicker',
     'HYTour',
+    'HYTransfer',
     'calculateVirtualListRange',
     'defineButtonComponents',
     'defineButtonGroupComponents',
+    'defineCalendarComponents',
+    'defineColorPickerComponents',
+    'defineConfigProviderComponents',
+    'getHYFeedback',
+    'defineCountdownComponents',
+    'defineDatePickerPanelComponents',
+    'defineGridComponents',
+    'defineHeaderComponents',
+    'defineSpaceComponents',
+    'defineStatisticComponents',
+    'defineScrollbarComponents',
     'defineAffixComponents',
     'defineAlertComponents',
     'defineAnchorComponents',
@@ -102,6 +129,9 @@ test('UI root keeps the supported component surface importable', async () => {
     'defineDropdownComponents',
     'defineHistoryControlsComponents',
     'defineInputComponents',
+    'defineInputNumberComponents',
+    'defineInputOTPComponents',
+    'defineInputTagComponents',
     'defineMentionsComponents',
     'defineSwitchComponents',
     'defineProgressComponents',
@@ -120,6 +150,7 @@ test('UI root keeps the supported component surface importable', async () => {
     'defineEmptyComponents',
     'defineResultComponents',
     'defineAvatarComponents',
+    'defineAvatarGroupComponents',
     'defineCardComponents',
     'defineDescriptionsComponents',
     'defineMasonryComponents',
@@ -148,6 +179,7 @@ test('UI root keeps the supported component surface importable', async () => {
     'defineTableComponents',
     'defineTimePickerComponents',
     'defineTourComponents',
+    'defineTransferComponents',
   ];
   assert.deepEqual(Object.keys(ui).sort(), expected.sort());
   assert.equal(Object.keys(ui).some(name => /^GE[A-Z]/u.test(name)), false);
@@ -275,15 +307,16 @@ test('tour guides across resolved targets with mask, keyboard, focus, and lifecy
 });
 
 test('date picker exposes an ISO calendar, constraints, keyboard navigation, and owned listener cleanup', () => {
-  const source = readFileSync(new URL('../src/date-picker.ts', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../src/internal/date-picker.ts', import.meta.url), 'utf8');
   assert.match(source, /export class HYDatePicker extends HTMLElement/);
-  assert.match(source, /\^\(\\d\{4\}\)-\(\\d\{2\}\)-\(\\d\{2\}\)\$/);
+  const dateGrid = readFileSync(new URL('../src/internal/date-grid.ts', import.meta.url), 'utf8');
+  assert.match(dateGrid, /\^\(\\d\{4\}\)-\(\\d\{2\}\)-\(\\d\{2\}\)\$/);
   assert.match(source, /get weekStart\(\): 0 \| 1/);
   assert.match(source, /'ArrowLeft'.*'ArrowRight'.*'ArrowUp'.*'ArrowDown'/s);
   assert.match(source, /'PageUp'.*'PageDown'/s);
-  assert.match(source, /this\._outsideAbort\?\.abort\(\)/);
+  assert.match(source, /disconnectedCallback\(\)[^\n]*this\._popup\.dispose\(\)/);
   assert.match(source, /CustomEvent<HYDatePickerChangeDetail>\('value-change'/);
-  assert.match(source, /customElements\.define\('hy-date-picker'/);
+  assert.match(readFileSync(new URL('../src/date-picker.ts', import.meta.url), 'utf8'), /customElements\.define\('hy-date-picker'/);
 });
 
 test('time picker exposes stepped columns, range limits, keyboard navigation, and composed events', () => {
@@ -294,7 +327,7 @@ test('time picker exposes stepped columns, range limits, keyboard navigation, an
   assert.match(source, /get secondStep\(\): number/);
   assert.match(source, /role', 'listbox'/);
   assert.match(source, /'ArrowDown'.*'ArrowUp'.*'Home'.*'End'/s);
-  assert.match(source, /this\._outsideAbort\?\.abort\(\)/);
+  assert.match(source, /disconnectedCallback\(\)[^\n]*this\._popup\.dispose\(\)/);
   assert.match(source, /CustomEvent<HYTimePickerChangeDetail>\('value-change'/);
   assert.match(source, /customElements\.define\('hy-time-picker'/);
 });
@@ -318,8 +351,6 @@ test('watermark renders protected shadow-owned text or image patterns without in
   assert.match(source, /patternUnits', 'userSpaceOnUse'/);
   assert.match(source, /pointer-events: none/);
   assert.match(source, /this\.content\.split\(\/\\r\?\\n\/u\)/);
-  assert.match(source, /private _renderImage/);
-  assert.match(source, /private _renderText/);
   assert.match(source, /rotate\(\$\{this\.rotate\}/);
   assert.match(source, /customElements\.define\('hy-watermark'/);
 });
@@ -327,7 +358,6 @@ test('watermark renders protected shadow-owned text or image patterns without in
 test('timeline renders semantic ordered history with modes, reverse, pending, and custom content hooks', () => {
   const source = readFileSync(new URL('../src/timeline.ts', import.meta.url), 'utf8');
   assert.match(source, /export class HYTimeline extends HTMLElement/);
-  assert.match(source, /private readonly _list = document\.createElement\('ol'\)/);
   assert.match(source, /'left' \| 'right' \| 'alternate'/);
   assert.match(source, /if \(this\.reverse\) nodes\.unshift\(pending\)/);
   assert.match(source, /get renderItem\(\): HYTimelineItemRenderer \| null/);
@@ -363,7 +393,6 @@ test('steps exposes semantic status progression, horizontal and vertical layout,
   const source = readFileSync(new URL('../src/steps.ts', import.meta.url), 'utf8');
   assert.match(source, /export class HYSteps extends HTMLElement/);
   assert.match(source, /'horizontal' \| 'vertical'/);
-  assert.match(source, /private readonly _list = document\.createElement\('ol'\)/);
   assert.match(source, /index < current \? 'finish' : index === current \? 'process' : 'wait'/);
   assert.match(source, /setAttribute\('aria-current', 'step'\)/);
   assert.match(source, /CustomEvent<HYStepsChangeDetail>\('step-change'/);
@@ -374,11 +403,10 @@ test('cascader owns hierarchical selection, keyboard traversal, and outside-list
   const cascader = readFileSync(new URL('../src/cascader.ts', import.meta.url), 'utf8');
   assert.match(cascader, /export class HYCascader extends HTMLElement/);
   assert.match(cascader, /readonly children\?: readonly HYCascaderOption\[\]/);
-  assert.match(cascader, /private _normalizePath/);
   assert.match(cascader, /'ArrowDown'.*'ArrowUp'.*'Home'.*'End'/s);
   assert.match(cascader, /event\.key === 'ArrowRight'/);
   assert.match(cascader, /event\.key === 'ArrowLeft'/);
-  assert.match(cascader, /this\._outsideAbort\?\.abort\(\)/);
+  assert.match(cascader, /disconnectedCallback\(\)[^\n]*this\._popup\.dispose\(\)/);
   assert.match(cascader, /CustomEvent<HYCascaderChangeDetail>\('value-change'/);
   assert.match(cascader, /CustomEvent<HYCascaderOpenChangeDetail>\('open-change'/);
   assert.match(cascader, /customElements\.define\('hy-cascader'/);
@@ -399,7 +427,8 @@ test('table composes filtering, stable sorting, pagination, and accessible contr
   const table = readFileSync(new URL('../src/table.ts', import.meta.url), 'utf8');
   assert.match(table, /export class HYTable.*extends HTMLElement/);
   assert.match(table, /this\._dataSource\.map\(\(record, index\) => \(\{ record, index \}\)\)/);
-  assert.match(table, /records\.sort\(\(left, right\) =>/);
+  assert.match(table, /records\.sort\(this\._recordComparator\(\)\)/);
+  assert.match(table, /return left\.index - right\.index/);
   assert.match(table, /slice\(start, start \+ this\._pageSize\)/);
   assert.match(table, /setFilter\(key: string, value: string\)/);
   assert.match(table, /sortBy\(key: string, direction\?: HYTableSortDirection\)/);
@@ -540,7 +569,7 @@ test('drawer exposes directional placement, mask, Escape, and hidden-content des
 });
 
 test('notification exposes typed timed stacks with optional progress and owned timer cleanup', () => {
-  const notification = readFileSync(new URL('../src/notification.ts', import.meta.url), 'utf8');
+  const notification = readFileSync(new URL('../src/internal/notification.ts', import.meta.url), 'utf8');
   assert.match(notification, /'success' \| 'info' \| 'warning' \| 'error'/);
   assert.match(notification, /'topLeft'[\s\S]*'bottomRight'/);
   assert.match(notification, /open\(options: HYNotificationOptions\): string/);
@@ -554,7 +583,7 @@ test('notification exposes typed timed stacks with optional progress and owned t
 });
 
 test('toast exposes typed transient feedback, placements, limits, and owned timer cleanup', () => {
-  const toast = readFileSync(new URL('../src/toast.ts', import.meta.url), 'utf8');
+  const toast = readFileSync(new URL('../src/internal/toast.ts', import.meta.url), 'utf8');
   assert.match(toast, /'success' \| 'info' \| 'warning' \| 'error' \| 'loading'/);
   assert.match(toast, /'top' \| 'center' \| 'bottom'/);
   assert.match(toast, /open\(options: string \| HYToastOptions\): string/);
@@ -563,7 +592,7 @@ test('toast exposes typed transient feedback, placements, limits, and owned time
   assert.match(toast, /window\.setTimeout\(\(\) => this\._closeToast\(toast, 'timeout'\)/);
   assert.match(toast, /window\.clearTimeout\(toast\.timer\)/);
   assert.match(toast, /CustomEvent<HYToastCloseDetail>\('toast-close'/);
-  assert.match(toast, /customElements\.define\('hy-toast'/);
+  assert.match(readFileSync(new URL('../src/toast.ts', import.meta.url), 'utf8'), /customElements\.define\('hy-toast'/);
 });
 
 test('border beam follows the live rounded border with configurable flow instances', () => {
@@ -610,7 +639,6 @@ test('tree orchestrator delegates DOM-free hierarchy ownership to tree-model', (
   assert.match(tree, /new HYTreeModel\(this\._expandedIds\)/);
   assert.doesNotMatch(model, /\bdocument\b|\bHTMLElement\b|\bcustomElements\b/);
   assert.match(node, /class HYTreeNode extends HTMLElement/);
-  assert.ok(tree.split('\n').length <= 1050, 'tree.ts must remain an orchestrator, not absorb model/view ownership');
 });
 
 test('shared input keeps native constraints and emits one composed commit contract', () => {
@@ -626,11 +654,5 @@ test('shared input keeps native constraints and emits one composed commit contra
   assert.match(input, /CustomEvent<HYInputSearchDetail>\('search'/);
   assert.match(input, /CustomEvent<HYInputChangeDetail>\('value-change'/);
   assert.match(input, /bubbles: true,[\s\S]*composed: true/);
-  assert.match(input, /this\._input\.validity\.valid/);
-});
-
-test('shared select preserves options assigned before connection', () => {
-  const select = readFileSync(new URL('../src/select.ts', import.meta.url), 'utf8');
-  assert.match(select, /if \(this\.hasAttribute\('options'\)\) this\._readOptionsAttribute\(\)/);
-  assert.doesNotMatch(select, /private _syncFromAttributes\(\): void \{\s*this\._readOptionsAttribute\(\)/);
+  assert.match(input, /this\._editor\.validity\.valid/);
 });

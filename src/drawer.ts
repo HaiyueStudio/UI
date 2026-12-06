@@ -1,24 +1,20 @@
+import { containsComposed, focusableElements, focusedElement } from './internal/focus.js';
+
 export type HYDrawerPlacement = 'top' | 'right' | 'bottom' | 'left';
 export type HYDrawerCloseReason = 'action' | 'mask' | 'escape' | 'programmatic';
+export type HYDrawerBeforeClose = (reason: HYDrawerCloseDetail['reason'], signal: AbortSignal) => boolean | void | Promise<boolean | void>;
 
 export interface HYDrawerCloseDetail {
   readonly reason: HYDrawerCloseReason | string;
 }
 
 const CONTENT_DESTROY_DELAY = 220;
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',');
+const openDrawers = new WeakMap<Document, HYDrawer[]>();
 
 const DRAWER_STYLES = `
       :host {
         position: fixed;
-        z-index: var(--hy-drawer-z-index, 1000);
+        z-index: var(--_drawer-stack-z, var(--hy-drawer-z-index, 1000));
         inset: 0;
         display: block;
         pointer-events: none;
@@ -225,17 +221,22 @@ export class HYDrawer extends HTMLElement {
   }
 
   disconnectedCallback(): void {
-    this._detachDocumentListener();
+    this._cancelClose();
+    const wasTop = this._detachDocumentListener();
+    if (wasTop) this._restoreStackFocus(this._returnFocus);
     this._cancelContentDestroy();
     this._returnFocus = null;
     this._wasOpen = false;
   }
 
-  attributeChangedCallback(name: string): void {
+  attributeChangedCallback(name: string, previous: string | null, next: string | null): void {
     if (name === 'heading') this._syncHeading();
     if (name === 'placement') this._syncPlacement();
-    if (name === 'mask') this._syncPanelSemantics();
-    if (name === 'open' && this.isConnected) this._syncOpen();
+    if (name === 'mask') { this._syncPanelSemantics(); this._syncStack(); }
+    if (name === 'open' && (previous === null) !== (next === null)) {
+      this._cancelClose();
+      if (this.isConnected) this._syncOpen();
+    }
     if (name === 'destroy-on-hidden' && this.isConnected && !this.open) {
       if (this.destroyOnHidden) this._scheduleContentDestroy(0);
       else this._restoreContent();
@@ -269,8 +270,47 @@ export class HYDrawer extends HTMLElement {
     this.open = true;
   }
 
+  private _beforeClose: HYDrawerBeforeClose | null = null;
+  private _closeRequest: AbortController | null = null;
+
+  get beforeClose(): HYDrawerBeforeClose | null { return this._beforeClose; }
+  set beforeClose(value: HYDrawerBeforeClose | null) {
+    this._cancelClose();
+    this._beforeClose = value;
+  }
+
   close(reason: HYDrawerCloseDetail['reason'] = 'programmatic'): void {
-    if (!this.open) return;
+    if (!this.open || this._closeRequest) return;
+    if (!this._beforeClose) { this._finishClose(reason); return; }
+    const request = new AbortController();
+    this._closeRequest = request;
+    this._panel.setAttribute('aria-busy', 'true');
+    const finish = (approved: boolean | void): void => {
+      if (this._closeRequest !== request) return;
+      this._closeRequest = null;
+      this._panel.removeAttribute('aria-busy');
+      if (approved !== false) this._finishClose(reason);
+    };
+    const fail = (error: unknown): void => {
+      if (this._closeRequest !== request) return;
+      finish(false);
+      this.dispatchEvent(new CustomEvent('drawer-close-error', { detail: { reason, error }, bubbles: true, composed: true }));
+    };
+    try {
+      const result = this._beforeClose(reason, request.signal);
+      if (typeof result === 'object') void Promise.resolve(result).then(finish, fail);
+      else finish(result);
+    } catch (error) { fail(error); }
+  }
+
+  private _cancelClose(): void {
+    const request = this._closeRequest;
+    this._closeRequest = null;
+    this._panel.removeAttribute('aria-busy');
+    request?.abort();
+  }
+
+  private _finishClose(reason: HYDrawerCloseDetail['reason']): void {
     this._closeReason = reason;
     this.open = false;
   }
@@ -299,51 +339,89 @@ export class HYDrawer extends HTMLElement {
     if (this.open) {
       this._cancelContentDestroy();
       this._restoreContent();
-      this._returnFocus ??= document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      this._returnFocus ??= focusedElement(this.ownerDocument);
       this._panel.setAttribute('aria-hidden', 'false');
       this._syncPanelSemantics();
       this._attachDocumentListener();
       this._wasOpen = true;
       queueMicrotask(() => {
-        if (this.open && this.isConnected) this._closeButton.focus();
+        if (this.open && this.isConnected && openDrawers.get(this.ownerDocument)?.at(-1) === this) this._closeButton.focus();
       });
       return;
     }
 
     this._panel.setAttribute('aria-hidden', 'true');
     this._syncPanelSemantics();
-    this._detachDocumentListener();
+    const wasTop = this._detachDocumentListener();
     this._scheduleContentDestroy(this._wasOpen ? CONTENT_DESTROY_DELAY : 0);
     if (!this._wasOpen) return;
 
     this._wasOpen = false;
     const reason = this._closeReason;
+    const opener = this._returnFocus;
+    this._returnFocus = null;
     this._closeReason = 'programmatic';
     this.dispatchEvent(new CustomEvent<HYDrawerCloseDetail>('drawer-close', {
       detail: { reason },
       bubbles: true,
       composed: true,
     }));
-    this._returnFocus?.focus();
-    this._returnFocus = null;
+    if (wasTop && !this.open) this._restoreStackFocus(opener);
   }
 
   private _attachDocumentListener(): void {
     if (this._documentListenerAbort) return;
+    const document = this.ownerDocument;
+    const stack = openDrawers.get(document) ?? [];
+    stack.push(this);
+    openDrawers.set(document, stack);
+    this._syncStack();
     this._documentListenerAbort = new AbortController();
     document.addEventListener('keydown', this._onDocumentKeyDown, {
-      capture: true,
       signal: this._documentListenerAbort.signal,
     });
   }
 
-  private _detachDocumentListener(): void {
+  private _detachDocumentListener(): boolean {
     this._documentListenerAbort?.abort();
     this._documentListenerAbort = null;
+    const stack = openDrawers.get(this.ownerDocument);
+    const index = stack?.indexOf(this) ?? -1;
+    if (!stack || index < 0) return false;
+    const wasTop = index === stack.length - 1;
+    stack.splice(index, 1);
+    for (const drawer of stack) {
+      if (containsComposed(this._panel, drawer._returnFocus)) drawer._returnFocus = this._returnFocus;
+    }
+    this.style.removeProperty('--_drawer-stack-z');
+    this._panel.inert = false;
+    this._syncStack();
+    return wasTop;
+  }
+
+  private _syncStack(): void {
+    const stack = openDrawers.get(this.ownerDocument) ?? [];
+    if (!stack.length) return;
+    for (const drawer of stack) drawer.style.removeProperty('--_drawer-stack-z');
+    const base = stack.length > 1 ? Math.max(...stack.map(drawer => Number(getComputedStyle(drawer).zIndex) || 0)) : 0;
+    for (const [index, drawer] of stack.entries()) {
+      if (stack.length > 1) drawer.style.setProperty('--_drawer-stack-z', String(base + index));
+      drawer._panel.inert = stack.slice(index + 1).some(upper => upper.mask && !containsComposed(drawer._panel, upper));
+    }
+  }
+
+  private _restoreStackFocus(opener: HTMLElement | null): void {
+    const top = openDrawers.get(this.ownerDocument)?.at(-1);
+    const active = focusedElement(this.ownerDocument);
+    if (top && containsComposed(top._panel, active)) return;
+    if (active && active !== this.ownerDocument.body && !containsComposed(this._panel, active)) return;
+    if (top && (top.mask || !opener?.isConnected)) {
+      (opener?.isConnected && containsComposed(top._panel, opener) ? opener : top._closeButton).focus();
+    } else if (opener?.isConnected) opener.focus();
   }
 
   private _onDocumentKeyDown = (event: KeyboardEvent): void => {
-    if (!this.open) return;
+    if (!this.open || event.defaultPrevented || openDrawers.get(this.ownerDocument)?.at(-1) !== this) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       this.close('escape');
@@ -351,22 +429,19 @@ export class HYDrawer extends HTMLElement {
     }
     if (event.key !== 'Tab' || !this.mask) return;
 
-    const focusable = [this._closeButton, ...this.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)]
-      .filter(element => !element.hidden && element.getAttribute('aria-hidden') !== 'true');
+    const focusable = focusableElements(this._panel);
     if (focusable.length === 0) {
       event.preventDefault();
       this._panel.focus();
       return;
     }
-    const active = this.shadowRoot?.activeElement ?? document.activeElement;
-    const index = focusable.indexOf(active as HTMLElement);
+    const active = focusedElement(this.ownerDocument);
+    const index = active ? focusable.indexOf(active) : -1;
+    // Handle the same Tab order on platforms with different native button tab preferences.
+    event.preventDefault();
     if (event.shiftKey && index <= 0) {
-      event.preventDefault();
       focusable[focusable.length - 1]?.focus();
-    } else if (!event.shiftKey && (index < 0 || index === focusable.length - 1)) {
-      event.preventDefault();
-      focusable[0]?.focus();
-    }
+    } else focusable[(index + (event.shiftKey ? -1 : 1)) % focusable.length]?.focus();
   };
 
   private _scheduleContentDestroy(delay: number): void {

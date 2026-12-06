@@ -77,7 +77,8 @@ export class HYImage extends HTMLElement {
     if (!fallback) { image.srcset = this.getAttribute('srcset') ?? ''; image.sizes = this.getAttribute('sizes') ?? ''; }
     image.addEventListener('load', () => { if (this._image !== image) return; this._status = 'loaded'; this._sync(); this.dispatchEvent(new CustomEvent<HYImageLoadDetail>('image-load', { detail: { src: image.currentSrc || src, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight }, bubbles: true, composed: true })); }, { signal });
     image.addEventListener('error', () => {
-      this.dispatchEvent(new CustomEvent<HYImageErrorDetail>('image-error', { detail: { src, fallback }, bubbles: true, composed: true }));
+      if (this._image !== image) return;
+      this.dispatchEvent(new CustomEvent<HYImageErrorDetail>('image-error', { detail: { src: image.currentSrc || src, fallback }, bubbles: true, composed: true }));
       if (this._image !== image) return;
       if (!fallback && this.fallback && this.fallback !== src) { this._usedFallback = true; this._load(this.fallback, true); } else { this._status = 'error'; image.hidden = true; this._sync(); }
     }, { signal });

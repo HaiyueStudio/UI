@@ -15,7 +15,14 @@ export function isSnapshot(value: object): boolean { return snapshots.has(value)
 export function snapshot<T>(value: T): T {
   if (!value || typeof value !== 'object') return value;
   if (snapshots.has(value)) return value;
-  const result = Array.isArray(value) ? Object.freeze(value.map(snapshot))
+  const result = Array.isArray(value) ? Object.freeze(Array.from({ length: value.length }, (_, index) => snapshot(value[index])))
     : Object.freeze(Object.fromEntries(Object.entries(value).map(([key, item]) => [key, snapshot(item)])));
   snapshots.add(result); return result as T;
+}
+
+/** Existing modals keep their order. Simultaneous openings use scoped keys as a stable tie-break. */
+export function reconcileDialogStack(previous: readonly string[], visible: Iterable<string>): string[] {
+  const opened = new Set(visible);
+  const retained = previous.filter(key => opened.delete(key));
+  return retained.concat([...opened].sort());
 }

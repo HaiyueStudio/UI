@@ -1,9 +1,14 @@
+import { hyText, watchLocale } from './internal/locale.js';
+import { HYValueField } from './internal/value-field.js';
+import { HYAnchoredPopup } from './internal/anchored-popup.js';
+
 export type HYCascaderValue = string | number;
 
 export interface HYCascaderOption {
   readonly label: string;
   readonly value: HYCascaderValue;
   readonly disabled?: boolean;
+  readonly hasChildren?: boolean;
   readonly children?: readonly HYCascaderOption[];
 }
 
@@ -15,6 +20,8 @@ export interface HYCascaderChangeDetail {
 export interface HYCascaderOpenChangeDetail {
   readonly open: boolean;
 }
+export interface HYCascaderMultipleChangeDetail { readonly values: readonly (readonly HYCascaderValue[])[]; }
+export type HYCascaderLoadChildren = (path: readonly HYCascaderOption[], signal: AbortSignal) => Promise<readonly HYCascaderOption[]>;
 
 const PANEL_ID_PREFIX = 'hy-cascader-panel';
 
@@ -33,6 +40,7 @@ function normalizeOptions(value: unknown): HYCascaderOption[] {
       label: String(record.label ?? record.value),
       value: record.value,
       disabled: Boolean(record.disabled),
+      ...(record.hasChildren ? { hasChildren: true } : {}),
       ...(children.length ? { children } : {}),
     }];
   });
@@ -40,21 +48,38 @@ function normalizeOptions(value: unknown): HYCascaderOption[] {
 
 /** Tree-backed cascading dropdown that commits a complete value path. */
 export class HYCascader extends HTMLElement {
+  static readonly formAssociated = true;
   private readonly _control = document.createElement('div');
   private readonly _trigger = document.createElement('button');
   private readonly _label = document.createElement('span');
   private readonly _arrow = document.createElement('span');
   private readonly _clear = document.createElement('button');
   private readonly _panel = document.createElement('div');
+  private readonly _search = document.createElement('input');
+  private readonly _choices = document.createElement('div');
+  private readonly _selectedPaths = document.createElement('div');
   private readonly _panelId = `${PANEL_ID_PREFIX}-${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
   private _options: readonly HYCascaderOption[] = [];
   private _value: readonly HYCascaderValue[] = [];
   private _activePath: readonly HYCascaderValue[] = [];
   private _reflecting = false;
-  private _outsideAbort: AbortController | null = null;
+  private _loadChildren: HYCascaderLoadChildren | null = null;
+  private readonly _requests = new Map<string, AbortController>();
+  private readonly _popup = new HYAnchoredPopup(this, this._control, this._panel, () => { this.open = false; }, 'bottom', false);
+  private readonly _field = new HYValueField(this, this._trigger, () => JSON.stringify(this.multiple ? this.values : this.value), state => {
+    this.open = false;
+    try {
+      const value: unknown = JSON.parse(state);
+      if (Array.isArray(value)) {
+        if (this.multiple) this.values = value;
+        else this.value = value;
+      }
+    } catch { /* Ignore invalid restored state. */ }
+    this._render();
+  });
 
   static get observedAttributes(): string[] {
-    return ['options', 'value', 'placeholder', 'display-separator', 'disabled', 'clearable', 'change-on-select', 'open', 'aria-label'];
+    return ['options', 'value', 'placeholder', 'display-separator', 'disabled', 'clearable', 'change-on-select', 'open', 'aria-label', 'name', 'required', 'searchable', 'multiple', 'values'];
   }
 
   constructor() {
@@ -73,7 +98,7 @@ export class HYCascader extends HTMLElement {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         min-width: 0;
-        height: var(--hy-cascader-height, var(--hy-control-height-md, 34px));
+        height: var(--hy-cascader-height, var(--hy-default-control-height, var(--hy-control-height-md, 34px)));
         box-sizing: border-box;
         border: 1px solid var(--hy-border-color, #3d4654);
         border-radius: var(--hy-cascader-radius, var(--hy-radius-md, 6px));
@@ -117,7 +142,7 @@ export class HYCascader extends HTMLElement {
       :host([disabled]) { opacity: 0.52; }
       :host([disabled]) .trigger, :host([disabled]) .clear { cursor: not-allowed; }
       .panel {
-        position: absolute;
+        position: fixed; inset: auto; margin: 0; max-height: calc(100dvh - 16px); overflow: auto;
         z-index: var(--hy-cascader-z-index, 50);
         top: calc(100% + 6px);
         left: 0;
@@ -130,6 +155,13 @@ export class HYCascader extends HTMLElement {
         box-shadow: 0 12px 32px var(--hy-menu-shadow-color, rgba(0, 0, 0, 0.36));
       }
       .panel[hidden] { display: none; }
+      .panel { flex-direction: column; }
+      .choices { display: flex; min-width: 0; overflow: auto; }
+      .search { box-sizing: border-box; margin: var(--hy-space-4, 8px); padding: var(--hy-space-4, 8px); border: 1px solid var(--hy-border-color, #3d4654); border-radius: var(--hy-radius-sm, 4px); color: inherit; background: var(--hy-input-bg-color, #121822); font: inherit; }
+      .paths { display: flex; flex-wrap: wrap; gap: var(--hy-space-2, 4px); padding: var(--hy-space-3, 6px); }
+      .paths button { border: 1px solid var(--hy-border-color, #3d4654); border-radius: var(--hy-radius-sm, 4px); color: inherit; background: var(--hy-hover-bg-color, #242752); font: inherit; cursor: pointer; }
+      .results { display: grid; min-width: min(230px, 75vw); }
+      [hidden] { display: none !important; }
       .column {
         flex: 0 0 var(--hy-cascader-column-width, 184px);
         min-width: 130px;
@@ -192,6 +224,23 @@ export class HYCascader extends HTMLElement {
     this._panel.id = this._panelId;
     this._panel.className = 'panel';
     this._panel.part.add('panel');
+    this._search.type = 'search'; this._search.className = 'search'; this._search.part.add('search');
+    this._search.placeholder = hyText(this, 'Search paths'); this._search.setAttribute('aria-label', hyText(this, 'Search paths'));
+    this._search.addEventListener('input', () => this._renderPanel());
+    this._search.addEventListener('keydown', event => {
+      if (event.isComposing || (event.key !== 'ArrowDown' && event.key !== 'Enter')) return;
+      event.preventDefault();
+      const choice = this._choices.querySelector<HTMLButtonElement>('button:not(:disabled)');
+      if (event.key === 'ArrowDown') choice?.focus();
+      else choice?.click();
+    });
+    this._panel.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+      event.preventDefault(); this.open = false; this._trigger.focus();
+    });
+    this._choices.className = 'choices';
+    this._selectedPaths.className = 'paths'; this._selectedPaths.part.add('selected-paths');
+    this._panel.append(this._search, this._selectedPaths, this._choices);
     this._control.append(this._trigger, this._clear);
     root.append(style, this._control, this._panel);
     this._trigger.addEventListener('click', () => { if (!this.disabled) this.open = !this.open; });
@@ -211,31 +260,33 @@ export class HYCascader extends HTMLElement {
     });
   }
 
+  private _stopLocale: (() => void) | null = null;
   connectedCallback(): void {
+    this._stopLocale?.();
+    this._stopLocale = watchLocale(this, () => this._render());
     this._syncAttributes();
     this._render();
-    this._syncOutsideListener();
+    this._field.connect();
   }
-
-  disconnectedCallback(): void {
-    this._outsideAbort?.abort();
-    this._outsideAbort = null;
-  }
+  disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null; this._popup.dispose(); this._cancelLoads(); }
 
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
     if (oldValue === newValue || this._reflecting) return;
-    if (name === 'options') this._readOptionsAttribute();
+    if (name === 'options') { this._cancelLoads(); this._readOptionsAttribute(); this._readValueAttribute(); }
     if (name === 'value') this._readValueAttribute();
-    if (name === 'open' && this.open) this._activePath = [...this._value];
+    if (name === 'open') {
+      if (this.open) this._activePath = [...(this.multiple ? this.values.at(-1) ?? [] : this._value)];
+      else this._search.value = '';
+    }
     this._render();
     if (name === 'open') {
-      this._syncOutsideListener();
       this._dispatchOpenChange();
     }
   }
 
   get options(): readonly HYCascaderOption[] { return this._options; }
   set options(value: readonly HYCascaderOption[]) {
+    this._cancelLoads();
     this._options = normalizeOptions(value);
     this._value = this._normalizePath(this._value);
     this._activePath = this.open ? [...this._value] : [];
@@ -250,10 +301,45 @@ export class HYCascader extends HTMLElement {
     this._reflectValue();
     this._render();
   }
+  get searchable(): boolean { return this.hasAttribute('searchable'); }
+  set searchable(value: boolean) { this.toggleAttribute('searchable', value); }
+  get multiple(): boolean { return this.hasAttribute('multiple'); }
+  set multiple(value: boolean) { this.toggleAttribute('multiple', value); }
+  get values(): HYCascaderValue[][] {
+    let raw: unknown;
+    try { raw = JSON.parse(this.getAttribute('values') ?? '[]'); }
+    catch { return []; }
+    if (!Array.isArray(raw)) return [];
+    const paths = new Map<string, HYCascaderValue[]>();
+    for (const path of raw) {
+      if (!Array.isArray(path) || !path.length) continue;
+      const value = this._normalizePath(path);
+      if (value.length === path.length) paths.set(JSON.stringify(value), value);
+    }
+    return [...paths.values()];
+  }
+  set values(value: readonly (readonly HYCascaderValue[])[]) { this.setAttribute('values', JSON.stringify(value)); }
+  get loadChildren(): HYCascaderLoadChildren | null { return this._loadChildren; }
+  set loadChildren(value: HYCascaderLoadChildren | null) { this._cancelLoads(); this._loadChildren = value; this._render(); }
 
   get open(): boolean { return this.hasAttribute('open'); }
-  set open(value: boolean) { this.toggleAttribute('open', Boolean(value)); }
-  get disabled(): boolean { return this.hasAttribute('disabled'); }
+  set open(value: boolean) { this.toggleAttribute('open', Boolean(value) && !this.disabled); }
+  get form(): HTMLFormElement | null { return this._field.internals.form; }
+  get validity(): ValidityState { return this._field.internals.validity; }
+  get validationMessage(): string { return this._field.internals.validationMessage; }
+  checkValidity(): boolean { return this._field.internals.checkValidity(); }
+  reportValidity(): boolean { return this._field.internals.reportValidity(); }
+  setCustomValidity(message: string): void { this._field.setError(message); this._render(); }
+  formDisabledCallback(disabled: boolean): void {
+    this._field.disabled = disabled;
+    if (disabled) { this._cancelLoads(); this.open = false; }
+    this._render();
+  }
+  formResetCallback(): void { this._field.reset(); this._render(); }
+  formStateRestoreCallback(state: string | File | FormData | null): void { this._field.restore(state); }
+  override focus(options?: FocusOptions): void { this._trigger.focus(options); }
+
+  get disabled(): boolean { return this.hasAttribute('disabled') || this._field.disabled; }
   set disabled(value: boolean) { this.toggleAttribute('disabled', Boolean(value)); }
   get clearable(): boolean { return this.getAttribute('clearable') !== 'false'; }
   set clearable(value: boolean) { this.setAttribute('clearable', String(Boolean(value))); }
@@ -317,8 +403,10 @@ export class HYCascader extends HTMLElement {
   }
 
   private _render(): void {
-    const selected = this._resolveOptions(this._value);
-    const text = selected.map(option => option.label).join(this.displaySeparator);
+    const selection = this.multiple ? this.values : this.value;
+    this._field.sync(JSON.stringify(selection), !selection.length);
+    const selectionLabels = this.multiple ? this.values.map(path => this._pathLabel(path)) : [this._pathLabel(this._value)];
+    const text = selectionLabels.join(', ');
     this._label.textContent = text || this.placeholder;
     this._label.classList.toggle('placeholder', !text);
     this._trigger.disabled = this.disabled;
@@ -326,19 +414,31 @@ export class HYCascader extends HTMLElement {
     const accessibleName = this.getAttribute('aria-label');
     if (accessibleName) this._trigger.setAttribute('aria-label', accessibleName);
     else this._trigger.removeAttribute('aria-label');
-    this._clear.hidden = !this.clearable || !this._value.length;
+    this._clear.hidden = !this.clearable || !selection.length;
     this._clear.disabled = this.disabled;
-    this._panel.hidden = !this.open;
-    if (this.open) this._renderPanel(); else this._panel.replaceChildren();
+
+    if (this.open && !this.disabled) {
+      this._renderPanel();
+      this._popup.show();
+    } else {
+      this._popup.hide();
+      this._choices.replaceChildren();
+    }
   }
 
   private _renderPanel(): void {
+    this._search.hidden = !this.searchable;
+    this._renderSelectedPaths();
+    if (this.searchable && this._search.value.trim()) {
+      this._renderSearchResults(this._search.value.trim().toLocaleLowerCase());
+      return;
+    }
     if (!this._options.length) {
       const empty = document.createElement('div');
       empty.className = 'empty';
       empty.part.add('empty');
-      empty.textContent = 'No options';
-      this._panel.replaceChildren(empty);
+      empty.textContent = hyText(this, 'No options');
+      this._choices.replaceChildren(empty);
       return;
     }
     const columns: HTMLUListElement[] = [];
@@ -359,7 +459,47 @@ export class HYCascader extends HTMLElement {
       options = active.children;
       depth += 1;
     }
-    this._panel.replaceChildren(...columns);
+    this._choices.replaceChildren(...columns);
+  }
+
+  private _pathLabel(path: readonly HYCascaderValue[]): string { return this._resolveOptions(path).map(option => option.label).join(this.displaySeparator); }
+  private _renderSelectedPaths(): void {
+    const values = this.multiple ? this.values : [];
+    this._selectedPaths.hidden = !values.length;
+    this._selectedPaths.replaceChildren(...values.map(path => {
+      const button = document.createElement('button'); button.type = 'button';
+      const label = this._pathLabel(path);
+      button.textContent = `${label} ×`; button.setAttribute('aria-label', `Remove ${label}`);
+      button.addEventListener('click', () => { this._commit(path, false); (this.searchable ? this._search : this._trigger).focus(); });
+      return button;
+    }));
+  }
+  private _renderSearchResults(query: string): void {
+    const results = document.createElement('div'); results.className = 'results'; results.part.add('results');
+    const visit = (options: readonly HYCascaderOption[], parent: HYCascaderValue[], labels: string[]): void => {
+      for (const option of options) {
+        if (option.disabled) continue;
+        const path = [...parent, option.value];
+        const names = [...labels, option.label];
+        const text = names.join(this.displaySeparator);
+        if ((this.changeOnSelect || !this._canExpand(option)) && text.toLocaleLowerCase().includes(query)) {
+          const button = document.createElement('button'); button.type = 'button'; button.className = 'option';
+          button.part.add('search-option'); button.textContent = text;
+          if (this.multiple) button.setAttribute('aria-pressed', String(this._isSelected(path)));
+          button.addEventListener('click', () => { this._commit(path, !this.multiple); (this.multiple ? this._search : this._trigger).focus(); });
+          results.append(button);
+        }
+        if (option.children?.length) visit(option.children, path, names);
+      }
+    };
+    visit(this._options, [], []);
+    if (!results.childElementCount) { results.textContent = hyText(this, 'No matching paths'); results.setAttribute('role', 'status'); }
+    this._choices.replaceChildren(results);
+  }
+  private _canExpand(option: HYCascaderOption): boolean { return Boolean(option.children?.length || option.hasChildren && this._loadChildren); }
+  private _isSelected(path: readonly HYCascaderValue[]): boolean {
+    const key = JSON.stringify(path);
+    return this.values.some(value => JSON.stringify(value) === key);
   }
 
   private _createOption(option: HYCascaderOption, depth: number, activeValue: HYCascaderValue | undefined): HTMLLIElement {
@@ -370,18 +510,21 @@ export class HYCascader extends HTMLElement {
     button.className = 'option';
     button.part.add('option');
     button.setAttribute('role', 'option');
-    button.setAttribute('aria-selected', String(activeValue !== undefined && sameValue(option.value, activeValue)));
+    const path = [...this._activePath.slice(0, depth), option.value];
+    button.setAttribute('aria-selected', String(this.multiple && !this._canExpand(option) ? this._isSelected(path) : activeValue !== undefined && sameValue(option.value, activeValue)));
     button.disabled = Boolean(option.disabled);
     const label = document.createElement('span');
     label.className = 'option-label';
     label.textContent = option.label;
     button.append(label);
-    if (option.children?.length) {
+    if (this._canExpand(option)) {
       button.setAttribute('aria-haspopup', 'listbox');
       const arrow = document.createElement('span');
       arrow.className = 'option-arrow';
       arrow.setAttribute('aria-hidden', 'true');
-      arrow.textContent = '›';
+      const busy = this._requests.has(JSON.stringify(path));
+      arrow.textContent = busy ? '…' : '›';
+      button.setAttribute('aria-busy', String(busy));
       button.append(arrow);
     }
     button.addEventListener('click', () => this._activateOption(option, depth));
@@ -394,16 +537,67 @@ export class HYCascader extends HTMLElement {
     if (option.disabled) return;
     const next = [...this._activePath.slice(0, depth), option.value];
     this._activePath = next;
-    if (option.children?.length) {
-      if (this.changeOnSelect) this._commit(next, false);
-      else this._renderPanel();
-      if (focusNext) queueMicrotask(() => this._panel.querySelector<HTMLUListElement>(`.column[data-depth="${depth + 1}"]`)?.querySelector<HTMLButtonElement>('.option:not(:disabled)')?.focus());
+    if (option.hasChildren && !option.children?.length && this._loadChildren) {
+      void this._load(next, focusNext);
       return;
     }
-    this._commit(next, true);
+    if (option.children?.length) {
+      this._activateBranch(next, focusNext);
+      return;
+    }
+    this._commit(next, !this.multiple);
+    if (this.multiple) this._focusOption(next);
+  }
+
+  private _activateBranch(path: readonly HYCascaderValue[], focusNext: boolean): void {
+    if (this.changeOnSelect) this._commit(path, false);
+    else this._renderPanel();
+    if (focusNext) queueMicrotask(() => this._choices.querySelector<HTMLButtonElement>(`.column[data-depth="${path.length}"] .option:not(:disabled)`)?.focus());
+  }
+
+  private _focusOption(path: readonly HYCascaderValue[]): void {
+    const depth = path.length - 1;
+    const column = this._choices.querySelector(`.column[data-depth="${depth}"]`);
+    const options = depth === 0 ? this._options : this._resolveOptions(path.slice(0, depth)).at(-1)?.children ?? [];
+    const index = options.findIndex(option => option.value === path.at(-1));
+    column?.querySelectorAll<HTMLButtonElement>('.option')[index]?.focus();
+  }
+  private async _load(path: readonly HYCascaderValue[], focusNext: boolean): Promise<void> {
+    const load = this._loadChildren;
+    const key = JSON.stringify(path);
+    if (!load || this._requests.has(key)) return;
+    const request = new AbortController();
+    this._requests.set(key, request);
+    this._renderPanel();
+    try {
+      const options = this._resolveOptions(path);
+      const children = await load(options.map(option => ({ ...option })), request.signal);
+      if (request.signal.aborted) return;
+      if (!Array.isArray(children)) throw new TypeError('Expected child options');
+      const current = options.at(-1);
+      if (current) Object.assign(current, { children: normalizeOptions(children), hasChildren: false });
+      if (this.open && JSON.stringify(this._activePath) === key) this._activateBranch(path, focusNext);
+    } catch (error) {
+      if (!request.signal.aborted) this.dispatchEvent(new CustomEvent('load-error', { detail: { path, error }, bubbles: true, composed: true }));
+    } finally {
+      if (this._requests.get(key) === request) { this._requests.delete(key); this._render(); }
+    }
+  }
+  private _cancelLoads(): void {
+    for (const request of this._requests.values()) request.abort();
+    this._requests.clear();
   }
 
   private _commit(value: readonly HYCascaderValue[], close: boolean): void {
+    if (this.multiple) {
+      const key = JSON.stringify(value);
+      this.values = !value.length ? [] : this._isSelected(value) ? this.values.filter(path => JSON.stringify(path) !== key) : [...this.values, [...value]];
+      if (close) this.open = false;
+      this.dispatchEvent(new CustomEvent<HYCascaderMultipleChangeDetail>('value-change', {
+        bubbles: true, composed: true, detail: { values: this.values },
+      }));
+      return;
+    }
     this._value = this._normalizePath(value);
     this._activePath = [...this._value];
     this._reflectValue();
@@ -423,7 +617,7 @@ export class HYCascader extends HTMLElement {
       this._trigger.focus();
       return;
     }
-    if (event.key === 'ArrowRight' && option.children?.length) {
+    if (event.key === 'ArrowRight' && this._canExpand(option)) {
       event.preventDefault();
       this._activateOption(option, depth, true);
       return;
@@ -443,19 +637,6 @@ export class HYCascader extends HTMLElement {
     buttons[next]?.focus();
   }
 
-  private _syncOutsideListener(): void {
-    this._outsideAbort?.abort();
-    this._outsideAbort = null;
-    if (!this.open || !this.isConnected) return;
-    const abort = new AbortController();
-    this._outsideAbort = abort;
-    queueMicrotask(() => {
-      if (abort.signal.aborted) return;
-      document.addEventListener('pointerdown', event => {
-        if (!event.composedPath().includes(this)) this.open = false;
-      }, { capture: true, signal: abort.signal });
-    });
-  }
 
   private _dispatchOpenChange(): void {
     this.dispatchEvent(new CustomEvent<HYCascaderOpenChangeDetail>('open-change', {

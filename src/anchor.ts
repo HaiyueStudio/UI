@@ -1,3 +1,5 @@
+import { safeHref } from './internal/presentation.js';
+
 export type HYAnchorDirection = 'vertical' | 'horizontal';
 
 export interface HYAnchorItem {
@@ -159,13 +161,16 @@ export class HYAnchor extends HTMLElement {
         const wrap = document.createElement('div');
         const link = document.createElement('a');
         wrap.className = 'item'; wrap.part.add('item');
-        link.part.add('link'); link.href = item.href; link.textContent = item.title; link.dataset.href = item.href;
+        const href = safeHref(item.href, this.ownerDocument.baseURI);
+        link.part.add('link');
+        if (href && !item.disabled) link.href = href;
+        link.textContent = item.title; link.dataset.href = item.href;
         link.style.setProperty('--_depth', String(depth));
         link.classList.toggle('active', item.href === this.activeHref);
         link.classList.toggle('disabled', Boolean(item.disabled));
         if (item.href === this.activeHref) link.setAttribute('aria-current', 'location');
-        if (item.disabled) { link.setAttribute('aria-disabled', 'true'); link.tabIndex = -1; }
-        link.addEventListener('click', event => this._onClick(event, item));
+        if (item.disabled || !href) { link.setAttribute('aria-disabled', 'true'); link.tabIndex = -1; }
+        else link.addEventListener('click', event => this._onClick(event, item));
         wrap.append(link); this._list.append(wrap);
         append(item.children ?? [], depth + 1);
       }

@@ -38,6 +38,7 @@ import { defineSpinComponents } from './spin.js';
 import { definePopoverComponents } from './popover.js';
 import { definePopconfirmComponents } from './popconfirm.js';
 import { defineFormComponents } from './form.js';
+import { defineInputNumberComponents } from './input-number.js';
 import { defineFormItemComponents } from './form-item.js';
 import { defineUploadComponents } from './upload.js';
 import { defineAutoCompleteComponents } from './auto-complete.js';
@@ -76,6 +77,43 @@ import { defineCollapseComponents } from './collapse.js';
 import { defineAlertComponents } from './alert.js';
 import { defineAnchorComponents } from './anchor.js';
 import { defineSegmentedComponents } from './segmented.js';
+import { defineCalendarComponents } from './calendar.js';
+import { defineColorPickerComponents } from './color-picker.js';
+import { defineConfigProviderComponents } from './config-provider.js';
+import { defineInputTagComponents } from './input-tag.js';
+import { defineInputOTPComponents } from './input-otp.js';
+import { defineTransferComponents } from './transfer.js';
+import { defineGridComponents } from './grid.js';
+import { defineSpaceComponents } from './space.js';
+import { defineStatisticComponents } from './statistic.js';
+import { defineCountdownComponents } from './countdown.js';
+import { defineDatePickerPanelComponents } from './date-picker-panel.js';
+import { defineScrollbarComponents } from './scrollbar.js';
+import { defineHeaderComponents } from './header.js';
+
+export { defineHeaderComponents, HYHeader } from './header.js';
+export { defineGridComponents, HYGrid, HYGridItem } from './grid.js';
+export type { HYGridBreakpoint, HYGridSpans } from './grid.js';
+export { defineSpaceComponents, HYSpace } from './space.js';
+export type { HYSpaceAlign, HYSpaceDirection, HYSpaceJustify } from './space.js';
+export { defineStatisticComponents, HYStatistic } from './statistic.js';
+export { defineCountdownComponents, HYCountdown } from './countdown.js';
+export type { HYCountdownFinishDetail } from './countdown.js';
+export { defineDatePickerPanelComponents, HYDatePickerPanel } from './date-picker-panel.js';
+export { defineScrollbarComponents, HYScrollbar } from './scrollbar.js';
+export type { HYScrollbarLoadErrorDetail, HYScrollbarLoadMore, HYScrollbarLoadResult, HYScrollbarPosition } from './scrollbar.js';
+export { defineCalendarComponents, HYCalendar } from './calendar.js';
+export type { HYCalendarCell, HYCalendarChangeDetail, HYCalendarMode, HYCalendarModeChangeDetail, HYCalendarViewChangeDetail } from './calendar.js';
+export { defineColorPickerComponents, HYColorPicker } from './color-picker.js';
+export type { HYColorFormat, HYColorPickerChangeDetail } from './color-picker.js';
+export { defineConfigProviderComponents, getHYFeedback, HYConfigProvider } from './config-provider.js';
+export type { HYComponentTokens, HYConfirmOptions, HYControlSize, HYDirection, HYFeedback, HYLocaleMessages } from './config-provider.js';
+export { defineInputTagComponents, HYInputTag } from './input-tag.js';
+export type { HYInputTagChangeDetail } from './input-tag.js';
+export { defineInputOTPComponents, HYInputOTP } from './input-otp.js';
+export type { HYInputOTPChangeDetail } from './input-otp.js';
+export { defineTransferComponents, HYTransfer } from './transfer.js';
+export type { HYTransferChangeDetail, HYTransferOption, HYTransferSide, HYTransferTargetOrder, HYTransferCheckedKeys, HYTransferCheckedChangeDetail } from './transfer.js';
 
 export {
   defineButtonComponents,
@@ -205,6 +243,8 @@ export type {
   HYCascaderChangeDetail,
   HYCascaderOpenChangeDetail,
   HYCascaderOption,
+  HYCascaderLoadChildren,
+  HYCascaderMultipleChangeDetail,
   HYCascaderValue,
 } from './cascader.js';
 export {
@@ -214,6 +254,13 @@ export {
 export type {
   HYDatePickerChangeDetail,
   HYDatePickerOpenChangeDetail,
+  HYDatePickerRangeChangeDetail,
+  HYDatePickerMultipleChangeDetail,
+  HYDatePickerPreset,
+  HYDatePickerMode,
+  HYDatePickerConstraintContext,
+  HYDatePickerDisabledDate,
+  HYDatePickerDisabledTime,
 } from './date-picker.js';
 export {
   defineTimePickerComponents,
@@ -222,6 +269,7 @@ export {
 export type {
   HYTimePickerChangeDetail,
   HYTimePickerOpenChangeDetail,
+  HYTimePickerRangeChangeDetail,
 } from './time-picker.js';
 export {
   defineSkeletonComponents,
@@ -333,13 +381,28 @@ export type {
 export type {
   HYTableAlign,
   HYTableChangeDetail,
+  HYTableChangeDetailWithFilterValues,
   HYTableChangeReason,
   HYTableColumn,
+  HYTableRowKey,
+  HYTableSelectionChangeDetail,
   HYTableFilterOption,
   HYTableFilterState,
+  HYTableFilterValues,
+  HYTableFilterContext,
+  HYTableCellSpan,
+  HYTableSpanContext,
+  HYTableSpanMethod,
+  HYTableLoadChildren,
+  HYTableTreeExpandDetail,
   HYTableRowClickDetail,
   HYTableSortDirection,
   HYTableSortState,
+  HYTableQuery,
+  HYTablePage,
+  HYTableDataProvider,
+  HYTableDataErrorDetail,
+  HYTableColumnResizeDetail,
 } from './table.js';
 export type {
   HYVirtualMouseButton,
@@ -369,9 +432,12 @@ export type {
 export type {
   HYSelectChangeDetail,
   HYSelectOption,
+  HYSelectMultipleChangeDetail,
+  HYSelectSearchProvider,
 } from './select.js';
 export type {
   HYTabChangeDetail,
+  HYTabCloseDetail,
   HYTabOption,
 } from './tabs.js';
 export type {
@@ -412,6 +478,7 @@ export type {
 } from './dialog.js';
 export type {
   HYDrawerCloseDetail,
+  HYDrawerBeforeClose,
   HYDrawerCloseReason,
   HYDrawerPlacement,
 } from './drawer.js';
@@ -476,9 +543,11 @@ export type { HYPopoverPlacement, HYPopoverTrigger, HYPopoverCloseReason, HYPopo
 export { HYPopconfirm, definePopconfirmComponents } from './popconfirm.js';
 export type { HYPopconfirmActionDetail } from './popconfirm.js';
 export { HYForm, defineFormComponents } from './form.js';
-export type { HYFormValue, HYFormSubmitDetail, HYFormInvalidDetail, HYFormLayout } from './form.js';
+export { HYInputNumber, defineInputNumberComponents } from './input-number.js';
+export type { HYInputNumberChangeDetail } from './input-number.js';
+export type { HYFormValue, HYFormSubmitDetail, HYFormInvalidDetail, HYFormLayout, HYFormPath, HYFormFieldState, HYFormInitialValues, HYFormFieldSnapshot, HYFormListRow, HYFormFieldList, HYFormValidateOptions } from './form.js';
 export { HYFormItem, defineFormItemComponents } from './form-item.js';
-export type { HYFormRule, HYFormItemStatus, HYFormItemValidateDetail } from './form-item.js';
+export type { HYFormRule, HYFormRuleContext, HYFormItemStatus, HYFormItemValidateDetail } from './form-item.js';
 export { HYUpload, defineUploadComponents } from './upload.js';
 export type { HYUploadStatus, HYUploadChangeReason, HYUploadRejectReason, HYUploadFile, HYUploadChangeDetail, HYUploadRejectDetail, HYUploadRemoveDetail, HYUploadRequestOptions, HYUploadRequest, HYUploadBeforeUpload } from './upload.js';
 
@@ -489,7 +558,7 @@ export type { HYMenuItem, HYMenuMode, HYMenuSelectDetail, HYMenuOpenChangeDetail
 export { HYPagination, definePaginationComponents } from './pagination.js';
 export type { HYPaginationChangeDetail } from './pagination.js';
 export { HYTreeSelect, defineTreeSelectComponents } from './tree-select.js';
-export type { HYTreeSelectOption, HYTreeSelectChangeDetail, HYTreeSelectExpandDetail } from './tree-select.js';
+export type { HYTreeSelectOption, HYTreeSelectChangeDetail, HYTreeSelectExpandDetail, HYTreeSelectLoadChildren, HYTreeSelectSearchProvider } from './tree-select.js';
 export { HYImage, defineImageComponents } from './image.js';
 export type { HYImageStatus, HYImageLoadDetail, HYImageErrorDetail } from './image.js';
 export { HYImagePreview, defineImagePreviewComponents } from './image-preview.js';
@@ -499,14 +568,28 @@ export { HYEmpty, defineEmptyComponents } from './empty.js';
 export type { HYEmptyImage, HYEmptySize } from './empty.js';
 export { HYResult, defineResultComponents } from './result.js';
 export type { HYResultStatus } from './result.js';
-export { HYAvatar, defineAvatarComponents } from './avatar.js';
+export { HYAvatar, HYAvatarGroup, defineAvatarComponents } from './avatar.js';
+export { defineAvatarGroupComponents } from './avatar-group.js';
 export type { HYAvatarShape, HYAvatarSize, HYAvatarFit, HYAvatarStatus, HYAvatarLoadDetail, HYAvatarErrorDetail } from './avatar.js';
 export { HYCard, defineCardComponents } from './card.js';
 export type { HYCardSize } from './card.js';
 export { HYDescriptions, defineDescriptionsComponents } from './descriptions.js';
-export type { HYDescriptionItem, HYDescriptionsLayout, HYDescriptionsSize } from './descriptions.js';
+export type { HYDescriptionItem, HYDescriptionsLayout, HYDescriptionsSize, HYDescriptionsBreakpoint } from './descriptions.js';
 
 export function defineHaiyueUI(): void {
+  defineHeaderComponents();
+  defineGridComponents();
+  defineSpaceComponents();
+  defineStatisticComponents();
+  defineCountdownComponents();
+  defineDatePickerPanelComponents();
+  defineScrollbarComponents();
+  defineConfigProviderComponents();
+  defineCalendarComponents();
+  defineColorPickerComponents();
+  defineInputTagComponents();
+  defineInputOTPComponents();
+  defineTransferComponents();
   defineEmptyComponents();
   defineResultComponents();
   defineAvatarComponents();
@@ -552,6 +635,7 @@ export function defineHaiyueUI(): void {
   defineDrawerComponents();
   defineDraggableComponents();
   defineInputComponents();
+  defineInputNumberComponents();
   defineMentionsComponents();
   defineNotificationComponents();
   defineToastComponents();

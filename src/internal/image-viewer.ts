@@ -72,11 +72,12 @@ export class HYImageViewer {
     this._returnFocus = active instanceof HTMLElement ? active : null; this._open = true; this._render();
     this.dialog.showModal(); this._buttons.get('close')!.focus({ preventScroll: true }); this._onOpen({ open: true, index: this._index });
   }
-  close(notify = true): void {
+  close(notify = true, fallbackFocus?: HTMLElement): void {
     if (!this._open) return;
     this._open = false; this._endDrag(); this._imageListeners?.abort(); this._imageListeners = null;
     if (this.dialog.open) this.dialog.close(); const focus = this._returnFocus; this._returnFocus = null;
-    if (this._host.isConnected && focus?.isConnected) focus.focus({ preventScroll: true });
+    const target = focus?.isConnected && !focus.matches(':disabled') && focus.getClientRects().length ? focus : fallbackFocus;
+    if (this._host.isConnected && target?.isConnected) target.focus({ preventScroll: true });
     if (notify && this._host.isConnected) this._onOpen({ open: false, index: this._index });
   }
   dispose(): void { this.close(false); this._imageListeners?.abort(); this._imageListeners = null; }
