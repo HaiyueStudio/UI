@@ -68,6 +68,15 @@ export function hyLocale(host: HTMLElement): string | undefined {
   try { return Intl.getCanonicalLocales(scope(host) || [])[0]; } catch { return undefined; }
 }
 
+/** Snapshot the effective dictionary for content rendered outside its original ancestry. */
+export function inheritedMessages(host: HTMLElement): Readonly<Record<string, string>> {
+  const result: Record<string, string> = Object.create(null);
+  for (const node of [...ancestors(host)].reverse()) {
+    if (node instanceof HTMLElement) Object.assign(result, messages.get(node)?.dictionary);
+  }
+  return result;
+}
+
 export function hyText(host: HTMLElement, text: string, ...args: (string | number)[]): string {
   let localized: string | undefined;
   for (const node of ancestors(host)) {

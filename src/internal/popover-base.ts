@@ -54,6 +54,7 @@ export class HYPopoverBase extends HTMLElement {
   private _timer: ReturnType<typeof setTimeout> | null = null;
   private _focusTimer: ReturnType<typeof setTimeout> | null = null;
   private _shown = false;
+  private _session = 0;
   private _restoringFocus = false;
   private _focusInside = false;
   private _reflecting = false;
@@ -97,6 +98,9 @@ export class HYPopoverBase extends HTMLElement {
     this._confirm.addEventListener('click', () => this._act('confirm', 'button'), { signal }); this._cancel.addEventListener('click', () => this._act('cancel', 'button'), { signal });
     this.ownerDocument.addEventListener('pointerdown', this._onOutside, { capture: true, signal });
     this.ownerDocument.addEventListener('scroll', this._onScroll, { capture: true, signal });
+    for (let node: Node | null = this; node; node = (node instanceof Element ? node.assignedSlot : null) ?? node.parentNode ?? (node instanceof ShadowRoot ? node.host : null)) {
+      if (node instanceof ShadowRoot) node.addEventListener('scroll', this._onScroll, { capture: true, signal });
+    }
     this.ownerDocument.defaultView?.addEventListener('resize', this._position, { signal });
     this._observer = new ResizeObserver(this._position); this._observer.observe(this._panel); this._observer.observe(this);
     watchPopupScope(this, () => queueMicrotask(this._position), signal);
@@ -163,6 +167,7 @@ export class HYPopoverBase extends HTMLElement {
   };
   private _showPanel(): void {
     if (!this._shown) {
+      this._session++;
       this._shown = true; this._returnFocus = deepestActive(this.ownerDocument); this._panel.hidden = false;
       if (this._panel.showPopover) this._panel.showPopover();
       this._emitOpen();
@@ -221,8 +226,10 @@ export class HYPopoverBase extends HTMLElement {
   private _clearFocusTimer(): void { if (this._focusTimer !== null) clearTimeout(this._focusTimer); this._focusTimer = null; }
   private _act(action: 'confirm' | 'cancel', source: 'button' | 'api'): boolean {
     if (!this._confirmation || !this._shown || this.disabled || this.confirmLoading || (action === 'confirm' && this.confirmDisabled)) return false;
+    const session = this._session;
     if (!this.dispatchEvent(new CustomEvent<HYPopconfirmActionDetail>(action, { detail: { source }, bubbles: true, composed: true, cancelable: true }))) return false;
-    this._setOpen(false, action); return true;
+    if (session === this._session) this._setOpen(false, action);
+    return true;
   }
   private _position = (): void => {
     if (!this._shown || !this.isConnected) return;

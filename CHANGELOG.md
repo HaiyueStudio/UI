@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- 修复第七轮审计的 11 项问题：表单捕获监听数据覆盖、禁用字段卸载归档、静默校验取消、Listy 编辑节点保留、Tree 批量删除和 TreeSelect 禁用后的迟到加载。
+- 统一选择器、Dropdown 和 Tooltip 的动态浮层边界订阅；外置反馈继承祖先语言与消息；修复嵌套菜单 Escape、Popconfirm 事件重入和 ShadowRoot 滚动定位。补充双引擎行为回归。
+- 修复窄 Tabs 在原生选择框字体较宽时的操作按钮溢出，同时保留动态插槽和溢出菜单行为。
+
 - 修复 43 项能力审计发现的 48 个问题，覆盖表单值与异步提交、虚拟表格编辑、浮层生命周期、日期草稿、键盘焦点和小屏布局。旧 `HYFeedback` 和颜色格式类型可继续使用，扩展能力通过 `HYScopedFeedback` 和 `displayFormat` 暴露。
 
 - 补齐组件对照清单中的 43 项能力。新增 ColorPickerPanel、TimeSelect、Layout、PageHeader、Listy、Splitter、Typography、FloatButton、FloatButtonGroup 和 Backtop，覆盖表格双轴虚拟化与可测量行高、表单防抖与禁用、异步 Prompt、目录上传等场景。更新组件示例和浏览器回归测试。

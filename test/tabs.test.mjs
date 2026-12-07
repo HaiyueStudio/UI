@@ -71,6 +71,12 @@ class Element {
 
   addEventListener() {}
 
+  assignedNodes() {
+    let root = this;
+    while (root.parentNode) root = root.parentNode;
+    return root.host?.children.filter(child => child.slot === this.name) ?? [];
+  }
+
   querySelectorAll(selector) {
     const matches = [];
     const visit = node => {

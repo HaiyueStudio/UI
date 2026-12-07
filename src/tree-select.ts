@@ -223,7 +223,11 @@ export class HYTreeSelect extends HTMLElement {
   checkValidity(): boolean { return this._internals.checkValidity(); }
   reportValidity(): boolean { return this._internals.reportValidity(); }
   setCustomValidity(message: string): void { this._customError = message; this._syncForm(); }
-  formDisabledCallback(disabled: boolean): void { this._formDisabled = disabled; this._sync(); if (disabled) this._setOpen(false); }
+  formDisabledCallback(disabled: boolean): void {
+    this._formDisabled = disabled;
+    if (disabled) { this._cancelLoads(); this._setOpen(false); }
+    this._sync();
+  }
   formResetCallback(): void { this.values = this._initialValues ?? []; this._query = ''; this._customError = ''; this._setOpen(false); this._sync(); }
   formStateRestoreCallback(state: string | File | FormData | null): void { if (typeof state === 'string') { try { const values: unknown = JSON.parse(state); if (Array.isArray(values)) this.values = values.filter((value): value is string => typeof value === 'string'); } catch { this.value = state; } } }
   override focus(options?: FocusOptions): void { this._input.focus(options); }
@@ -520,7 +524,7 @@ export class HYTreeSelect extends HTMLElement {
     this._render();
     try {
       const children = await provider(cloneOption(option), request.signal);
-      if (request.signal.aborted) return;
+      if (request.signal.aborted || !this.isConnected || this._disabled || this._requests.get(option.value) !== request) return;
       if (!Array.isArray(children)) throw new TypeError('Expected child options');
       const previous = this.values;
       const target = this._entries.get(option.value)?.option;

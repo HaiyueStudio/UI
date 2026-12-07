@@ -48,9 +48,9 @@ export class HYTabs extends HTMLElement {
       }
       .bar { display: flex; min-width: 0; min-height: 0; }
       .bar > select, .bar > button { flex: none; color: inherit; background: var(--hy-tabs-bar-bg-color, #1b2230); }
-      .bar > select { max-width: 12ch; }
+      .bar > select { min-inline-size: 0; max-inline-size: min(12ch, 30%); }
       .tab-icon { margin-inline-end: var(--hy-space-2, 4px); }
-      .bar > slot { display:block; flex: 0 1 auto; align-self: center; min-inline-size: 0; max-inline-size: 40%; overflow-wrap:anywhere; }
+      .bar > slot { display:block; flex: 0 1 auto; align-self: center; min-inline-size: min(40%, var(--hy-space-8, 16px)); max-inline-size: 40%; overflow-wrap:anywhere; }
       .bar > slot::slotted(*) { box-sizing: border-box; min-inline-size: 0; max-inline-size: 100%; white-space: normal; }
       [hidden] { display: none !important; }
       :host([placement="bottom"]) { grid-template-rows: minmax(0, 1fr) auto; }
@@ -60,7 +60,8 @@ export class HYTabs extends HTMLElement {
       :host([placement="end"]) .bar { grid-column: 2; grid-row: 1; }
       :host([placement="end"]) .panels, :host([placement="bottom"]) .panels { grid-row: 1; grid-column: 1; }
       :host([placement="start"]) .bar, :host([placement="end"]) .bar { flex-direction: column; }
-      :host([placement="start"]) .bar > slot, :host([placement="end"]) .bar > slot { max-inline-size: 100%; max-block-size: 40%; overflow: auto; }
+      :host([placement="start"]) .bar > slot, :host([placement="end"]) .bar > slot { flex-basis: auto; max-inline-size: 100%; max-block-size: 40%; overflow: auto; }
+      :host([placement="start"]) .bar > select, :host([placement="end"]) .bar > select { max-inline-size: 12ch; }
       :host([placement="start"]) .tabs, :host([placement="end"]) .tabs { flex-direction: column; align-items: stretch; overflow-y: auto; }
       .tabs {
         flex: 1;
@@ -128,6 +129,7 @@ export class HYTabs extends HTMLElement {
     this._add.addEventListener('click', () => this.dispatchEvent(new Event('tab-add', { bubbles: true, composed: true })));
     const start = document.createElement('slot'); start.name = 'bar-start'; start.part.add('bar-start');
     const end = document.createElement('slot'); end.name = 'bar-end'; end.part.add('bar-end');
+    for (const slot of [start, end]) slot.addEventListener('slotchange', () => { this._syncBarSlots(); this._syncOverflow(); });
     this._bar.append(start, this._tabs, this._overflow, this._add, end);
     root.append(this._style, this._bar, this._panels);
   }
@@ -138,6 +140,7 @@ export class HYTabs extends HTMLElement {
     this._resize.observe(this._bar);
     this._resize.observe(this._tabs);
     this._syncFromAttributes();
+    this._syncBarSlots();
     this._render();
   }
 
@@ -185,6 +188,9 @@ export class HYTabs extends HTMLElement {
   get addable(): boolean { return this.hasAttribute('addable'); }
   set addable(value: boolean) { this.toggleAttribute('addable', value); }
   private get _vertical(): boolean { return this.placement === 'start' || this.placement === 'end'; }
+  private _syncBarSlots(): void {
+    for (const slot of this._bar.querySelectorAll('slot')) slot.hidden = !slot.assignedNodes({ flatten: true }).length;
+  }
   private _syncOverflow = (): void => {
     if (!this.overflowMenu || !this.isConnected) { this._overflow.hidden = true; return; }
     const extent = this._vertical ? this._tabs.scrollHeight : this._tabs.scrollWidth;

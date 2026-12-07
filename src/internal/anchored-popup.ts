@@ -1,4 +1,4 @@
-import { constrainPopup, placePopup, popupBounds, resolvePopupContainer, type HYFloatingPlacement } from './popup-position.js';
+import { constrainPopup, placePopup, popupBounds, watchPopupBoundary, type HYFloatingPlacement } from './popup-position.js';
 
 export const HY_ANCHORED_POPUP_STYLES = `
   .panel { position: fixed; inset: auto; margin: 0; box-sizing: border-box; max-width: var(--_hy-popup-width, calc(100vw - 16px)); max-height: min(var(--_hy-popup-height, calc(100dvh - 16px)), var(--hy-popup-max-height, 280px)); overflow: auto; padding: var(--hy-space-2, 4px); border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-sm, 4px); color: var(--hy-text-color, #d8e2f2); background: var(--hy-menu-bg-color, var(--hy-surface-elevated-color, #1b2230)); box-shadow: var(--hy-popup-shadow, 0 8px 24px rgba(0,0,0,.24)); font: inherit; z-index: var(--hy-popup-z-index, 1050); }
@@ -88,8 +88,7 @@ export class HYAnchoredPopup {
       this._preference?.addEventListener('change', this.finishAnimation, { signal });
     }
     this._observer = new ResizeObserver(this.position); this._observer.observe(this._anchor); this._observer.observe(this.panel);
-    const scope = resolvePopupContainer(this._host);
-    if (scope) this._observer.observe(scope);
+    watchPopupBoundary(this._host, this.position, signal);
   }
   dispose(): void { this.hide(true); }
   show(): void {

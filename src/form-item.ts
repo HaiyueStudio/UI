@@ -35,12 +35,14 @@ export class HYFormItem extends HTMLElement {
   private _initialValue: unknown;
   private _hasInitialValue = false;
   private _validation: AbortController | null = null;
+  private readonly _validations = new Map<AbortController, { only: boolean; current: () => boolean }>();
+  private readonly _validationObserver = new MutationObserver(() => this._cancelStaleValidations());
   private _validationTimer: ReturnType<typeof setTimeout> | undefined;
   private _normalizeValue: HYFormValueNormalizer | null = null;
   private _listeners: AbortController | null = null;
   private _observer: MutationObserver | null = null;
   private _managed = new Map<HTMLElement, Map<string, string | null>>();
-  static get observedAttributes(): string[] { return ['label', 'name', 'required', 'help', 'error', 'validate-trigger', 'validate-debounce', 'validate-first']; }
+  static get observedAttributes(): string[] { return ['label', 'name', 'required', 'help', 'error', 'dependencies', 'validate-trigger', 'validate-debounce', 'validate-first']; }
 
   constructor() {
     super(); const root = this.attachShadow({ mode: 'open' }); const style = document.createElement('style');
@@ -79,10 +81,16 @@ export class HYFormItem extends HTMLElement {
     this._slot.addEventListener('slotchange', this._sync, { signal });
     this._labelHint.addEventListener('slotchange', this._sync, { signal });
     this._helpSlot.addEventListener('slotchange', this._sync, { signal });
+    const form = this.closest('form');
+    for (const type of ['input', 'change', 'value-change']) form?.addEventListener(type, this._cancelStaleValidations, { signal });
     this._observer = new MutationObserver(this._sync); this._observer.observe(this, { childList: true, characterData: true, subtree: true }); this._sync();
   }
-  disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null; clearTimeout(this._validationTimer); this._validation?.abort(); this._listeners?.abort(); this._observer?.disconnect(); this._observer = null; this._restoreManaged(); }
-  attributeChangedCallback(name: string): void { if (name.startsWith('validate-')) clearTimeout(this._validationTimer); this._sync(); }
+  disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null; clearTimeout(this._validationTimer); this._abortValidations(); this._validationObserver.disconnect(); this._listeners?.abort(); this._observer?.disconnect(); this._observer = null; this._restoreManaged(); }
+  attributeChangedCallback(name: string): void {
+    if (name.startsWith('validate-')) clearTimeout(this._validationTimer);
+    if (['name', 'required', 'dependencies', 'validate-first'].includes(name)) this._abortValidations();
+    this._sync();
+  }
   get label(): string { return this.getAttribute('label') ?? ''; }
   set label(value: string) { this.setAttribute('label', value); }
   get name(): string { return this.getAttribute('name') ?? this._field()?.getAttribute('name') ?? ''; }
@@ -129,6 +137,7 @@ export class HYFormItem extends HTMLElement {
   set normalizeValue(value: HYFormValueNormalizer | null) {
     const next = typeof value === 'function' ? value : null;
     if (next === this._normalizeValue) return;
+    this._abortValidations();
     this._normalizeValue = next;
     this.toggleAttribute('data-hy-form-normalize', Boolean(this._normalizeValue));
     const owner = this.closest<HTMLElement & { [formNormalizerChanged]?: (item: HYFormItem) => void }>('hy-form');
@@ -137,7 +146,11 @@ export class HYFormItem extends HTMLElement {
   get preserve(): boolean | undefined { return this.hasAttribute('preserve') ? this.getAttribute('preserve') !== 'false' : undefined; }
   set preserve(value: boolean | undefined) { if (value === undefined) this.removeAttribute('preserve'); else this.setAttribute('preserve', String(value)); }
   override focus(options?: FocusOptions): void { this._field()?.focus(options); }
-  clearValidation(): void { clearTimeout(this._validationTimer); this._validation?.abort(); this._validation = null; this._status = ''; this._serverError = ''; this._rejectedValue = undefined; this.error = ''; this._sync(); }
+  private _abortValidations(): void { for (const validation of this._validations.keys()) validation.abort(); }
+  private _cancelStaleValidations = (): void => {
+    for (const [validation, task] of this._validations) if (!task.current()) validation.abort();
+  };
+  clearValidation(): void { clearTimeout(this._validationTimer); this._abortValidations(); this._validation?.abort(); this._validation = null; this._status = ''; this._serverError = ''; this._rejectedValue = undefined; this.error = ''; this._sync(); }
 
   async validate(): Promise<boolean> {
     const form = this.closest('form');
@@ -153,10 +166,14 @@ export class HYFormItem extends HTMLElement {
   async [validateFormItem](run: FormValidation): Promise<boolean> {
     const validation = new AbortController();
     const { signal } = validation;
+    for (const [previous, task] of this._validations) if (!run.only || task.only) previous.abort();
     if (!run.only) { clearTimeout(this._validationTimer); this._validation?.abort(); this._validation = validation; }
     const field = this._field(); const rawValue = this.value;
     if (!field || field.disabled || field.matches(':disabled')) { if (!run.only) this.clearValidation(); return true; }
     if (this._serverError) return false;
+    this._validations.set(validation, { only: Boolean(run.only), current: () => this.isConnected && run.current()
+      && field === this._field() && !field.disabled && !field.matches(':disabled') && equalControlValue(field, rawValue, this.value) });
+    this._validationObserver.observe(this.closest('form') ?? this, { childList: true, subtree: true, attributes: true });
     if (!run.only) { this._status = 'validating'; this.error = ''; this._sync(); }
     const errors: string[] = [];
     const rules = this.required ? [{ required: true, message: hyText(this, '{0} is required', this.label || this.name || 'This field') }, ...this._rules] : this._rules;
@@ -196,7 +213,11 @@ export class HYFormItem extends HTMLElement {
         errors.push(field.validationMessage || hyText(this, 'Invalid value'));
       }
     } catch (cause) { if (!signal.aborted) errors.push(cause instanceof Error ? cause.message : hyText(this, 'Validation failed')); }
-    finally { run.signal?.removeEventListener('abort', invalidate); }
+    finally {
+      run.signal?.removeEventListener('abort', invalidate);
+      this._validations.delete(validation);
+      if (!this._validations.size) this._validationObserver.disconnect();
+    }
     if (signal.aborted || !this.isConnected) {
       if (this._validation === validation && this._status === 'validating') { this._validation = null; this._status = ''; this._sync(); }
       return false;
@@ -278,7 +299,7 @@ export class HYFormItem extends HTMLElement {
     if (!this._isOwnEvent(event) || event.type !== 'value-change' && usesCommittedValueEvents(event.target)) return;
     this._touched = true;
     if (this._serverError && !equalControlValue(this._field(), this._rejectedValue, this.value)) this.clearValidation();
-    this._validation?.abort(); this._validation = null;
+    this._abortValidations(); this._validation?.abort(); this._validation = null;
     if (this._status === 'validating') { this._status = ''; this._sync(); }
     clearTimeout(this._validationTimer);
     if (this.validateTriggers.includes('change') && !(event instanceof InputEvent && event.isComposing)) this._scheduleValidation();

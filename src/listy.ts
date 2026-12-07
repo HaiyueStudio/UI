@@ -5,6 +5,7 @@ import { hyText } from './internal/locale.js';
 export interface HYListyItem { readonly key: string; readonly label: string; readonly group?: string; readonly disabled?: boolean; }
 export interface HYListySelectionDetail { readonly keys: readonly string[]; readonly item: HYListyItem; }
 type ListRow = { item: HYListyItem; position: number } | { heading: string };
+type RenderedRow = { element: HTMLElement; row: ListRow; renderer: HYListy['renderItem'] };
 let instance = 0;
 
 export class HYListy extends HTMLElement {
@@ -15,6 +16,9 @@ export class HYListy extends HTMLElement {
   private readonly _id = `hy-listy-${++instance}`;
   private _items: HYListyItem[] = [];
   private _rows: ListRow[] = [];
+  private _rowNodes = new Map<string, RenderedRow>();
+  private readonly _before = document.createElement('div');
+  private readonly _after = document.createElement('div');
   private _indices = new Map<string, number>();
   private _keys = new Set<string>();
   private _pendingKeys = new Set<string>();
@@ -41,6 +45,8 @@ export class HYListy extends HTMLElement {
     const footer = document.createElement('slot'); footer.name = 'footer'; footer.part.add('footer');
     this._empty.name = 'empty'; this._empty.part.add('empty');
     this._scroll.className = 'scroll'; this._scroll.part.add('scroller'); this._scroll.tabIndex = 0;
+    this._before.setAttribute('aria-hidden', 'true'); this._after.setAttribute('aria-hidden', 'true');
+    this._body.append(this._before, this._after);
     this._scroll.append(this._body, this._empty); root.append(style, header, this._scroll, footer);
     this._scroll.addEventListener('scroll', () => { this._render(); this._emitBoundary(); }, { passive: true });
     this._scroll.addEventListener('keydown', this._onKey);
@@ -119,24 +125,44 @@ export class HYListy extends HTMLElement {
     const signature = `${startIndex}:${endIndex}:${count}:${height}:${this._active}`;
     if (signature === this._signature) return;
     this._signature = signature;
-    const spacer = (rows: number) => {
-      const node = this.ownerDocument.createElement('div'); node.setAttribute('aria-hidden', 'true'); node.style.height = `${rows * height}px`; return node;
-    };
+    this._before.style.height = `${startIndex * height}px`;
+    this._after.style.height = `${(count - endIndex) * height}px`;
+    const retained = new Map<string, RenderedRow>();
     const visible = this._rows.slice(startIndex, endIndex).map((row, offset) => {
-      const element = this.ownerDocument.createElement('div'); element.style.height = `${height}px`;
-      if ('heading' in row) { element.className = 'group'; element.part.add('group'); element.textContent = row.heading; return element; }
+      const key = 'heading' in row ? `group:${row.heading}` : `item:${row.item.key}`;
+      const previous = this._rowNodes.get(key);
+      const element = previous?.element ?? this.ownerDocument.createElement('div');
+      retained.set(key, { element, row, renderer: this._renderItem });
+      element.style.height = `${height}px`;
+      if ('heading' in row) { element.className = 'group'; element.part.add('group'); if (!previous) element.textContent = row.heading; return element; }
       const { item, position } = row;
       element.className = 'row'; element.part.add('item'); element.id = `${this._id}-${startIndex + offset}`; element.dataset.key = item.key;
       element.setAttribute('role', this.selection ? 'option' : 'listitem');
       element.setAttribute('aria-posinset', String(position)); element.setAttribute('aria-setsize', String(this._items.length));
       element.setAttribute('aria-disabled', String(Boolean(item.disabled)));
-      if (this.selection) element.setAttribute('aria-selected', String(this.selectedKeys.includes(item.key)));
+      if (this.selection) element.setAttribute('aria-selected', String(this._keys.has(item.key) && (this.multiple || this.selectedKeys[0] === item.key)));
+      else element.removeAttribute('aria-selected');
       element.toggleAttribute('data-active', this.selection && item.key === this._active);
       if (item.group) element.setAttribute('aria-label', `${item.group}: ${item.label}`);
-      element.append(this._renderItem?.({ ...item }, position - 1) ?? item.label);
+      else element.removeAttribute('aria-label');
+      const old = previous?.row;
+      if (!old || !('item' in old) || previous?.renderer !== this._renderItem || old.position !== position
+        || old.item.label !== item.label || old.item.group !== item.group || old.item.disabled !== item.disabled) {
+        element.replaceChildren(this._renderItem?.({ ...item }, position - 1) ?? item.label);
+      }
       return element;
     });
-    this._body.replaceChildren(spacer(startIndex), ...visible, spacer(count - endIndex));
+    for (const [key, { element }] of this._rowNodes) if (!retained.has(key)) element.remove();
+    let cursor = this._before.nextSibling;
+    for (const element of visible) {
+      if (element !== cursor) {
+        const movable = this._body as HTMLElement & { moveBefore?: (node: Node, before: Node | null) => void };
+        if (element.parentNode === this._body && movable.moveBefore) movable.moveBefore(element, cursor);
+        else this._body.insertBefore(element, cursor);
+      }
+      cursor = element.nextSibling;
+    }
+    this._rowNodes = retained;
     const active = this._body.querySelector('[data-active]');
     if (active) this._scroll.setAttribute('aria-activedescendant', active.id); else this._scroll.removeAttribute('aria-activedescendant');
   }

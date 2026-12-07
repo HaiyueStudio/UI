@@ -2,6 +2,272 @@
 
 本文件记录 `D:\HaiyueStudio\UI` 独立仓库历次技术债审查，最新轮次在前。
 
+## 第七轮修复记录 · 2026-12-07
+
+用户授权实施修复后，针对下方 `a4c6794` 审计基线的 11 项确认缺陷补充实现和回归。下方原审计结论与历史证据保留；它们描述修复前的代码。
+
+| 发现 | 修复 | 回归 |
+| --- | --- | --- |
+| R7-01 | 在公开 formElement 前登记原生事件入口，并在当前根的捕获阶段投影贡献；对于更早根监听器改写过的条目核对原值，保留业务最终修改、一次原生事件及 File 身份 | [表单回归](test/browser/comparison-audit-r7-forms.spec.mjs)：同元素、祖先、ShadowRoot 和早于控件创建的根捕获监听 |
+| R7-02 | 保存卸载前祖先上下文，回放待处理的 DOM 变更确定移除时的有效禁用和首个 legend 例外，避免卸载后的状态变化改变归档资格 | [表单回归](test/browser/comparison-audit-r7-forms.spec.mjs)：原生/自定义控件、同轮禁用/启用、整体移除、legend 重排、重挂及提交 |
+| R7-03 | 将所有校验任务纳入取消管理，普通反馈与静默任务分开；编辑、依赖、规则、转换器、字段替换和断开取消过时任务 | [表单回归](test/browser/comparison-audit-r7-forms.spec.mjs)：静默反馈保持及各失效路径的 AbortSignal 和 Promise 结算 |
+| R7-04 | Listy 按 key 协调重叠窗口，独立更新选择/ARIA；仅在行内容、索引或 renderer 改变时重新渲染 | [集合回归](test/browser/comparison-audit-r7-data.spec.mjs)：节点身份、草稿、选区、焦点、选择及数据更新 |
+| R7-05 | Tree 恢复一次 removeNodes 批量删除，统一结算选择、勾选和数据事件 | [集合回归](test/browser/comparison-audit-r7-data.spec.mjs)：5,000 项真实组件删除、单次数据事件及保留的勾选 |
+| R7-06 | 有效禁用时直接取消 TreeSelect 请求，提交异步结果前复核连接、禁用和请求身份 | [集合回归](test/browser/comparison-audit-r7-data.spec.mjs)：关闭后禁用、迟到成功、恢复及重启 |
+| R7-07 | 提取内部 watchPopupBoundary，重新订阅后设置的/替换的 popupContainer，随关闭释放观察器 | [浮层回归](test/browser/comparison-audit-r7-overlays.spec.mjs)：Select、Dropdown、Tooltip 打开前后设置、缩小边界及重开 |
+| R7-08 | 外置反馈桥接有效祖先 locale 和最近作用域优先的合并消息，订阅语言更新并在桥接释放时退订 | [浮层回归](test/browser/comparison-audit-r7-overlays.spec.mjs)：内外层部分覆盖、动态消息/语言及桥接回收后重开 |
+| R7-09 | Dropdown 仅消费事件路径内自身拥有的 Escape，保留 Tab 原有行为 | [浮层回归](test/browser/comparison-audit-r7-overlays.spec.mjs)：Modal、Drawer、Popover 内的真实键盘退出与焦点恢复 |
+| R7-10 | Popconfirm 事件前后核对显示会话版本，旧动作不再关闭同步重开的会话 | [浮层回归](test/browser/comparison-audit-r7-overlays.spec.mjs)：confirm/cancel 重入、取消默认行为及正常关闭 |
+| R7-11 | Popover 沿组合祖先订阅 ShadowRoot 滚动，复用连接监听的 AbortController 清理 | [浮层回归](test/browser/comparison-audit-r7-overlays.spec.mjs)：直接/插槽祖先、真实滚动及断开重连 |
+
+另复现 C43-42 的同类布局问题：原生选择框字体变宽会将末尾插槽压到小于按钮的边框/内边距，导致实际按钮溢出。Tabs 限制原生选择框占比，为非空操作插槽保留最小空间；空插槽不占位。新增 [字体/分数宽度/RTL/新增按钮组合回归](test/browser/comparison-audit-r7-display.spec.mjs)，原 R48-26 动态插槽和 C43-42 严格边界断言继续保留，失败时输出实际矩形。本机同类复现不代替 Linux CI 的重新运行。
+
+公开导出决策：这些修复保留现有公开属性、事件和导出；新增工具位于内部模块，不增加组件公共入口或运行时依赖。
+
+**修复状态：R7-01 至 R7-11 均已修复并在本机双引擎回归通过。** 新增 31 个场景（Chromium / WebKit 共 62 项），覆盖上述触发组合。未新增公共导出或依赖，版本仍为 0.4.1；本地开发 tarball 不等同于已发布的同版本包，未上传 npm。
+
+| 最终检查 | 结果 |
+| --- | --- |
+| 构建、typecheck / portable typecheck | 通过 |
+| Node 测试 | 最终 143/143 通过；Tabs 的 DOM 测试替身补齐真实 slot.assignedNodes API |
+| 公共 API 签名 | 100 个入口匹配既有基线 |
+| 全量组件双引擎 | 运行全部 924 项（3 workers），923 项通过；唯一失败是新增测试错误假设 WebKit 原生按钮点击后默认聚焦。严格几何断言已通过，将该测试改为验证真实点击事件可达后，Tabs 和集合双引擎 8/8 复验通过。没有放宽布局断言，也未在测试发现产品失败后跳过用例 |
+| Web 适配层双引擎 | 70/70 通过（2 workers） |
+| Pages | 构建成功，7 个部署路径下的示例检查通过 |
+| 包完整性与大小门禁 | 通过：320 文件，499,652 B packed / 2,223,455 B unpacked，Button 单入口 gzip 3,112 B |
+| git diff --check | 通过 |
+
+本机最终证据为 `.artifacts/r7-fixes-all-browser.log`、`r7-fixes-final-focused.log`、`r7-fixes-adapter.log`、`r7-fixes-node-final.log`、`r7-fixes-package-final.log` 和 `r7-fixes-pages.log`。最终候选 SHA256 为 `f6257f1d68e3135d9c9614470e698ed20659ab46675d8221343ea5cf9b9968e0`。源文件在全量组件测试开始后未再修改；后续修改仅校正测试替身、跨引擎断言及补充文档。
+
+验证限制：本机为 Windows。旧提交的 Linux 发布 CI failure 仍保留其历史状态；本节本机结果不代替修复提交的远程 CI。发布前应对包含本轮修复的提交重新运行完整 Linux release:check。
+
+## 第七轮审查 · 最新主干与发布门禁
+
+审查日期：2026-12-07。源码基线为 `a4c6794ae7235d8bda488137c863c3fcd112fb99`，对比已发布的 `v0.4.1`，涉及 163 个变更文件。依据本机 `tech-debt-audit` 技能执行只读代码审查、历史问题复核和独立复现；本轮只更新审计文档，没有修改产品实现、测试或版本号。
+
+### 执行摘要
+
+- **确认 11 项缺陷：2 项 High、9 项 Medium。当前不满足发布条件。** 两项高风险问题都会让成功的表单提交包含错误数据，见 R7-01、R7-02。
+- **历史问题不能整体视为关闭。** R48-01 的原冒泡场景已修复，但捕获监听仍被覆盖；R48-12 的 Popover 原场景已修复，其他浮层的动态边界订阅仍缺失；F11 的 Tree 批量删除在 `v0.4.1` 中已使用批量 API，当前重新退化为逐次删除。
+- **新增集合能力仍有状态丢失。** Listy 滚动会替换仍显示的编辑器，丢失草稿和焦点；已关闭的 TreeSelect 被 fieldset 禁用后，迟到加载仍会更改选中值并发事件。
+- **`NEW` 表示本轮首次记录，不等于全部由本次优化引入。** Dropdown 的 Escape、Popconfirm 的重入关闭和 Popover 的 ShadowRoot 滚动问题在 `v0.4.1` 已存在；表中单独标为“存量”。
+- **11 项均有 Chromium / WebKit 复现，主审已从另存的探针副本独立重跑。** 复现使用当前构建产物，没有通过修改生产代码或现有断言制造结果。
+- **基础门禁通过不代表发布条件已满足。** 本地类型、构建、143 项 Node 测试、100 个 API 入口及包制品检查通过；35 项 Chromium Web 适配层回归、33 项 R48 Chromium 回归通过。依赖审计报告 0 个已知漏洞。
+- **当前主干完整发布 CI 仍为 failure。** 同一提交的 [UI release checks](https://github.com/HaiyueStudio/UI/actions/runs/47640924731) 为 861 项通过、1 项 WebKit Tabs 边界断言失败；[Pages 部署](https://github.com/HaiyueStudio/UI/actions/runs/47640924775) 成功不能代替发布门禁。本机双引擎单独复跑该 Tabs 用例通过，Linux 失败原因仍需定位，不将其擅自归为产品缺陷或已解决。
+
+### 架构模型与审查范围
+
+组件库的主要路径是显式注册的 Custom Elements / Shadow DOM。公共组件保持各自的隔离子入口，内部复用表单参与、锚定浮层、定位、选择值、手势与虚拟窗口工具；应用提供数据、校验、网络传输和回调。Form 在真实 HTMLFormElement 的成功控件集合上追加归一化、异步校验与卸载归档；Table、Tree、Select、TreeSelect、Listy 的正确性则依赖数据身份、窗口调整、异步任务归属和节点复用的顺序。外置反馈宿主与保留原 Shadow DOM 的 top-layer 锚定浮层拥有不同职责。[README](README.md#L1) · [Form 采集](src/form.ts#L622) · [Listy 窗口](src/listy.ts#L115)
+
+另一条路径是无 DOM 的 `core` 协议、校验和行为控制器，以及 `portable/HYPage` 的事务、绑定和差异提交。`adapters/web` 负责实际 DOM、焦点和平台资源生命周期，通过同包的基础组件实现受控语义。没有发现需要改变这两条边界的证据。按技能多模块规则，将集合、表单、浮层展示分组只读审查，主审负责核心/适配器、包门禁、交叉复现和报告整合。[Portable ADR](docs/for-ai/adr/2026-10-16-portable-ui-core.md#L5) · [Web ADR](docs/for-ai/adr/2026-10-16-g05-web-adapter.md#L5) · [页面事务](src/portable/page.ts#L76)
+
+### 本轮确认发现
+
+以下源码行号均对应 `a4c6794`。High 表示已复现的成功提交数据错误；Medium 表示输入状态丢失、失效任务仍生效/无法取消、交互或定位错误，或具有明确规模效应的主线程阻塞。没有把文件长度、代码简写、`unknown` 或单纯缺少抽象当作缺陷。
+
+| 编号与状态 | 类别 | File:Line | Severity | Effort | 触发、实际影响 | 建议及必须补充的回归 |
+| --- | --- | --- | --- | --- | --- | --- |
+| **R7-01 · REOPENED R48-01 / C43-02** | 表单数据完整性 | [form.ts:633](src/form.ts#L633) · [form.ts:650](src/form.ts#L650) · [form.ts:664](src/form.ts#L664) · [form.ts:683](src/form.ts#L683) | **High** | M | 预先在 `form.formElement` 注册 `{capture:true}` 的 `formdata` 监听器，将同名两项设为 `server-first/server-second`。FormItem 使用大写 normalizer。`submit()` 返回 true，实际发送 `CLIENT/server-second`，覆盖了监听器的第一项。内部临时捕获监听注册较晚，仅核对条目数量就按旧控件索引替换，无法证明当前条目仍属于该控件。 | 让内部原生贡献采集先于可公开注册的捕获监听，或使用可验证的贡献身份，保留业务监听器修改后的最终结果。继续保证原生事件一次、File 身份与条目顺序。补预先注册的同元素和祖先 capture 监听、同名项重排；现有 [R48-01](test/browser/comparison-audit-r48-forms.spec.mjs#L4) 只覆盖普通冒泡监听。 |
+| **R7-02 · NEW** | 禁用状态与卸载归档 | [form.ts:776](src/form.ts#L776) · [form.ts:779](src/form.ts#L779) · [form.ts:780](src/form.ts#L780) · [form.ts:817](src/form.ts#L817) | **High** | M | `hy-form preserve` 内的字段 `x` 位于 `fieldset disabled`，初始 FormData 只包含启用的 `y`。单独移除 x 的 FormItem 后，FormData 与成功提交都加入 x 原值。归档在控件脱离禁用祖先后才检查 `:disabled`，先前的有效禁用上下文已丢失。 | 保存并沿用移除前的成功控件/有效禁用上下文，不能仅在脱离 DOM 后重算。补初始禁用、同一轮禁用再卸载、移除整个 fieldset、legend 例外、原生和自定义 form-associated 控件、重挂与重新启用。 |
+| R7-03 · NEW | 异步校验资源生命周期 | [form-item.ts:84](src/form-item.ts#L84) · [form-item.ts:154](src/form-item.ts#L154) · [form-item.ts:156](src/form-item.ts#L156) · [form-item.ts:183](src/form-item.ts#L183) · [form-item.ts:281](src/form-item.ts#L281) | Medium | M | `validateFields(['x'], {validateOnly:true})` 的 validator 只在 signal abort 后结算。编辑 x 后，signal 未取消且 Promise 未结束；移除整个 Form 后仍相同。静默任务创建了控制器，却未登记到 `_validation`，普通失效/断开路径无法取消它。 | 将任务生命周期与是否展示反馈分离，跟踪所有校验任务；编辑、依赖/规则改变、被替代和断开时取消失效任务。保留静默模式不改 touched/status/error 的契约。补 `validateOnly` 的编辑、替换和断开场景；普通 [R48-08](test/browser/comparison-audit-r48-forms.spec.mjs#L57) 已通过。 |
+| R7-04 · NEW | 虚拟列表数据保留 | [listy.ts:125](src/listy.ts#L125) · [listy.ts:136](src/listy.ts#L136) · [listy.ts:139](src/listy.ts#L139) | Medium | M | 100 项、128px 视口，`renderItem` 返回输入框。在 k2 输入 `draft` 后将 scrollTop 改为 32。k2 仍在窗口内，原输入却断开，新输入恢复 `saved-k2`，焦点丢失。每个窗口变化都重新运行 renderer 并整体替换可见节点。 | 按稳定 key 协调重叠窗口，保留仍显示的节点；仅在对应数据/renderer 真正变化时刷新内容，独立更新选择状态。补节点身份、草稿、选区和焦点；现有 [Listy 用例](test/browser/component-comparison.spec.mjs#L312) 仅覆盖选择与节点数量。 |
+| R7-05 · REOPENED F11 | 批量编辑性能 | [tree.ts:1208](src/tree.ts#L1208) · [tree.ts:1210](src/tree.ts#L1210) · [tree-model.ts:131](src/tree-model.ts#L131) · [tree-model.ts:134](src/tree-model.ts#L134) | Medium | S | 当前 `deleteSelection()` 循环调用 `removeNode()`，每次使索引失效并在下一次删除重建剩余树。`v0.4.1` 使用的是一次 `removeNodes()`。主审实测 5,000 个平级节点：Chromium 同步删除约 953ms，WebKit 约 2,193ms；同机纯模型单删约 1,235ms，批量约 2.23ms。 | 保留勾选叶子快照后一次调用现有批量 API，统一结算选择、勾选和 data-change。补实际 Tree 入口的批量删除；[模型测试](test/tree-model.test.mjs#L18) 已测批量 API，却没有防止组件退回逐删。不要把单机毫秒数作为跨平台固定测试阈值。 |
+| R7-06 · NEW | 禁用与惰性任务归属 | [tree-select.ts:136](src/tree-select.ts#L136) · [tree-select.ts:226](src/tree-select.ts#L226) · [tree-select.ts:528](src/tree-select.ts#L528) · [tree-select.ts:535](src/tree-select.ts#L535) | Medium | S | `multiple check-linked` 选中未加载的 parent，展开开始加载，关闭面板，再禁用父 fieldset。signal 未取消；迟到 child 返回后，禁用控件值从 `['parent']` 变为 `['child']`，并发出 value-change。面板仍开时禁用的原场景正常。 | `formDisabledCallback` 在有效禁用时直接取消加载，不依赖关闭属性恰好改变；异步提交前再核对请求归属及有效禁用。补“加载→关闭→fieldset 禁用→迟到成功”，断言 signal、值、事件与重启。 |
+| R7-07 · REOPENED R48-12 / C43-30 | 动态浮层边界一致性 | [anchored-popup.ts:64](src/internal/anchored-popup.ts#L64) · [anchored-popup.ts:91](src/internal/anchored-popup.ts#L91) · [dropdown.ts:235](src/dropdown.ts#L235) · [tooltip.ts:244](src/tooltip.ts#L244) | Medium | M | virtual Select 打开后再设 300px popupContainer，随后缩为 100px，面板仍是 280px、max-width 仍为旧视口 984px。Dropdown / Tooltip 即使打开前设好 scope，缩至 100px 后也保持旧限制并溢出。修复只覆盖了 Popover 的作用域订阅/重绑。 | 共享 `watchPopupScope` 并在 scope 改变时重绑 ResizeObserver，关闭和断开时释放。覆盖 Select、Dropdown、Tooltip 的“先开后换”和“原容器缩小”，不只测试 [Popover](test/browser/comparison-audit-r48-overlays.spec.mjs#L45)。 |
+| R7-08 · NEW | 配置继承与本地化 | [config-provider.ts:151](src/config-provider.ts#L151) · [config-provider.ts:152](src/config-provider.ts#L152) · [config-provider.ts:301](src/config-provider.ts#L301) · [locale.ts:59](src/internal/locale.ts#L59) · [locale.ts:71](src/internal/locale.ts#L71) | Medium | M | 外层 Provider 设置 `zh-CN` 和 `{OK:'Parent OK'}`，内层不覆盖。本地 Confirm 为 `Parent OK / 取消`；内层使用外置 popupContainer 后变为 `OK / Cancel`。桥接只复制内层显式 locale 和自己的消息，切断了正常的祖先继承。 | 解析有效 locale 与最近作用域优先的完整消息并桥接，订阅祖先的语言/消息更新。补内层只覆盖一个 key、外层动态更新和桥接回收；现有 [R48-14/15](test/browser/comparison-audit-r48-overlays.spec.mjs#L66) 只证明主题/方向继承。 |
+| R7-09 · NEW（存量） | 嵌套交互的 Escape 归属 | [dropdown.ts:260](src/dropdown.ts#L260) · [dropdown.ts:334](src/dropdown.ts#L334) | Medium | S | Modal 内用实际 Enter 打开 Dropdown，再按一次 Escape，菜单和 Modal 同时关闭。文档捕获监听关闭菜单后未消费 Escape，浏览器继续执行原生 dialog 取消。`v0.4.1` 已有此行为。 | 只消费本菜单拥有的 Escape，并保留 Tab 的正常迁移；补 Modal / Drawer / Popover 内的键盘退出，断言一次 Escape 只退出最内层会话。 |
+| R7-10 · NEW（存量） | 事件重入与会话生命周期 | [popover-base.ts:222](src/internal/popover-base.ts#L222) · [popover-base.ts:225](src/internal/popover-base.ts#L225) | Medium | S | Popconfirm 的 confirm 监听器关闭当前会话、改为 `Second` 并重新打开；旧 `_act()` 返回后又关闭了新会话。双引擎结果均为 `{result:true, open:false, content:'Second'}`。`v0.4.1` 已存在。 | 派发前记录显示会话版本，派发后只关闭同一会话；补确认、取消、preventDefault 和同步重开的断言，不能只检查最终 content。 |
+| R7-11 · NEW（存量） | Shadow DOM 定位生命周期 | [popover-base.ts:99](src/internal/popover-base.ts#L99)；合理对照：[anchored-popup.ts:73](src/internal/anchored-popup.ts#L73) | Medium | S | Popover 位于 ShadowRoot 内的滚动容器，打开后滚动 60px。触发器 top 从 108 变为 48；面板 top 在 Chromium / WebKit 分别停在 137 / 140。仅在 ownerDocument 捕获 scroll 收不到不跨 ShadowRoot 的滚动。`v0.4.1` 已存在。 | 沿组合祖先订阅经过的 ShadowRoot 滚动，沿用 AbortController 清理。补直接 ShadowRoot、插槽组合祖先、关闭与重连；可复用锚定浮层已采用的祖先遍历方式。 |
+
+性能数字是 Windows / Node v24.19.0 / Playwright 1.63.0 上的单次审查测量，不是组件性能预算。子审另一轮 5,000 节点端到端删除分别约 1,029ms / 4,699ms；两轮均显示实际组件仍走逐删路径。主审的所有确认探针均正常结束；“探针完成”不等于“产品行为通过”，表中异常是观测到的实际结果。
+
+### 优先修复的五项
+
+1. **R7-01：明确原生 FormData 与归一化的先后和贡献所有权。** 在暴露 `formElement` 之前登记内部捕获入口，以一次私有采集会话为 guard，在业务捕获/冒泡监听之前完成受控贡献处理；或者只替换仍可证实属于原控件的原值。不要在同名条目被改写后仅凭数量进行索引覆盖。保留原生事件一次、原始顺序及 File 身份，先让两类 capture 回归通过再替换现有实现。
+
+   ```ts
+   // 结构草图；只在本次 UI 采集会话中处理内部贡献。
+   form.addEventListener('formdata', event => activeCapture?.rewrite(event), true);
+   activeCapture = captureSuccessfulContributions();
+   try { return new FormData(form); }
+   finally { activeCapture = null; }
+   ```
+
+2. **R7-02：让卸载归档保留有效禁用上下文。** `PreservedField` 除 name/normalizer 外还需保留成功控件资格及先前 fieldset/legend 上下文。归档时先判定是否应贡献条目，再处理 normalizer；覆盖同一调用栈先禁用再卸载，不能只缓存首次挂载时的布尔值。[当前归档入口](src/form.ts#L776)
+
+   ```ts
+   const previous = preserved.get(field);
+   const disabled = disabledInPreviousContext(field, previous);
+   const entries = disabled ? [] : detachedEntries(field, readFieldValue(field));
+   // disabledInPreviousContext 需处理 fieldset、首个 legend 和自定义控件。
+   ```
+
+3. **R7-04：用 key 协调 Listy 的重叠窗口。** 为仍显示的 item 保留行和 renderer 节点，移走窗口外行并调整 spacer；数据/renderer 换代时才失效对应内容。选择/active 只更新 ARIA 和样式，避免为了改变窗口或选中标记重建编辑器。[当前整体替换](src/listy.ts#L139)
+
+   ```ts
+   const visible = nextKeys.map(key => rows.get(key) ?? createRow(key));
+   removeRowsOutside(nextKeys);
+   placeRetainedRows(visible); // 保留相同 key 的真实 Node。
+   updateSpacers(startIndex, endIndex);
+   ```
+
+4. **R7-03：分离校验任务与反馈显示的所有权。** 所有普通/静默任务进入可取消集合，普通校验的 `_validation` 可继续负责 UI 状态；生命周期失效时取消对应任务集合。`finally` 释放监听和集合成员，静默校验不得覆盖已有的错误、touched 或 validating 状态。[漏登记分支](src/form-item.ts#L156)
+
+   ```ts
+   validations.add(controller);
+   try { return await runRules(controller.signal, { showFeedback: !only }); }
+   finally { validations.delete(controller); }
+   // 编辑、依赖/规则变化、断开：abort 失效任务，而非仅清 UI 指针。
+   ```
+
+5. **R7-06：在 fieldset 禁用路径直接撤销 TreeSelect 请求。** 保留关闭面板行为，但不要用一次可能无变化的属性更新间接承担取消。异步结果写入前同时验证信号、会话版本与有效禁用，防止迟到的联动选择发事件。[当前 callback](src/tree-select.ts#L226)
+
+   ```ts
+   this._formDisabled = disabled;
+   if (disabled) { this._cancelLoads(); this._setOpen(false); }
+   this._sync();
+   // provider 返回后：if (signal.aborted || this._disabled || stale) return;
+   ```
+
+### 快速修复
+
+- [ ] R7-05：接回已存在的 `removeNodes(ids)`，保留勾选快照与一次 data-change；增加组件入口回归，避免仅测模型。[tree.ts:1208](src/tree.ts#L1208)
+- [ ] R7-06：在有效禁用时直接取消 TreeSelect 懒加载，并复核迟到写入。[tree-select.ts:226](src/tree-select.ts#L226)
+- [ ] R7-09：菜单拥有的 Escape 阻止默认行为/继续传播，单独保留 Tab 语义。[dropdown.ts:334](src/dropdown.ts#L334)
+- [ ] R7-10：确认/取消增加显示会话版本核对，防止旧动作关闭新内容。[popover-base.ts:222](src/internal/popover-base.ts#L222)
+- [ ] R7-11：补组合祖先中的 ShadowRoot scroll 订阅及清理。[popover-base.ts:99](src/internal/popover-base.ts#L99)
+
+### 历史项的当前状态
+
+| 历史项 | 当前状态 | 本轮证据 |
+| --- | --- | --- |
+| R48-01 / C43-02 | **RESOLVED 原冒泡场景；REOPENED capture 边界** | 原版本化断言通过；R7-01 在两引擎独立复现。 |
+| R48-12 / C43-30 | **RESOLVED Popover 原场景；REOPENED 其他浮层覆盖** | [Popover 动态作用域回归](test/browser/comparison-audit-r48-overlays.spec.mjs#L45) 通过；Select / Dropdown / Tooltip 见 R7-07。 |
+| F11 | **REOPENED** | [v0.4.1 的批量入口](https://github.com/HaiyueStudio/UI/blob/v0.4.1/src/tree.ts) 与当前 [逐删入口](src/tree.ts#L1208) 可直接对比，模型批量能力仍在。历史下文的 RESOLVED 只描述当时版本。 |
+| R48-02、03、04、07、08、09、10、11 | **RESOLVED 对已记录原场景** | 本轮 R48 表单文件 8 项 Chromium 断言全部通过；三条新的表单组合不能沿用这些原场景的结论。 |
+| R48-05、06、14、15、16、17、18、19、20 | **RESOLVED 对已记录原场景** | R48 浮层文件 8 项 Chromium 断言通过；事件来源、同步取消和空闲桥接回收与当前实现相符。 |
+| R48-21 至29、32 至38 | **RESOLVED 对本轮覆盖的原场景** | R48 展示/数据文件 17 项 Chromium 断言通过；其中固定列身份、连续键盘调宽、选择来源、默认展开及捕获清理另由主审在双引擎复验。 |
+| C43-42 | **CI 仍失败，跨环境原因待定位** | 同一 HEAD 的 Linux WebKit 发布 CI 失败；本机 Chromium / WebKit 单独复跑各通过一次。尚无证据将其重新归为确定的产品布局缺陷，也不能标记发布 CI 已恢复。 |
+
+历史各轮的原始行号和复现保留在下文，不将历史“已修复”描述解释成对当前所有输入组合的承诺。
+
+### 看起来可疑但当前设计合理
+
+- **根入口体积大、子入口薄封装不是层次衰退。** 根 `defineHaiyueUI()` 明确承担全量注册，业务优化包体积应选子入口；反馈的内部实现与公共 facade 保留按需导入边界。[README](README.md#L35) · [root 注册](src/index.ts) · [包边界测试](test/package-boundaries.test.mjs)
+- **Table 对分组或不能安全计算的相对宽度退回完整布局是正确退化。** 应保留合法 CSS 尺寸，不为坚持虚拟化破坏布局；固定列输入与键盘调宽的已修场景也实际通过。[列窗口](src/table.ts) · [R48 数据回归](test/browser/comparison-audit-r48-data.spec.mjs#L14)
+- **FormItem 的“取消竞速”方案本身合理。** 普通 validator 即使只等 abort 也可以被结束；R7-03 的缺口是静默任务没有登记，而不是应移除 Promise.race。[form-item.ts:183](src/form-item.ts#L183)
+- **上传进度不应持续使表单快照失效。** 文件成员提交后统一发 change，后台进度保留为显示状态，避免合法提交被进度通知反复取消。[README](README.md#L543) · [form-control.ts](src/internal/form-control.ts#L58)
+- **外置反馈桥接不意味着所有锚定浮层都应改为 portal。** 反馈宿主与触发器保留 Shadow DOM / top layer 的组件有不同所有权，R7-07/08 应局部补齐订阅和继承。[config-provider.ts:126](src/config-provider.ts#L126) · [anchored-popup.ts:50](src/internal/anchored-popup.ts#L50)
+- **适配器使用原生 Select 焦点选择器在当前映射下有效。** Portable Select 不启用 Web 组件的 opt-in virtual 模式；不能因为公开组件支持虚拟化就把该适配路径判为失效。[controls.ts:107](src/adapters/web/controls.ts#L107) · [select.ts:471](src/select.ts#L471)
+- **协议层拒绝访问器、稀疏数组和非普通数据是既定边界。** 这是 immutable protocol 的安全校验，不是要删掉的“过严类型封装”；数据快照、异常聚合和故障重建保留原始原因，现有 Node / 适配器测试通过。[core/data.ts:18](src/core/data.ts#L18) · [platform-view.ts:22](src/core/platform-view.ts#L22)
+
+### 九类审查覆盖
+
+| 维度 | 本轮结果 |
+| --- | --- |
+| 架构衰退 | 156 个非 vendored TS 模块的 AST 导入图未发现运行时环、组件导入根 barrel 或模块求值时直接注册。没有仅凭文件规模提出重写。 |
+| 一致性腐化 | R7-06、07、08：有效禁用、作用域订阅及语言继承在不同路径的落实不一致。 |
+| 类型与契约 | 类型和 100 个可达声明基线通过；提交值、原生扩展和 renderer 状态的行为缺口见 R7-01/02/04。没有新增可证明的公开类型编译破坏。 |
+| 测试债 | 原 R48 组合通过，但缺少 capture、disabled × preserve、validateOnly × detach、虚拟窗口重叠和嵌套退出/重入断言。当前完整 CI 另有 C43-42 失败。 |
+| 依赖与配置 | npm audit 当前报告 0 个已知漏洞；无 runtime/peer/optional 依赖。未安装额外审查依赖或使用会下载工具的裸 npx。 |
+| 性能与资源卫生 | R7-03/05/06；Tree 的逐删退化有规模测量，静默校验和失效加载有资源/事件证据。 |
+| 错误处理与可观察性 | 核心 fault/rebuild 与异常聚合保留原因；没有另外确认新的材料性缺陷。Linux C43-42 尚需记录具体边界坐标/失败产物。 |
+| 安全卫生 | R7-02 为提交资格错误，不扩大为未经验证的攻击结论。代码/打包边界未发现其他可证明的材料性安全问题；这不是渗透测试。 |
+| 文档漂移 | 本轮纠正历史 F11 整体关闭以及 R48-01/12 覆盖范围的解释；没有把旧审计结果当作当前发布许可。 |
+
+### 需维护者明确的契约与剩余限制
+
+1. **Upload 的 maxConcurrent 是逻辑任务数还是仍未结算的物理传输数？** 当自定义 request 忽略 abort 且永不结算时，UI 回到 ready，但 `_activeUploads` 仍占位，替换 request 后的新上传也不开始。若限制的是实际传输并要求应用处理 signal，这是可解释的边界；若逻辑取消承诺立即释放槽位，需要补取消竞速。未把该条件场景计入 11 项确认缺陷。[upload.ts:290](src/upload.ts#L290) · [upload.ts:322](src/upload.ts#L322) · [README](README.md#L538)
+2. **Tree renderer 内部的交互控件是否要求消费者自行 stopPropagation？** 已复现自定义 checkbox 被当作树勾选、文本框点击后宿主接管焦点；需明确 renderTitle/renderNode 的指针事件约定，不能仅凭有交互节点就推定违约。未计入确认发现。[tree.ts:815](src/tree.ts#L815) · [tree.ts:831](src/tree.ts#L831)
+3. **C43-42 的 Linux WebKit 边界差异尚未归因。** 远程断言只提供 true/false，本地两引擎各一次通过不足以证明 flaky 或已修复。发布前需在同一 runner 采集 host/button 的实际 rect、字体和失败截图，并使完整 release:check 重新通过。[测试断言](test/browser/comparison-audit-display.spec.mjs#L83) · [当前失败运行](https://github.com/HaiyueStudio/UI/actions/runs/47640924731)
+4. 本轮没有伪造覆盖率、堆内存或 GPU 性能数据，没有手工验收系统 IME、真实辅助技术和触摸设备。没有安装 knip/madge/depcheck；使用现有 TypeScript AST、包/导入门禁、Node 和 Playwright 工具完成本轮。完整 862 项跨引擎组件集只读取同提交 CI 结果，没有在本机重复全量执行。
+
+### 验证记录与重跑
+
+| 检查 | 本轮实际结果 |
+| --- | --- |
+| 源码 / 分支 | 干净工作区从旧发布分支切换到 master，并仅快进到 a4c6794；产品实现没有本轮编辑 |
+| `npm run verify:package` | 通过：typecheck、portable typecheck、构建、143 项 Node 测试、100 个 API 门禁及实际 tarball |
+| npm audit | 0 个已知漏洞；仅为查询时点的依赖数据库结果 |
+| Web adapter Chromium | 35/35 通过 |
+| R48 四文件 Chromium | 33/33 通过；原场景与新边界分别记录 |
+| C43-42 本地单项 | Chromium 1/1、WebKit 1/1；不抵消同 HEAD 的远程失败 |
+| 11 项确认缺陷 | 子审和主审副本分别在 Chromium / WebKit 复现；主审探针流程 exit 0，无产品修复混入 |
+| Tree 数据已修边界 | R48-32、33、34、35、37 在主审双引擎复验通过 |
+| 包制品 | 开发候选仍声明 0.4.1：320 文件，496,852 B packed / 2,211,262 B unpacked，Button 单入口 gzip 3,112 B。该本地候选不是已发布 npm 0.4.1 的原 tarball，不能再次以同版本上传 |
+| 当前远程发布门禁 | failure：861/862 组件测试通过，Linux WebKit C43-42 失败；后续串联检查不能据此声称已通过 |
+| 发布决定 | **不发新版本**；先修复确认缺陷、补相应回归，并恢复完整 CI 后重新评估版本 |
+
+本机证据位于未跟踪的 `.artifacts/audit-20261207-*`，包括 orientation/static JSON、依赖查询、包日志、R48 与适配器日志、远程 CI 失败日志，以及主审另存脚本和 `root-recheck.log`。这些证据不进入 npm 包；表中给出自包含的触发步骤，不能要求其他 checkout 依赖本机日志才理解发现。运行探针需先另开终端设置 `$env:HAIYUE_EXAMPLES_PORT='4197'`，并在 UI 根目录执行 `node scripts/serve-examples.mjs`。
+
+```powershell
+npm run verify:package
+node node_modules/@playwright/test/cli.js test comparison-audit-r48- --project=chromium
+node node_modules/@playwright/test/cli.js test --config=test/web-adapter/playwright.config.mjs --project=chromium
+node node_modules/@playwright/test/cli.js test comparison-audit-display.spec.mjs --grep C43-42
+# 本机最小复现副本（共享只读服务 4197 运行时）：
+node .artifacts/audit-20261207-root-recheck.mjs
+```
+
+### 规模与热点附录
+
+按 git 跟踪的 TS/JS/MJS/CSS/HTML/YAML 统计 344 个文件、52,022 行（含测试和示例），排除 node_modules、dist、生成报告和 vendored QR 编码器。读取了最近 200 条提交及近六个月 stat；以下长度和频次只用于安排阅读，不直接作为债务结论。
+
+**最长 20 个手写代码文件**
+
+| 文件 | 行数 |
+| --- | ---: |
+| [src/table.ts](src/table.ts) | 2132 |
+| [examples/index.html](examples/index.html) | 2094 |
+| [src/tree.ts](src/tree.ts) | 1291 |
+| [examples/examples.js](examples/examples.js) | 1248 |
+| [src/select.ts](src/select.ts) | 925 |
+| [src/form.ts](src/form.ts) | 919 |
+| [src/internal/date-picker.ts](src/internal/date-picker.ts) | 822 |
+| [examples/examples.css](examples/examples.css) | 820 |
+| [src/index.ts](src/index.ts) | 725 |
+| [test/ui-surface.test.mjs](test/ui-surface.test.mjs) | 685 |
+| [src/cascader.ts](src/cascader.ts) | 655 |
+| [src/tree-select.ts](src/tree-select.ts) | 604 |
+| [test/browser/audit-advanced-regressions.spec.mjs](test/browser/audit-advanced-regressions.spec.mjs) | 530 |
+| [src/range.ts](src/range.ts) | 500 |
+| [src/upload.ts](src/upload.ts) | 491 |
+| [test/browser/business-boundaries.spec.mjs](test/browser/business-boundaries.spec.mjs) | 484 |
+| [test/browser/audit-boundary-regressions.spec.mjs](test/browser/audit-boundary-regressions.spec.mjs) | 481 |
+| [src/drawer.ts](src/drawer.ts) | 472 |
+| [test/browser/component-comparison.spec.mjs](test/browser/component-comparison.spec.mjs) | 448 |
+| [test/browser/workflow-controls.spec.mjs](test/browser/workflow-controls.spec.mjs) | 437 |
+
+**近六个月修改最频繁的 20 个代码文件**
+
+| 文件 | 近六个月修改提交数 |
+| --- | ---: |
+| [examples/index.html](examples/index.html) | 29 |
+| [test/ui-surface.test.mjs](test/ui-surface.test.mjs) | 28 |
+| [examples/examples.js](examples/examples.js) | 26 |
+| [src/index.ts](src/index.ts) | 24 |
+| [examples/examples.css](examples/examples.css) | 20 |
+| [src/tabs.ts](src/tabs.ts) | 15 |
+| [test/web-adapter/package.test.mjs](test/web-adapter/package.test.mjs) | 10 |
+| [src/tree.ts](src/tree.ts) | 9 |
+| [src/input.ts](src/input.ts) | 8 |
+| [src/table.ts](src/table.ts) | 7 |
+| [test/package-boundaries.test.mjs](test/package-boundaries.test.mjs) | 7 |
+| [src/badge.ts](src/badge.ts) | 6 |
+| [src/dropdown.ts](src/dropdown.ts) | 6 |
+| [src/upload.ts](src/upload.ts) | 6 |
+| [src/select.ts](src/select.ts) | 6 |
+| [test/browser/gallery-shell.spec.mjs](test/browser/gallery-shell.spec.mjs) | 6 |
+| [src/adapters/web/renderer.ts](src/adapters/web/renderer.ts) | 6 |
+| [src/button.ts](src/button.ts) | 6 |
+| [src/core/validation.ts](src/core/validation.ts) | 6 |
+| [test/web-adapter/contracts.spec.mjs](test/web-adapter/contracts.spec.mjs) | 6 |
+
+两组交集：`src/table.ts`、`examples/index.html`、`src/tree.ts`、`examples/examples.js`、`src/select.ts`、`examples/examples.css`、`src/index.ts`、`test/ui-surface.test.mjs`、`src/upload.ts`。
+
+---
+
+
 ## 第六轮审查 · 48 项修复复核
 
 审查日期 2026-12-06。复核 `2ab9345`，对比父提交 `d0ef1a5`，覆盖 76 个变更文件中的组件、消费类型、发布和示例，以及第五轮的回归覆盖。`NEW` 表示本轮首次记录，`REOPENED` 表示同一修复仍存在有区别的复现方式。已复验通过的原场景单独记录。

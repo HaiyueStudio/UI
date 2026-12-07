@@ -26,6 +26,26 @@ export function watchPopupScope(origin: HTMLElement, update: () => void, signal:
   }
 }
 
+/** Keep an open popup subscribed to its current boundary, including late scope changes. */
+export function watchPopupBoundary(origin: HTMLElement, update: () => void, signal: AbortSignal): void {
+  if (signal.aborted) return;
+  let scope: HTMLElement | null = null;
+  const observer = new ResizeObserver(() => refresh());
+  const refresh = (): void => {
+    if (signal.aborted) return;
+    const next = resolvePopupContainer(origin);
+    if (next !== scope) {
+      observer.disconnect();
+      scope = next;
+      if (scope) observer.observe(scope);
+    }
+    update();
+  };
+  watchPopupScope(origin, refresh, signal);
+  signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  refresh();
+}
+
 export function resolvePopupContainer(origin: HTMLElement): HTMLElement | null {
   for (let node: Node | null = origin; node;) {
     if (node instanceof HTMLElement && scopes.has(node)) {

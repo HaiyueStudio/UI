@@ -37,7 +37,7 @@ interface FieldSubscription {
 }
 interface ListRow extends HYFormListRow { defaults: HYFormInitialValues; }
 type FormField = HTMLElement & { value?: unknown; checked?: boolean; fileList?: unknown; disabled?: boolean };
-type PreservedField = { name: string; item: FormItem; normalizer?: FormItem['normalizeValue'] };
+type PreservedField = { name: string; item: FormItem; normalizer?: FormItem['normalizeValue']; context: readonly Element[] };
 type DetachedField = {
   source: WeakRef<FormField>;
   kind: string;
@@ -103,13 +103,20 @@ export class HYForm extends HTMLElement {
   private readonly _subscriptions = new Set<FieldSubscription>();
   private readonly _lists = new Map<HTMLElement, HYFormFieldList>();
   private readonly _fieldObserver = new MutationObserver(() => this._scheduleFields());
-  private readonly _preserveObserver = new MutationObserver(() => this._updatePreserved());
+  private readonly _preserveObserver = new MutationObserver(records => this._updatePreserved(undefined, records));
   private _preserveItems = new Map<FormField, PreservedField>();
   private readonly _preservedValues = new Map<string, DetachedField[]>();
   private _fieldsScheduled = false;
   private _initialValues: HYFormInitialValues = {};
   private _applyInitialOnConnect = false;
   private _hostReset: { event?: Event } | null = null;
+  private _formDataCapture: ((event: Event) => void) | null = null;
+  private readonly _onFormData = (event: Event): void => {
+    if (event.target !== this._form) return;
+    const capture = this._formDataCapture;
+    this._formDataCapture = null;
+    capture?.(event);
+  };
   static get observedAttributes(): string[] { return ['layout', 'aria-label', 'autocomplete', 'disabled', 'preserve', 'label-width', 'label-align', 'required-mark']; }
   constructor() {
     super(); const root = this.attachShadow({ mode: 'open' }); const style = document.createElement('style');
@@ -119,6 +126,7 @@ export class HYForm extends HTMLElement {
       :host([layout="inline"]) ::slotted(form) { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
     `;
     this._form.noValidate = true; this._form.setAttribute('part', 'form');
+    this._form.addEventListener('formdata', this._onFormData, true);
     this._disabledFields.disabled = true; this._disabledFields.inert = true; this._disabledFields.style.display = 'contents';
     root.append(style, document.createElement('slot'));
   }
@@ -128,8 +136,10 @@ export class HYForm extends HTMLElement {
     this._stopLocale = watchLocale(this, () => this._sync());
     this._adoptChildren(); this._observer.observe(this, { childList: true });
     this._observer.observe(this._form, { childList: true });
-    this._preserveObserver.observe(this._form, { childList: true, subtree: true, attributes: true, attributeFilter: ['preserve', 'name'] });
+    this._preserveObserver.observe(this._form, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['preserve', 'name', 'disabled'] });
     this._listeners?.abort(); this._listeners = new AbortController(); const { signal } = this._listeners;
+    const root = this.getRootNode();
+    (root instanceof ShadowRoot ? root : this.ownerDocument.defaultView)?.addEventListener('formdata', this._onFormData, { capture: true, signal });
     this._form.addEventListener('submit', this._onSubmit, { signal }); this._form.addEventListener('reset', this._onReset, { signal });
     this._form.addEventListener('input', this._onInput, { signal }); this._form.addEventListener('change', this._onInput, { signal });
     this._form.addEventListener('value-change', this._onInput, { signal });
@@ -630,9 +640,11 @@ export class HYForm extends HTMLElement {
 
     // Work on the native entry list before ordinary formdata listeners can
     // change its order or replace a name. There is still only one native event.
-    const rewrite = (event: FormDataEvent) => {
-      const data = event.formData;
+    const rewrite = (event: Event) => {
+      if (event.target !== this._form) return;
+      const data = (event as FormDataEvent).formData;
       const counts = new Map<string, number>();
+      const contributions = new Map<string, FormDataEntryValue[]>();
       const replacements = new Map<string, Map<number, readonly FormDataEntryValue[]>>();
       for (const field of this._form.elements) {
         if (!(field instanceof HTMLElement)) continue;
@@ -642,9 +654,17 @@ export class HYForm extends HTMLElement {
         if (!count) continue;
         const index = counts.get(name) ?? 0;
         counts.set(name, index + count);
+        const entries = contributions.get(name) ?? [];
+        entries.push(...this._detachedEntries(field, readFieldValue(field)));
+        contributions.set(name, entries);
         if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement && ['hidden', 'text', 'search', 'tel', 'url', 'email'].includes(field.type)) {
           const dirname = field.dirName;
-          if (dirname) counts.set(dirname, (counts.get(dirname) ?? 0) + 1);
+          if (dirname) {
+            counts.set(dirname, (counts.get(dirname) ?? 0) + 1);
+            const entries = contributions.get(dirname) ?? [];
+            entries.push(field.matches(':dir(rtl)') ? 'rtl' : 'ltr');
+            contributions.set(dirname, entries);
+          }
         }
         const item = field.closest<FormItem>('hy-form-item');
         if (!item?.normalizeValue || item.name !== name || item.closest('hy-form') !== this) continue;
@@ -661,7 +681,11 @@ export class HYForm extends HTMLElement {
       if (replacements.size) {
         const entries = [...data];
         for (const name of replacements.keys()) {
-          if (data.getAll(name).length !== counts.get(name)) replacements.delete(name);
+          const actual = data.getAll(name);
+          const expected = contributions.get(name) ?? [];
+          // An earlier root capture listener can already have replaced/reordered
+          // entries. In that case they no longer belong to these controls.
+          if (actual.length !== expected.length || actual.some((value, index) => value !== expected[index] && !(isEmptyFile(value) && isEmptyFile(expected[index])))) replacements.delete(name);
         }
         if (replacements.size) {
           for (const name of new Set(entries.map(([name]) => name))) data.delete(name);
@@ -680,11 +704,12 @@ export class HYForm extends HTMLElement {
         }
       }
     };
-    this._form.addEventListener('formdata', rewrite, { capture: true, once: true });
+    const previous = this._formDataCapture;
+    this._formDataCapture = rewrite;
     try {
       // Native listeners may retain their FormData instance.
       for (const [name, value] of new FormData(this._form)) formData.append(name, value);
-    } finally { this._form.removeEventListener('formdata', rewrite, true); }
+    } finally { this._formDataCapture = previous; }
     return { formData, normalized, detachedErrors };
   }
   private _entryCount(field: FormField): number {
@@ -759,7 +784,7 @@ export class HYForm extends HTMLElement {
     if (this._form.parentNode !== this) this.append(this._form);
     this._syncDisabled();
   }
-  private _updatePreserved(overwritten?: ReadonlySet<string>): void {
+  private _updatePreserved(overwritten?: ReadonlySet<string>, records = this._preserveObserver.takeRecords()): void {
     if (this.disabled || !this.isConnected) return;
     if (!this.preserve && !this._preserveItems.size && !this._form.querySelector('hy-form-item[preserve]:not([preserve="false"])')) return;
     const current = new Map<FormField, PreservedField>();
@@ -771,13 +796,17 @@ export class HYForm extends HTMLElement {
       if (!name || item && item.closest('hy-form') !== this) continue;
       if (!mounted.has(name)) mounted.set(name, []);
       mounted.get(name)!.push(field);
-      if (item && (item.preserve ?? this.preserve)) current.set(field, { name, item, normalizer: item.normalizeValue });
+      if (item && (item.preserve ?? this.preserve)) {
+        const context: Element[] = [];
+        for (let node: Element | null = field; node && node !== this._form; node = node.parentElement) context.push(node);
+        current.set(field, { name, item, normalizer: item.normalizeValue, context });
+      }
     }
     for (const [field, snapshot] of this._preserveItems) {
       if (current.has(field) || this._form.contains(field)) continue;
       const { name, normalizer } = snapshot;
       const raw = readFieldValue(field);
-      const entries = this._detachedEntries(field, raw);
+      const entries = this._detachedEntries(field, raw, this._disabledBeforeRemoval(field, snapshot.context, records));
       let normalized = entries;
       let error: string | undefined;
       if (normalizer && entries.length) {
@@ -813,8 +842,48 @@ export class HYForm extends HTMLElement {
     }
     this._preserveItems = current;
   }
-  private _detachedEntries(field: FormField, raw: unknown): FormDataEntryValue[] {
-    if (field.disabled || field.matches(':disabled')) return [];
+  private _disabledBeforeRemoval(field: FormField, context: readonly Element[], records: readonly MutationRecord[]): boolean {
+    // Mutation callbacks run after detachment. Rewind the pending mutations to
+    // the last removal, retaining same-turn disabled changes and legend rules.
+    const parents = new Map<Node, Node | null>();
+    const children = new Map<Node, Node[]>();
+    const disabled = new Map<Element, boolean>();
+    const ancestry = (): Element[] => {
+      const result: Element[] = [];
+      for (let node: Node | null = field; node && node !== this._form; node = parents.has(node) ? parents.get(node)! : node.parentNode) {
+        if (node instanceof Element) result.push(node);
+      }
+      return result;
+    };
+    let previous = [...context];
+    for (const record of [...records].reverse()) {
+      if (record.type === 'attributes' && record.attributeName === 'disabled' && record.target instanceof Element) {
+        disabled.set(record.target, record.oldValue !== null);
+      } else if (record.type === 'childList') {
+        const list = children.get(record.target) ?? [...record.target.childNodes];
+        for (const node of record.addedNodes) {
+          const index = list.indexOf(node); if (index >= 0) list.splice(index, 1);
+          parents.set(node, null);
+        }
+        const next = record.nextSibling ? list.indexOf(record.nextSibling) : -1;
+        const index = next >= 0 ? next : record.previousSibling ? list.indexOf(record.previousSibling) + 1 : 0;
+        list.splice(index, 0, ...record.removedNodes);
+        for (const node of record.removedNodes) parents.set(node, record.target);
+        children.set(record.target, list);
+        const chain = ancestry();
+        const last = chain.at(-1);
+        if (last && (parents.has(last) ? parents.get(last) : last.parentNode) === this._form) { previous = chain; break; }
+      }
+    }
+    if (disabled.get(field) ?? Boolean(field.disabled || field.hasAttribute('disabled'))) return true;
+    return previous.some(ancestor => {
+      if (!(ancestor instanceof HTMLFieldSetElement) || !(disabled.get(ancestor) ?? ancestor.disabled)) return false;
+      const legend = (children.get(ancestor) ?? [...ancestor.childNodes]).find(node => node instanceof HTMLLegendElement);
+      return !legend || !previous.includes(legend as Element);
+    });
+  }
+  private _detachedEntries(field: FormField, raw: unknown, disabled = Boolean(field.disabled || field.matches(':disabled'))): FormDataEntryValue[] {
+    if (disabled) return [];
     if (isCheckable(field)) return raw ? [String(field.value ?? 'on')] : [];
     if (field.matches('hy-upload')) return [...(Reflect.get(field, 'files') as File[] ?? [])];
     if (field instanceof HTMLInputElement && field.type === 'file' && Array.isArray(raw) && !raw.length) return [new File([], '', { type: 'application/octet-stream' })];

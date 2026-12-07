@@ -1,5 +1,5 @@
 import { finiteNumber } from './internal/numbers.js';
-import { constrainPopup, popupBounds, readPopupOffset } from './internal/popup-position.js';
+import { constrainPopup, popupBounds, readPopupOffset, watchPopupBoundary } from './internal/popup-position.js';
 
 export type HYTooltipTrigger = 'hover' | 'focus' | 'click' | 'manual';
 
@@ -47,6 +47,7 @@ export class HYTooltip extends HTMLElement {
   private readonly _arrow = document.createElement('span');
   private _showTimer: number | null = null;
   private _visible = false;
+  private _positionListeners: AbortController | null = null;
   private readonly _descriptions = new Map<HTMLElement, { node: HTMLElement; id: string }>();
   private readonly _observer = new MutationObserver(() => this._syncDescriptions());
 
@@ -245,9 +246,14 @@ export class HYTooltip extends HTMLElement {
     this._tooltip.classList.add('visible');
     window.addEventListener('scroll', this._onViewportChange, { capture: true, passive: true });
     window.addEventListener('resize', this._onViewportChange);
+    if (!this._positionListeners) {
+      this._positionListeners = new AbortController();
+      watchPopupBoundary(this, this._onViewportChange, this._positionListeners.signal);
+    }
   }
 
   private _hide(): void {
+    this._positionListeners?.abort(); this._positionListeners = null;
     this._tooltip.setAttribute('aria-hidden', 'true');
     if (!this._visible) return;
     this._visible = false;

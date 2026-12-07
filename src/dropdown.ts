@@ -1,5 +1,5 @@
 import { GE_MENU_ITEM_STYLES, createMenuItemButton, createMenuSeparator } from './menu-shared.js';
-import { constrainPopup, placePopup, popupBounds } from './internal/popup-position.js';
+import { constrainPopup, placePopup, popupBounds, watchPopupBoundary } from './internal/popup-position.js';
 
 export interface HYDropdownItem {
   label?: string;
@@ -258,6 +258,8 @@ ${GE_MENU_ITEM_STYLES}
     const { signal } = this._documentListenerAbort;
     document.addEventListener('pointerdown', this._onDocumentPointerDown, { capture: true, signal });
     document.addEventListener('keydown', this._onDocumentKeyDown, { capture: true, signal });
+    watchPopupBoundary(this, () => this._syncPosition(), signal);
+    this.ownerDocument.defaultView?.addEventListener('resize', () => this._syncPosition(), { signal });
   }
 
   private _detachDocumentListeners(): void {
@@ -332,9 +334,10 @@ ${GE_MENU_ITEM_STYLES}
   };
 
   private _onDocumentKeyDown = (event: KeyboardEvent): void => {
-    if (!this.open) return;
+    if (!this.open || event.defaultPrevented) return;
     const focused = this._menu.contains(this.shadowRoot?.activeElement ?? null);
-    if (event.key === 'Escape' || event.key === 'Tab' && focused) {
+    if (event.key === 'Escape' && event.composedPath().includes(this) || event.key === 'Tab' && focused) {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); }
       this.close();
       if (focused) this._focusTrigger();
     }

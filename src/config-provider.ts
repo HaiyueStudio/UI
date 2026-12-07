@@ -1,4 +1,4 @@
-import { setScopedMessages } from './internal/locale.js';
+import { hyLocale, inheritedMessages, setScopedMessages, watchLocale } from './internal/locale.js';
 import { HYModal, type HYModalCloseDetail } from './internal/modal.js';
 import { HYNotification } from './internal/notification.js';
 import { HYToast } from './internal/toast.js';
@@ -59,6 +59,7 @@ export class HYConfigProvider extends HTMLElement {
   private _notification: HYNotification | null = null;
   private readonly _confirmations = new Set<() => void>();
   private readonly _feedbackHosts = new Map<HTMLElement, HTMLElement>();
+  private _stopFeedbackLocale: (() => void) | null = null;
   private readonly _feedbackStyleObserver = new MutationObserver(() => {
     for (const host of this._feedbackHosts.values()) this._syncFeedbackHost(host);
   });
@@ -108,6 +109,7 @@ export class HYConfigProvider extends HTMLElement {
     for (const host of this._feedbackHosts.values()) host.remove();
     this._feedbackHosts.clear();
     this._feedbackStyleObserver.disconnect();
+    this._stopFeedbackLocale?.(); this._stopFeedbackLocale = null;
   }
 
   private _pruneFeedbackHosts(includeEmpty = true): void {
@@ -119,7 +121,10 @@ export class HYConfigProvider extends HTMLElement {
         host.remove();
       }
     }
-    if (!this._feedbackHosts.size) this._feedbackStyleObserver.disconnect();
+    if (!this._feedbackHosts.size) {
+      this._feedbackStyleObserver.disconnect();
+      this._stopFeedbackLocale?.(); this._stopFeedbackLocale = null;
+    }
   }
 
   private _feedbackHost(): ShadowRoot | HTMLElement {
@@ -131,6 +136,9 @@ export class HYConfigProvider extends HTMLElement {
       host = this.ownerDocument.createElement('div');
       host.style.display = 'contents';
       this._feedbackHosts.set(container, host);
+      this._stopFeedbackLocale ??= watchLocale(this, () => {
+        for (const bridge of this._feedbackHosts.values()) this._syncFeedbackHost(bridge);
+      });
       feedbackHosts.set(host, this.feedback);
       setPopupContainer(host, container);
       container.append(host);
@@ -148,8 +156,9 @@ export class HYConfigProvider extends HTMLElement {
       for (const name of tokens) host.style.setProperty(name, style.getPropertyValue(name));
     }
     host.dir = this.direction || style?.direction || '';
-    if (this.locale) host.setAttribute('data-hy-locale', this.locale); else host.removeAttribute('data-hy-locale');
-    setScopedMessages(host, this._messages);
+    const locale = hyLocale(this);
+    if (locale) host.setAttribute('data-hy-locale', locale); else host.removeAttribute('data-hy-locale');
+    setScopedMessages(host, inheritedMessages(this));
   }
 
   private _feedbackElement<T extends HTMLElement>(tag: string, constructor: new () => T): T {
@@ -298,7 +307,7 @@ export class HYConfigProvider extends HTMLElement {
   set messages(value: HYLocaleMessages) {
     this._messages = { ...value };
     setScopedMessages(this, this._messages);
-    for (const host of this._feedbackHosts.values()) setScopedMessages(host, this._messages);
+    for (const host of this._feedbackHosts.values()) this._syncFeedbackHost(host);
   }
   get componentTokens(): HYComponentTokens { return { ...this._tokens }; }
   set componentTokens(value: HYComponentTokens) {

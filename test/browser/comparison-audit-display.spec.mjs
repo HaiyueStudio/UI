@@ -85,13 +85,17 @@ test('C43-42 both tab-bar action slots fit within a narrow clipped container', a
   const tabs = page.locator('hy-tabs');
   await tabs.evaluate(element => { element.options = Array.from({ length: 8 }, (_, index) => ({ value: index ? String(index) : 'one', label: `Option ${index}` })); });
   await page.getByRole('button', { name: 'Action' }).click();
-  expect(await tabs.evaluate(element => {
+  const bounds = await tabs.evaluate(element => {
     const host = element.getBoundingClientRect();
-    return [...element.querySelectorAll('button')].every(button => {
+    return [...element.querySelectorAll('button')].map(button => {
       const bounds = button.getBoundingClientRect();
-      return bounds.left >= host.left && bounds.right <= host.right;
+      return { slot: button.slot, left: bounds.left, right: bounds.right, hostLeft: host.left, hostRight: host.right };
     });
-  })).toBe(true);
+  });
+  for (const button of bounds) {
+    expect(button.left, JSON.stringify(button)).toBeGreaterThanOrEqual(button.hostLeft);
+    expect(button.right, JSON.stringify(button)).toBeLessThanOrEqual(button.hostRight);
+  }
 });
 
 test('C43-43 a long step list keeps Tour navigation reachable on a small viewport', async ({ page }) => {

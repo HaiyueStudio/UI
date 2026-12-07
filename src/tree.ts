@@ -1205,10 +1205,7 @@ export class HYTree extends HTMLElement {
     const ids = this._getTopLevelSelectedIds();
     if (ids.length === 0) return false;
     this._preserveCheckedLeaves();
-    const deletedIds: string[] = [];
-    for (const id of ids) {
-      if (this._model.removeNode(id)) deletedIds.push(id);
-    }
+    const deletedIds = this._model.removeNodes(ids);
     if (deletedIds.length === 0) return false;
 
     this._model.setData(this._data);
