@@ -1875,6 +1875,12 @@ panel.addEventListener('window-rect-change', ({ detail }) =&gt; console.log(deta
         <div class="preview form-preview">
           <h3>资源表格</h3>
           <hy-table id="advanced-grid" selectable sticky-header multiple-sort virtual pagination="false"></hy-table>
+          <div class="controls">
+            <label><input id="advanced-range-enabled" type="checkbox" /> 启用框选</label>
+            <label>框选范围 <select id="advanced-range-mode" disabled><option value="cell">单元格</option><option value="row">整行</option><option value="column">整列</option></select></label>
+            <hy-button id="advanced-range-clear" disabled>清除框选</hy-button>
+            <output id="advanced-range-result" aria-live="polite"></output>
+          </div>
           <h3>联动表单</h3>
           <hy-form id="advanced-form">
             <hy-form-item name="project" label="项目名"><hy-input value="场景"></hy-input></hy-form-item>

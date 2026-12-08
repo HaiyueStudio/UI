@@ -46,6 +46,29 @@ test('virtual Table bounds DOM and keeps an offscreen selection and expanded fix
   expect(await table.evaluate(node => node.selectedRowKeys)).toEqual([0]);
 });
 
+test('the advanced gallery table keeps both edges of its virtual row checkboxes visible', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/examples/#advanced-controls');
+  const table = page.locator('#advanced-grid');
+  await table.locator('[part=select-row]').first().waitFor();
+  await table.evaluate(element => element.scrollIntoView({ block: 'center' }));
+  for (const padding of ['', '10px 28px']) {
+    if (padding) await table.evaluate((element, value) => { element.style.setProperty('--hy-table-cell-padding', value); }, padding);
+    const clipped = await table.evaluate(element => {
+      const root = element.shadowRoot;
+      return ['select-page', 'select-row'].filter(part => {
+        const checkbox = root.querySelector(`[part=${part}]`);
+        const { left, right, top, height } = checkbox.getBoundingClientRect();
+        const y = top + height / 2;
+        return [left + 1, right - 1].some(x => root.elementFromPoint(x, y) !== checkbox);
+      });
+    });
+    expect(clipped).toEqual([]);
+  }
+  await table.locator('[part=select-row]').first().check();
+  await expect(table).toHaveJSProperty('selectedRowKeys', [1]);
+});
+
 test('form revalidates dependencies, keeps server errors, and preserves dynamic row identity and structured values', async ({ page }) => {
   await page.evaluate(() => {
     document.body.innerHTML = '<hy-form><hy-form-item name="base"><input value="yes"></hy-form-item>'

@@ -3553,6 +3553,27 @@
         ]
       },
       {
+        "name": "HYTableRangeSelection",
+        "kind": "type",
+        "target": [
+          "src/table.ts:HYTableRangeSelection"
+        ]
+      },
+      {
+        "name": "HYTableRangeSelectionChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/table.ts:HYTableRangeSelectionChangeDetail"
+        ]
+      },
+      {
+        "name": "HYTableRangeSelectionMode",
+        "kind": "type",
+        "target": [
+          "src/table.ts:HYTableRangeSelectionMode"
+        ]
+      },
+      {
         "name": "HYTableRowClickDetail",
         "kind": "type",
         "target": [
@@ -6966,6 +6987,27 @@
         ]
       },
       {
+        "name": "HYTableRangeSelection",
+        "kind": "type",
+        "target": [
+          "src/table.ts:HYTableRangeSelection"
+        ]
+      },
+      {
+        "name": "HYTableRangeSelectionChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/table.ts:HYTableRangeSelectionChangeDetail"
+        ]
+      },
+      {
+        "name": "HYTableRangeSelectionMode",
+        "kind": "type",
+        "target": [
+          "src/table.ts:HYTableRangeSelectionMode"
+        ]
+      },
+      {
         "name": "HYTableRowClickDetail",
         "kind": "type",
         "target": [
@@ -9622,7 +9664,7 @@
     "src/switch.ts:HYSwitchChangeDetail": "9b86c01098c565bc7959964965dd16f3d809efde4632753bd36a8995194941cb",
     "src/switch.ts:HYSwitchSize": "02965607365532187ea7feb56dae77ee8d3767c8d786f57e1e00f55e5eafe773",
     "src/table.ts:defineTableComponents": "ab5a726d8eeb0266723082489bcaa365cc1836aea150e39a83b332f71e0f528c",
-    "src/table.ts:HYTable": "98f28fe11a22a2377a468f9f4bf988b3f30cb8acc64dfb031d384404c8ee0793",
+    "src/table.ts:HYTable": "6a9b1a058e3440ecd8a51f25a82db3a306349fecf553fa998306904e20e79af6",
     "src/table.ts:HYTableAlign": "2512e7373e95d0d47806b0e683f8bcb7eade58b84c686eb30d93efa73a67f228",
     "src/table.ts:HYTableCellSpan": "3423fb429ba4f900d8d06c12cf628011150784e5c7fa96f7e3cdaeb6f85b12e4",
     "src/table.ts:HYTableChangeDetail": "8357c1be4d581cf625ca049b2da93b0c53db5958ceb20c711b0fab7714255595",
@@ -9640,6 +9682,9 @@
     "src/table.ts:HYTableLoadChildren": "64619616ecfe9edeec01414a4cdb49ea87aa3a39eafeb9d201ff16d00b775d2d",
     "src/table.ts:HYTablePage": "ba4748b98ba88eca3c68a39377b5147c5b08efa31663dd81ceaabc7453f8a3ff",
     "src/table.ts:HYTableQuery": "2dbfffd36f0b7f31fe4634dd4f7a755b53bda0f65ec5bfd6c1866d807aea2b45",
+    "src/table.ts:HYTableRangeSelection": "a24d1820492f3c7f196b80d3188e9275d12fc28d2e8b942120cfa0322944ebd0",
+    "src/table.ts:HYTableRangeSelectionChangeDetail": "5fd28980ba91f662137883b8d3b84c5af4ec0e6aa3abde4f92ea0334d550c014",
+    "src/table.ts:HYTableRangeSelectionMode": "ee7feb464aca450efe4d8888e3836f8c6254f735421b0fbdc081c4c88cead5c7",
     "src/table.ts:HYTableRowClickDetail": "45a18a0d60ca999182d8a619ccf889b07d432837ccbc150cbca59d8686ef6ec2",
     "src/table.ts:HYTableRowEventDetail": "4f27c0a1006c6c5beb86b75cdde419044d7923e376d182e18450a8330a889e8b",
     "src/table.ts:HYTableRowKey": "f257622376ce48f9480599dacd75cf43cfbb1db15871478ff116e2228ea07287",

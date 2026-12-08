@@ -1703,6 +1703,17 @@ Escape restores the focused container. Disconnect closes the panel and releases 
   `id`) or function. `selection-change` reports `selectedRowKeys`, including off-page selections.
   The header checkbox affects the current page. Use `sticky-header`, column `fixed: 'start' | 'end'`,
   and `renderExpandedRow(record, index)` with `expandedRowKeys` for wider tables and row details.
+- Enable Table range selection with `range-selectable` (`rangeSelectable` in JavaScript). Set
+  `range-selection-mode="row|column|cell"` (default `cell`), then drag across data cells with a mouse
+  or pen. Plain column headers also support starting a column range. Drag toward a scroll edge to
+  extend the range through virtual rows or columns. Escape cancels the current drag. Touch retains
+  native scrolling, and inputs, links, sorting controls and `[data-no-select]` keep their own interaction.
+  Read `rangeSelection` or `range-selection-change` detail `{ selection }`. A range has `mode`,
+  zero-based `rowIndices` within the current filtered and paged view, available `rowKeys`, and
+  `columnKeys`. Row mode omits column keys, column mode omits row positions and keys. In cell mode the
+  selected cells are the combinations of the row positions and column keys. Call `clearRangeSelection()`
+  to clear the highlight. The range clears when its rows or columns change, and `selectedRowKeys`
+  remains the separate checkbox selection. Use `--hy-table-range-selection-bg` to theme the highlight.
 - **Tree, TreeSelect and Cascader** support hierarchy filtering and selection. Tree's `filterText`
   reveals matching nodes and their ancestors without changing authored expansion, with an optional
   `filterOption(query, node)` predicate. TreeSelect's `multiple check-linked` links parent and child

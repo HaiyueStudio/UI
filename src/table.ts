@@ -3,6 +3,8 @@ import { calculateMeasuredRange, calculateVirtualListRange, measureVirtualOffset
 import { HYAnchoredPopup } from './internal/anchored-popup.js';
 import { finiteNumber } from './internal/numbers.js';
 import { HYPaginationControls, HY_PAGINATION_STYLES } from './internal/pagination.js';
+import { HY_DRAG_CANCEL, dragTargetAllowed } from './internal/pointer-drag.js';
+import { HYTableRangeDrag, type TableRangeBounds, type TableRangePoint } from './internal/table-range.js';
 
 export type HYTableAlign = 'left' | 'center' | 'right';
 export type HYTableSortDirection = 'asc' | 'desc';
@@ -26,6 +28,15 @@ export interface HYTableColumnResizeDetail {
 export interface HYTableSelectionChangeDetail {
   readonly selectedRowKeys: readonly HYTableRowKey[];
 }
+export type HYTableRangeSelectionMode = 'row' | 'column' | 'cell';
+export interface HYTableRangeSelection {
+  readonly mode: HYTableRangeSelectionMode;
+  /** Zero-based data row positions in the current view, excluding expanded detail rows. */
+  readonly rowIndices: readonly number[];
+  readonly rowKeys: readonly HYTableRowKey[];
+  readonly columnKeys: readonly string[];
+}
+export interface HYTableRangeSelectionChangeDetail { readonly selection: HYTableRangeSelection | null; }
 
 export interface HYTableFilterOption {
   readonly label: string;
@@ -218,6 +229,12 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   private _headerCellProps: ((column: HYTableColumn<T>, index: number) => HYTableElementProps | undefined) | null = null;
   private _cellProps: ((context: HYTableSpanContext<T>) => HYTableElementProps | undefined) | null = null;
   private readonly _rowItems = new WeakMap<HTMLTableRowElement, IndexedRecord<T>>();
+  private readonly _rangeRowSlots = new WeakMap<HTMLTableRowElement, number>();
+  private readonly _rangeDrag = new HYTableRangeDrag(this._scroller);
+  private _rangeBounds: TableRangeBounds | null = null;
+  private _rangePreview: TableRangeBounds | null = null;
+  private _rangePainted = false;
+  private _rangeSuppressClick = false;
   private readonly _selectableKeys = new Map<number, HYTableRowKey>();
   private readonly _pagination = new HYPaginationControls((page, pageSize, source) => {
     if (source === 'size') this.pageSize = pageSize;
@@ -265,7 +282,8 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
 
   static get observedAttributes(): string[] {
     return ['page', 'page-size', 'page-size-options', 'pagination', 'show-filters', 'aria-label',
-      'remote', 'total', 'selectable', 'loading', 'sticky-header', 'selection-mode', 'hide-select-all', 'multiple-sort', 'virtual', 'virtual-row-height', 'estimated-row-height', 'virtual-columns', 'highlight-current-row', 'tree'];
+      'remote', 'total', 'selectable', 'loading', 'sticky-header', 'selection-mode', 'hide-select-all', 'multiple-sort', 'virtual', 'virtual-row-height', 'estimated-row-height', 'virtual-columns', 'highlight-current-row', 'tree',
+      'range-selectable', 'range-selection-mode'];
   }
 
   constructor() {
@@ -292,12 +310,17 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       table th.pinned { z-index: 3; }
       table th.pinned[part="column-group"] { z-index: 4; }
       .sort-description { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-      .row-control { width: 36px; text-align: center; }
-      .row-control input { accent-color: var(--hy-accent-color, #8177f2); }
+      /* The fixed 38px control columns must fit a 24px expander inside virtual cells. */
+      th.row-control, td.row-control { width: 38px; padding-inline: min(var(--hy-space-2, 4px), 6px); text-align: center; }
+      .row-control input { margin: 0; vertical-align: middle; accent-color: var(--hy-accent-color, #8177f2); }
       .row-control button { width: 24px; height: 24px; padding: 0; border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-sm, 4px); color: inherit; background: var(--hy-input-bg-color, #111722); font: inherit; cursor: pointer; }
       .row-control button:hover:not(:disabled) { background: var(--hy-hover-bg-color, #273241); }
       .row-control button:disabled { opacity: .45; cursor: default; }
       tr[data-selected] > td { background: var(--hy-selected-bg-color, #424286); color: var(--hy-selected-text-color, #fff); }
+      .scroller[data-range-selecting] { user-select: none; }
+      tr[data-range-row] > td, th[data-range-selected], td[data-range-selected] {
+        box-shadow: inset 0 0 0 9999px var(--hy-table-range-selection-bg, var(--hy-focus-ring-color, rgba(121,168,255,.24)));
+      }
       .expanded { padding: var(--hy-space-8, 16px); }
       :host {
         display: block;
@@ -462,6 +485,13 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     this._table.append(this._colgroup, this._head, this._body, this._foot);
     this._scroller.append(this._table);
     this._scroller.addEventListener('scroll', this._refreshWindow, { passive: true });
+    this._scroller.addEventListener('pointerdown', this._startRangeSelection);
+    this._scroller.addEventListener('click', event => {
+      if (!this._rangeSuppressClick || event.detail === 0) return;
+      this._rangeSuppressClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
     this._table.addEventListener('mouseover', this._updateOverflowTooltip);
     this._table.addEventListener('focusin', this._updateOverflowTooltip);
     root.append(style, this._scroller, this._pagination.element);
@@ -495,10 +525,15 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     this._cancelQuery();
     this._resizeGesture?.abort();
     this._resizeGesture = null;
+    this._rangeDrag.cancel();
   }
 
-  attributeChangedCallback(name = ''): void {
+  attributeChangedCallback(name = '', previous?: string | null, next?: string | null): void {
     if (this._reflecting) return;
+    if (name === 'range-selectable' || name === 'range-selection-mode') {
+      if (previous !== next) this.clearRangeSelection();
+      return;
+    }
     this._syncAttributes();
     if (name === 'estimated-row-height') this._rowSizes.clear();
     if (name === 'remote' && !this._dataProvider) this._committedQuery = this.remote ? this._queryKey() : null;
@@ -549,6 +584,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     const width = this._scroller.clientWidth;
     const visible = this._columns.filter(column => !column.hidden && !this._hiddenColumnKeys.has(column.key) && (!width || !(column.responsive && column.responsive > width)));
     if (visible.length === this._visibleColumns.length && visible.every((column, index) => column === this._visibleColumns[index])) return false;
+    if (visible.length !== this._visibleColumns.length || visible.some((column, index) => column.key !== this._visibleColumns[index]?.key)) this._resetRangeSelection(true);
     this._visibleColumns = visible;
     this._rowSizes.clear();
     return true;
@@ -619,7 +655,10 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   get summarize(): ((rows: readonly T[]) => Readonly<Record<string, string | number>>) | null { return this._summarize; }
   set summarize(value: ((rows: readonly T[]) => Readonly<Record<string, string | number>>) | null) { this._summarize = value; this._renderSummary(); }
   get rowKey(): string | ((record: T) => HYTableRowKey) { return this._rowKey; }
-  set rowKey(value: string | ((record: T) => HYTableRowKey)) { this._resetTreeData(); this._rowKey = value; this._render(); }
+  set rowKey(value: string | ((record: T) => HYTableRowKey)) {
+    if (value !== this._rowKey) this._resetRangeSelection(true);
+    this._resetTreeData(); this._rowKey = value; this._render();
+  }
   get tree(): boolean { return this.hasAttribute('tree'); }
   set tree(value: boolean) { this.toggleAttribute('tree', value); }
   get childrenKey(): string { return this._childrenKey; }
@@ -637,12 +676,45 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     this._renderBodyAndPagination();
   }
   get spanMethod(): HYTableSpanMethod<T> | null { return this._spanMethod; }
-  set spanMethod(value: HYTableSpanMethod<T> | null) { this._spanMethod = value; this._render(); }
+  set spanMethod(value: HYTableSpanMethod<T> | null) {
+    if (value !== this._spanMethod) this._resetRangeSelection(true);
+    this._spanMethod = value; this._render();
+  }
   get selectedRowKeys(): HYTableRowKey[] { return [...this._selected]; }
   set selectedRowKeys(value: readonly HYTableRowKey[]) {
     this._selected = new Set(this.selectionMode === 'single' ? value.slice(0, 1) : value);
     this._syncSelection();
   }
+  get rangeSelectable(): boolean { return this.hasAttribute('range-selectable'); }
+  set rangeSelectable(value: boolean) { this.toggleAttribute('range-selectable', Boolean(value)); }
+  get rangeSelectionMode(): HYTableRangeSelectionMode {
+    const value = this.getAttribute('range-selection-mode');
+    return value === 'row' || value === 'column' ? value : 'cell';
+  }
+  set rangeSelectionMode(value: HYTableRangeSelectionMode) { this.setAttribute('range-selection-mode', value); }
+  get rangeSelection(): HYTableRangeSelection | null {
+    const bounds = this._rangeBounds;
+    if (!bounds) return null;
+    const mode = this.rangeSelectionMode;
+    const rowIndices: number[] = [];
+    const rowKeys: HYTableRowKey[] = [];
+    if (mode !== 'column') {
+      let index = 0;
+      for (let slot = 0; slot <= bounds.rowEnd && slot < this._bodySlots.length; slot++) {
+        const { item, detail } = this._bodySlots[slot]!;
+        if (detail) continue;
+        if (slot >= bounds.rowStart) {
+          rowIndices.push(index);
+          const key = this._itemKey(item);
+          if (key !== undefined) rowKeys.push(key);
+        }
+        index++;
+      }
+    }
+    const columnKeys = mode === 'row' ? [] : this._visibleColumns.slice(bounds.columnStart, bounds.columnEnd + 1).map(column => column.key);
+    return { mode, rowIndices, rowKeys, columnKeys };
+  }
+  clearRangeSelection(): void { this._resetRangeSelection(false); }
   get expandedRowKeys(): HYTableRowKey[] { return [...this._expanded]; }
   set expandedRowKeys(value: readonly HYTableRowKey[]) {
     this._expanded = new Set(value);
@@ -965,6 +1037,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     }
     this._head.replaceChildren(...(grouped ? [groupRow, titleRow] : [titleRow]));
     this._updateColumnWidths();
+    this._syncRangeHighlight();
     if (sortKey !== undefined) [...this._head.querySelectorAll<HTMLButtonElement>('.sort-button')]
       .find(button => button.dataset.sortKey === sortKey)?.focus({ preventScroll: true });
     if (resizeKey !== undefined) [...this._head.querySelectorAll<HTMLButtonElement>('.resize-handle')]
@@ -1152,6 +1225,15 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     const error = this._failedQuery === this._queryKey();
     const busy = this.loading || (!error && this._awaitingRows());
     this._table.setAttribute('aria-busy', String(busy));
+    const slots = rows.flatMap(item => {
+      const key = this._itemKey(item);
+      return this._renderExpanded && key !== undefined && this._expanded.has(key)
+        ? [{ item, detail: false }, { item, detail: true }] : [{ item, detail: false }];
+    });
+    if (this.rangeSelectable && (busy || slots.length !== this._bodySlots.length || slots.some((slot, index) => {
+      const previous = this._bodySlots[index]!;
+      return slot.detail !== previous.detail || slot.item.record !== previous.item.record || slot.item.index !== previous.item.index;
+    }))) this._resetRangeSelection(true);
     this._selectableKeys.clear();
     if (this.selectable) {
       for (const item of rows) {
@@ -1163,7 +1245,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     const previousRows = preserveTreeRows ? this._windowRows : new Map<number, HTMLTableRowElement>();
     const previousSpans = preserveTreeRows && this._spanMethod ? this._spans : undefined;
     this._bodyRange = '';
-    this._bodySlots = [];
+    this._bodySlots = slots;
     this._rowOffsets = null;
     this._windowRows = new Map();
     if (rows.length === 0) {
@@ -1182,11 +1264,6 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       this._body.replaceChildren(row);
       this._observeWindowRows();
     } else {
-      this._bodySlots = rows.flatMap(item => {
-        const key = this._itemKey(item);
-        return this._renderExpanded && key !== undefined && this._expanded.has(key)
-          ? [{ item, detail: false }, { item, detail: true }] : [{ item, detail: false }];
-      });
       this._prepareSpans();
       if (previous.length) this._reuseTreeRows(previous, previousRows, previousSpans);
       this._renderRowWindow();
@@ -1251,12 +1328,15 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   }
 
   private _refreshWindow = (): void => {
-    if (!this._resizeGesture && this._syncColumnWindow()) {
+    const columnsChanged = !this._resizeGesture && this._syncColumnWindow();
+    if (columnsChanged) {
       this._renderHeader();
       this._syncWindowColumns();
       this._renderSummary();
     }
-    if (this._virtualRows && this._renderRowWindow()) this._syncWindowSelection();
+    const rowsChanged = this._virtualRows && this._renderRowWindow();
+    if (columnsChanged || rowsChanged) this._syncWindowSelection();
+    this._rangeDrag.refresh();
   };
 
   private _rowOffset(index: number): number {
@@ -1429,6 +1509,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
         if (this._virtualRows && !this.estimatedRowHeight) for (const cell of row.cells) this._wrapVirtualCell(cell);
       }
       if (this._virtualRows) row.setAttribute('aria-rowindex', String(index + this._head.rows.length + 1));
+      if (!slot.detail) this._rangeRowSlots.set(row, index);
       windowRows.set(index, row);
       ordered.push(row);
       next = index + 1;
@@ -1769,8 +1850,112 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     input.setAttribute('aria-label', label); input.addEventListener('click', event => event.stopPropagation());
     return input;
   }
+
+  private _startRangeSelection = (event: PointerEvent): void => {
+    this._rangeSuppressClick = false;
+    if (!this.rangeSelectable) return;
+    if (event.button !== 0 || event.defaultPrevented || event.pointerType === 'touch' || this._table.getAttribute('aria-busy') === 'true' || !this._bodySlots.length) return;
+    const path = event.composedPath();
+    if (path.find(node => node instanceof HYTable) !== this ||
+        !dragTargetAllowed(event, this._scroller, '', `${HY_DRAG_CANCEL},summary,[role="button"],[role="textbox"],[draggable="true"],[data-no-select]`)) return;
+    const cell = path.find((node): node is HTMLTableCellElement => node instanceof HTMLTableCellElement);
+    const mode = this.rangeSelectionMode;
+    const anchor = this._rangePoint(cell, mode);
+    if (!anchor) return;
+    const tracking = this._rangeDrag.start(event, anchor, { x: mode !== 'row', y: mode !== 'column' }, {
+      canStart: () => {
+        if (!this.isConnected || !this.rangeSelectable || mode !== this.rangeSelectionMode) return false;
+        this._scroller.setAttribute('data-range-selecting', '');
+        return true;
+      },
+      hit: (x, y) => this._rangePointAt(x, y, mode),
+      scrolled: this._refreshWindow,
+      preview: bounds => { this._rangePreview = bounds; this._syncRangeHighlight(); },
+      end: bounds => {
+        this._scroller.removeAttribute('data-range-selecting');
+        this._rangeSuppressClick = this.isConnected;
+        this._rangePreview = null;
+        if (bounds) this._rangeBounds = bounds;
+        this._syncRangeHighlight();
+        if (bounds) this._emitRangeSelection();
+      },
+    });
+    if (tracking) event.preventDefault();
+  };
+
+  private _rangePoint(cell: HTMLTableCellElement | undefined, mode: HYTableRangeSelectionMode, allowRowControl = false): TableRangePoint | null {
+    if (!cell) return null;
+    const row = cell.parentElement as HTMLTableRowElement;
+    const position = this._rangeRowSlots.get(row);
+    const column = this._cellKeys.has(cell) ? Number(cell.dataset.columnIndex) : -1;
+    if (mode === 'column' && cell.tagName === 'TH' && column >= 0 && row.parentElement === this._head) {
+      return { row: 0, column, rowSpan: 1, columnSpan: cell.colSpan };
+    }
+    if (position === undefined || row.parentElement !== this._body) return null;
+    if (!(column >= 0) && !(mode === 'row' && allowRowControl)) return null;
+    return { row: position, column: Math.max(0, column), rowSpan: cell.rowSpan, columnSpan: cell.colSpan };
+  }
+
+  private _rangePointAt(x: number, y: number, mode: HYTableRangeSelectionMode): TableRangePoint | null {
+    const scroller = this._scroller;
+    const rect = scroller.getBoundingClientRect();
+    const scrollLeft = rect.left + scroller.clientLeft;
+    const scrollTop = rect.top + scroller.clientTop;
+    const table = this._table.getBoundingClientRect();
+    const target = mode === 'column' ? table : this._body.getBoundingClientRect();
+    const stickyHeader = mode !== 'column' && this.stickyHeader ? this._head.offsetHeight : 0;
+    const viewport = this.ownerDocument.documentElement;
+    const left = Math.max(0, scrollLeft, table.left) + 1;
+    const right = Math.min(scrollLeft + scroller.clientWidth, table.right, viewport.clientWidth) - 1;
+    const top = Math.max(0, scrollTop + stickyHeader, target.top) + 1;
+    const bottom = Math.min(scrollTop + scroller.clientHeight, target.bottom, viewport.clientHeight) - 1;
+    if (left > right || top > bottom) return null;
+    const clientX = Math.max(left, Math.min(right, x));
+    const clientY = Math.max(top, Math.min(bottom, y));
+    const cell = this.shadowRoot?.elementFromPoint(clientX, clientY)?.closest<HTMLTableCellElement>('td,th') ?? undefined;
+    return this._rangePoint(cell, mode, true);
+  }
+
+  private _syncRangeHighlight(): void {
+    const bounds = this._rangePreview ?? this._rangeBounds;
+    if (!bounds && !this._rangePainted) return;
+    this._rangePainted = Boolean(bounds);
+    const mode = this.rangeSelectionMode;
+    const includesColumn = (cell: HTMLTableCellElement): boolean => {
+      if (!bounds || !this._cellKeys.has(cell)) return false;
+      const first = Number(cell.dataset.columnIndex);
+      return first <= bounds.columnEnd && first + cell.colSpan - 1 >= bounds.columnStart;
+    };
+    for (const cell of this._head.querySelectorAll<HTMLTableCellElement>('th[data-column-index]')) {
+      cell.toggleAttribute('data-range-selected', mode === 'column' && includesColumn(cell));
+    }
+    for (const [index, row] of this._windowRows) {
+      if (this._bodySlots[index]?.detail) continue;
+      const inside = Boolean(bounds && index >= bounds.rowStart && index <= bounds.rowEnd);
+      row.toggleAttribute('data-range-row', mode === 'row' && inside);
+      for (const cell of row.cells) {
+        const intersects = Boolean(bounds && index <= bounds.rowEnd && index + cell.rowSpan - 1 >= bounds.rowStart);
+        cell.toggleAttribute('data-range-selected', mode !== 'row' && (mode === 'column' || intersects) && includesColumn(cell));
+      }
+    }
+  }
+
+  private _resetRangeSelection(deferEvent: boolean): void {
+    const hadSelection = this._rangeBounds !== null;
+    this._rangeBounds = null;
+    this._rangeDrag.cancel();
+    this._syncRangeHighlight();
+    if (!hadSelection) return;
+    if (deferEvent) queueMicrotask(() => { if (!this._rangeBounds && this.isConnected) this._emitRangeSelection(); });
+    else this._emitRangeSelection();
+  }
+
+  private _emitRangeSelection(): void {
+    const detail = { selection: this.rangeSelection };
+    this.dispatchEvent(new CustomEvent<HYTableRangeSelectionChangeDetail>('range-selection-change', { detail, bubbles: true, composed: true }));
+  }
+
   private _syncSelection(): void {
-    if (!this.selectable) return;
     const selection = this._head.querySelector<HTMLInputElement>('[part="select-page"]');
     if (selection) {
       let count = 0;
@@ -1783,6 +1968,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     this._syncWindowSelection();
   }
   private _syncWindowSelection(): void {
+    this._syncRangeHighlight();
     if (!this.selectable) return;
     for (const [index, row] of this._windowRows) {
       const slot = this._bodySlots[index]!;

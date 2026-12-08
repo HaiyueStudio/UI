@@ -9,6 +9,24 @@ export function initializeAdvancedControls() {
   grid.dataSource = Array.from({ length: 180 }, (_, index) => ({ id: index + 1, name: `资源 ${index + 1}`, format: index % 2 ? 'GLB' : 'PNG', size: index + 16 }));
   grid.rowSelectable = row => row.id % 4 !== 0;
   grid.summarize = rows => ({ name: '合计', size: rows.reduce((total, row) => total + row.size, 0) });
+  const rangeEnabled = byId('advanced-range-enabled');
+  const rangeMode = byId('advanced-range-mode');
+  const rangeClear = byId('advanced-range-clear');
+  const rangeResult = byId('advanced-range-result');
+  rangeEnabled.addEventListener('change', () => {
+    grid.rangeSelectable = rangeEnabled.checked;
+    rangeMode.disabled = !grid.rangeSelectable;
+    rangeResult.textContent = grid.rangeSelectable ? '从单元格开始拖动' : '';
+  });
+  rangeMode.addEventListener('change', () => { grid.rangeSelectionMode = rangeMode.value; });
+  rangeClear.addEventListener('click', () => grid.clearRangeSelection());
+  grid.addEventListener('range-selection-change', ({ detail: { selection } }) => {
+    rangeClear.toggleAttribute('disabled', !selection);
+    if (!selection) { rangeResult.textContent = grid.rangeSelectable ? '从单元格开始拖动' : ''; return; }
+    const { mode, rowIndices, columnKeys } = selection;
+    rangeResult.textContent = mode === 'row' ? `已框选 ${rowIndices.length} 行` : mode === 'column'
+      ? `已框选 ${columnKeys.length} 列` : `已框选 ${rowIndices.length} 行 × ${columnKeys.length} 列`;
+  });
 
   const form = byId('advanced-form');
   const confirmation = form.querySelector('[name="confirmed"]');
