@@ -1245,3 +1245,41 @@ byId('expandable-width').addEventListener('change',event => { expandable.expande
 byId('expandable-height').addEventListener('change',event => { expandable.expandedHeight = event.target.value; });
 byId('expandable-position').addEventListener('change',event => { expandable.buttonPosition = event.target.value; });
 expandable.addEventListener('expanded-change',event => writeEvent(byId('expandable-event'), 'expanded-change', event.detail));
+
+function wireSelectionDemo(surface, output) {
+  const items = [...surface.querySelectorAll('[data-selection-key]')];
+  const render = (keys, preview = false) => {
+    const picked = new Set(keys);
+    for (const item of items) {
+      item.toggleAttribute('data-preview', preview && picked.has(item.dataset.selectionKey));
+      if (!preview) item.setAttribute('aria-pressed', String(picked.has(item.dataset.selectionKey)));
+    }
+    if (!preview) {
+      const labels = items.filter(item => picked.has(item.dataset.selectionKey)).map(item => item.textContent.trim());
+      output.textContent = labels.length ? `已选：${labels.join('、')}` : '未选择对象';
+    }
+  };
+  const select = keys => { surface.selectedKeys = keys; render(keys); };
+  for (const item of items) item.addEventListener('click', () => {
+    const key = item.dataset.selectionKey;
+    const keys = new Set(surface.selectedKeys);
+    if (keys.has(key)) keys.delete(key); else keys.add(key);
+    select([...keys]);
+  });
+  surface.addEventListener('selection-preview', event => render(event.detail.keys, true));
+  surface.addEventListener('selection-end', event => select(event.detail.cancelled ? surface.selectedKeys : event.detail.keys));
+  select([]);
+  return select;
+}
+
+const selectionDemo = byId('selection-box-live');
+const selectDemoItems = wireSelectionDemo(selectionDemo, byId('selection-box-result'));
+byId('selection-box-mode').addEventListener('change', event => { selectionDemo.mode = event.target.value; });
+byId('selection-box-clear').addEventListener('click', () => selectDemoItems([]));
+wireSelectionDemo(byId('workspace-selection'), byId('window-assets-selection'));
+for (const button of document.querySelectorAll('[data-open-window]')) {
+  const panel = byId(button.dataset.openWindow);
+  button.addEventListener('click', () => panel.show());
+  panel.addEventListener('window-activate', () => { byId('window-state-result').textContent = `当前窗口：${panel.heading}`; });
+  panel.addEventListener('window-close', () => { byId('window-state-result').textContent = `已关闭：${panel.heading}`; });
+}

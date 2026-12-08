@@ -78,6 +78,14 @@
       "types": "./dist/header.d.ts",
       "import": "./dist/header.js"
     },
+    "./selection-box": {
+      "types": "./dist/selection-box.d.ts",
+      "import": "./dist/selection-box.js"
+    },
+    "./window": {
+      "types": "./dist/window.d.ts",
+      "import": "./dist/window.js"
+    },
     "./space": {
       "types": "./dist/space.d.ts",
       "import": "./dist/space.js"
@@ -906,6 +914,13 @@
         ]
       },
       {
+        "name": "defineSelectionBoxComponents",
+        "kind": "value",
+        "target": [
+          "src/selection-box.ts:defineSelectionBoxComponents"
+        ]
+      },
+      {
         "name": "defineSkeletonComponents",
         "kind": "value",
         "target": [
@@ -1092,6 +1107,13 @@
         "kind": "value",
         "target": [
           "src/watermark.ts:defineWatermarkComponents"
+        ]
+      },
+      {
+        "name": "defineWindowComponents",
+        "kind": "value",
+        "target": [
+          "src/window.ts:defineWindowComponents"
         ]
       },
       {
@@ -2337,7 +2359,7 @@
         "name": "HYHeader",
         "kind": "value",
         "target": [
-          "src/header.ts:HYHeader"
+          "src/internal/header.ts:HYHeader"
         ]
       },
       {
@@ -2939,56 +2961,56 @@
         "name": "HYResizable",
         "kind": "value",
         "target": [
-          "src/resizable.ts:HYResizable"
+          "src/internal/resizable.ts:HYResizable"
         ]
       },
       {
         "name": "HYResizableBounds",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableBounds"
+          "src/internal/resizable.ts:HYResizableBounds"
         ]
       },
       {
         "name": "HYResizableBoundsMode",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableBoundsMode"
+          "src/internal/resizable.ts:HYResizableBoundsMode"
         ]
       },
       {
         "name": "HYResizableChangeDetail",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableChangeDetail"
+          "src/internal/resizable.ts:HYResizableChangeDetail"
         ]
       },
       {
         "name": "HYResizableEndDetail",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableEndDetail"
+          "src/internal/resizable.ts:HYResizableEndDetail"
         ]
       },
       {
         "name": "HYResizableHandle",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableHandle"
+          "src/internal/resizable.ts:HYResizableHandle"
         ]
       },
       {
         "name": "HYResizableRect",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableRect"
+          "src/internal/resizable.ts:HYResizableRect"
         ]
       },
       {
         "name": "HYResizableSource",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableSource"
+          "src/internal/resizable.ts:HYResizableSource"
         ]
       },
       {
@@ -3115,6 +3137,55 @@
         "kind": "type",
         "target": [
           "src/select.ts:HYSelectEndReachedDetail"
+        ]
+      },
+      {
+        "name": "HYSelectionBox",
+        "kind": "value",
+        "target": [
+          "src/selection-box.ts:HYSelectionBox"
+        ]
+      },
+      {
+        "name": "HYSelectionBoxDetail",
+        "kind": "type",
+        "target": [
+          "src/selection-box.ts:HYSelectionBoxDetail"
+        ]
+      },
+      {
+        "name": "HYSelectionBoxEndDetail",
+        "kind": "type",
+        "target": [
+          "src/selection-box.ts:HYSelectionBoxEndDetail"
+        ]
+      },
+      {
+        "name": "HYSelectionBoxItem",
+        "kind": "type",
+        "target": [
+          "src/selection-box.ts:HYSelectionBoxItem"
+        ]
+      },
+      {
+        "name": "HYSelectionBoxMode",
+        "kind": "type",
+        "target": [
+          "src/selection-box.ts:HYSelectionBoxMode"
+        ]
+      },
+      {
+        "name": "HYSelectionBoxOperation",
+        "kind": "type",
+        "target": [
+          "src/selection-box.ts:HYSelectionBoxOperation"
+        ]
+      },
+      {
+        "name": "HYSelectionBoxRect",
+        "kind": "type",
+        "target": [
+          "src/selection-box.ts:HYSelectionBoxRect"
         ]
       },
       {
@@ -4285,6 +4356,41 @@
         "target": [
           "src/watermark.ts:HYWatermark"
         ]
+      },
+      {
+        "name": "HYWindow",
+        "kind": "value",
+        "target": [
+          "src/window.ts:HYWindow"
+        ]
+      },
+      {
+        "name": "HYWindowCloseDetail",
+        "kind": "type",
+        "target": [
+          "src/window.ts:HYWindowCloseDetail"
+        ]
+      },
+      {
+        "name": "HYWindowRect",
+        "kind": "type",
+        "target": [
+          "src/window.ts:HYWindowRect"
+        ]
+      },
+      {
+        "name": "HYWindowRectChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/window.ts:HYWindowRectChangeDetail"
+        ]
+      },
+      {
+        "name": "HYWindowStateDetail",
+        "kind": "type",
+        "target": [
+          "src/window.ts:HYWindowStateDetail"
+        ]
       }
     ],
     "./alert": [
@@ -4970,7 +5076,109 @@
         "name": "HYHeader",
         "kind": "value",
         "target": [
-          "src/header.ts:HYHeader"
+          "src/internal/header.ts:HYHeader"
+        ]
+      }
+    ],
+    "./selection-box": [
+      {
+        "name": "defineSelectionBoxComponents",
+        "kind": "value",
+        "target": [
+          "src/selection-box.ts:defineSelectionBoxComponents"
+        ]
+      },
+      {
+        "name": "HYSelectionBox",
+        "kind": "value",
+        "target": [
+          "src/selection-box.ts:HYSelectionBox"
+        ]
+      },
+      {
+        "name": "HYSelectionBoxDetail",
+        "kind": "type",
+        "target": [
+          "src/selection-box.ts:HYSelectionBoxDetail"
+        ]
+      },
+      {
+        "name": "HYSelectionBoxEndDetail",
+        "kind": "type",
+        "target": [
+          "src/selection-box.ts:HYSelectionBoxEndDetail"
+        ]
+      },
+      {
+        "name": "HYSelectionBoxItem",
+        "kind": "type",
+        "target": [
+          "src/selection-box.ts:HYSelectionBoxItem"
+        ]
+      },
+      {
+        "name": "HYSelectionBoxMode",
+        "kind": "type",
+        "target": [
+          "src/selection-box.ts:HYSelectionBoxMode"
+        ]
+      },
+      {
+        "name": "HYSelectionBoxOperation",
+        "kind": "type",
+        "target": [
+          "src/selection-box.ts:HYSelectionBoxOperation"
+        ]
+      },
+      {
+        "name": "HYSelectionBoxRect",
+        "kind": "type",
+        "target": [
+          "src/selection-box.ts:HYSelectionBoxRect"
+        ]
+      }
+    ],
+    "./window": [
+      {
+        "name": "defineWindowComponents",
+        "kind": "value",
+        "target": [
+          "src/window.ts:defineWindowComponents"
+        ]
+      },
+      {
+        "name": "HYWindow",
+        "kind": "value",
+        "target": [
+          "src/window.ts:HYWindow"
+        ]
+      },
+      {
+        "name": "HYWindowCloseDetail",
+        "kind": "type",
+        "target": [
+          "src/window.ts:HYWindowCloseDetail"
+        ]
+      },
+      {
+        "name": "HYWindowRect",
+        "kind": "type",
+        "target": [
+          "src/window.ts:HYWindowRect"
+        ]
+      },
+      {
+        "name": "HYWindowRectChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/window.ts:HYWindowRectChangeDetail"
+        ]
+      },
+      {
+        "name": "HYWindowStateDetail",
+        "kind": "type",
+        "target": [
+          "src/window.ts:HYWindowStateDetail"
         ]
       }
     ],
@@ -6974,56 +7182,56 @@
         "name": "HYResizable",
         "kind": "value",
         "target": [
-          "src/resizable.ts:HYResizable"
+          "src/internal/resizable.ts:HYResizable"
         ]
       },
       {
         "name": "HYResizableBounds",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableBounds"
+          "src/internal/resizable.ts:HYResizableBounds"
         ]
       },
       {
         "name": "HYResizableBoundsMode",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableBoundsMode"
+          "src/internal/resizable.ts:HYResizableBoundsMode"
         ]
       },
       {
         "name": "HYResizableChangeDetail",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableChangeDetail"
+          "src/internal/resizable.ts:HYResizableChangeDetail"
         ]
       },
       {
         "name": "HYResizableEndDetail",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableEndDetail"
+          "src/internal/resizable.ts:HYResizableEndDetail"
         ]
       },
       {
         "name": "HYResizableHandle",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableHandle"
+          "src/internal/resizable.ts:HYResizableHandle"
         ]
       },
       {
         "name": "HYResizableRect",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableRect"
+          "src/internal/resizable.ts:HYResizableRect"
         ]
       },
       {
         "name": "HYResizableSource",
         "kind": "type",
         "target": [
-          "src/resizable.ts:HYResizableSource"
+          "src/internal/resizable.ts:HYResizableSource"
         ]
       }
     ],
@@ -9161,7 +9369,6 @@
     "src/grid.ts:HYGridItem": "4ddfe156ff8516c2c567f17e719ad45fd78feb083df255e4e297473308d8906f",
     "src/grid.ts:HYGridSpans": "399566c4b99a7d27a90a27def9183eb0f45d008568faec76c8c87d7a11cb75d6",
     "src/header.ts:defineHeaderComponents": "f6cf45501a3cf0e7985e90b104edb206ae26e0822d6c4579b394b594e29d98aa",
-    "src/header.ts:HYHeader": "5c1ca4de72d9e6d0bcf7a10c395aa77239809da053129ed5bc7854c2e853952d",
     "src/history-controls.ts:defineHistoryControlsComponents": "ea3fb75234e7918a7a87fc836c35e63d0d76e9208f43399e3d99929d58cbf40d",
     "src/history-controls.ts:HYHistoryControls": "54e34fcb2aeff9198f991e8367633bd9ee01048720aa7b7d37a1be800efa62e0",
     "src/history-controls.ts:HYHistoryEntry": "54e63935c6df35f7056f27435a0e89efb3677566afc9994aa383f9bccec7a05a",
@@ -9225,6 +9432,7 @@
     "src/internal/form-control.ts:FormValidation": "0ea8dd6b5a46e0e3e9e7d0d831694af09accf2262699425c4610d80989c5aaf4",
     "src/internal/form-control.ts:FormValues": "83c3b6dd6e5e85ddde7b1ce4b97eb70f749c879cd60f68dceefa150e177e4b4f",
     "src/internal/form-control.ts:validateFormItem": "95572e62f49f49cf20011d34a5c4b8961134fde73dc6f789ef303e9e693a9ae8",
+    "src/internal/header.ts:HYHeader": "5c1ca4de72d9e6d0bcf7a10c395aa77239809da053129ed5bc7854c2e853952d",
     "src/internal/image-viewer.ts:HYImagePreviewChangeDetail": "385895d1c0cccd8ace2ce4f5049cc205e6e5af7d043421940435f3ced43a05e3",
     "src/internal/image-viewer.ts:HYImagePreviewItem": "ad833694b1822710081721bae9a4b20910ee76197137ad6414f76f2a30fd45e5",
     "src/internal/image-viewer.ts:HYImagePreviewOpenDetail": "1494a30d1a91ff702e1a8d9853b3205bea55897b996cfa93afcf896ad6c80127",
@@ -9250,6 +9458,14 @@
     "src/internal/popup-position.ts:HYFloatingPlacement": "833e1d21566cc3e1e62ba41e00f28615dba40923bb6af4144966d8420a514b33",
     "src/internal/popup-position.ts:HYFloatingSide": "cb52a06694c72128454db20010d9fa0d769bc9227a1be4d55d148f7cd17e78f2",
     "src/internal/popup-position.ts:HYPopupContainer": "f25a03bbf8f4cabf0e632e02654ff07ab20f78b2731699d6caf12609f6721809",
+    "src/internal/resizable.ts:HYResizable": "b9e8bee341bcad590ed36bf62f63801f22ddbe5ca813a9814977eb39afce16ad",
+    "src/internal/resizable.ts:HYResizableBounds": "9c80175da602244cd0bb0a069953a6f56ac09d2bf8955f990462076609ffbdca",
+    "src/internal/resizable.ts:HYResizableBoundsMode": "3237b9511c5e8f97ab5306d27bfdd7f97ea2bbd52f34a77e1886d529893b6bda",
+    "src/internal/resizable.ts:HYResizableChangeDetail": "3cc8231f96bc9187f1beb25eb40bfa39afc56e42619ae224cc31b13f84833f56",
+    "src/internal/resizable.ts:HYResizableEndDetail": "9908c6bb6039ec5b2683c02836d0a43e8661061f20263695b01f72b2d852fd66",
+    "src/internal/resizable.ts:HYResizableHandle": "ce7475d0f52ae1b0f271a3cd1212765ef76d422eb71c95080f5744a868a06605",
+    "src/internal/resizable.ts:HYResizableRect": "380921f1ade2b6517d38f7c170486399b08c87ef85333451931060210fa230a7",
+    "src/internal/resizable.ts:HYResizableSource": "7ffd5e0e9f22b10f3de01edd15ccb0df1b433ccfc51c93229307909a3741c068",
     "src/internal/toast.ts:HYToast": "879a7198ae1dc5fd22af788951c3f602be49b95be894aed6cfa45db8480acef1",
     "src/internal/toast.ts:HYToastCloseDetail": "31b025efedc811a7db956621632f920e956d2efef186b7c13c59984b9e25ce40",
     "src/internal/toast.ts:HYToastCloseReason": "fab7c33b119692016630f32c95cd5fe78e42d5e9082d764a47bb2459810c49d2",
@@ -9334,14 +9550,6 @@
     "src/rate.ts:HYRateChangeDetail": "eaea3fefd5531920aae52048d4996048794dc5315a9772bc5349f55ee32dab89",
     "src/rate.ts:HYRateHoverChangeDetail": "62891de59f08858c42bd7841bd74d80695c4371a4283f9aba03784e926ee638f",
     "src/resizable.ts:defineResizableComponents": "8ac029f022f2ebea7ce65855bce99542653ec96d3fb8398e01a756d77af9ad8b",
-    "src/resizable.ts:HYResizable": "dfe37b5ca0bc2e49ec9613d2f1f422501d7190196fe85563123656e792a05d20",
-    "src/resizable.ts:HYResizableBounds": "5b0adb3455ff116c26f968761f26d70ebfb349a1a03a291656e3d9ee4bbad903",
-    "src/resizable.ts:HYResizableBoundsMode": "3237b9511c5e8f97ab5306d27bfdd7f97ea2bbd52f34a77e1886d529893b6bda",
-    "src/resizable.ts:HYResizableChangeDetail": "9137778471c818b7509e0259bccce54a6a26d56b72897b5c111b958cc1acf070",
-    "src/resizable.ts:HYResizableEndDetail": "04f104fb58a9ba862aa5e613985be2e1a2e712b9c01c32df8825061f4ee958af",
-    "src/resizable.ts:HYResizableHandle": "ce7475d0f52ae1b0f271a3cd1212765ef76d422eb71c95080f5744a868a06605",
-    "src/resizable.ts:HYResizableRect": "380921f1ade2b6517d38f7c170486399b08c87ef85333451931060210fa230a7",
-    "src/resizable.ts:HYResizableSource": "7ffd5e0e9f22b10f3de01edd15ccb0df1b433ccfc51c93229307909a3741c068",
     "src/result.ts:defineResultComponents": "80f63fa4805266d659c8f14b209c216776075b72e04c33f131f996a3969e8ac9",
     "src/result.ts:HYResult": "3cacccb4132824047e8b1817b160469f115ada6f5dd5ad0d30de36823db41918",
     "src/result.ts:HYResultStatus": "af4e15a50b13a0d219444d89f53a1fb956a59cc5f69e422788627971a52d3c95",
@@ -9367,6 +9575,14 @@
     "src/select.ts:HYSelectMultipleChangeDetail": "c20e93de4509938ffe577ecc15703b16fc6f21ad3f87d46d6c70b1104001de71",
     "src/select.ts:HYSelectOption": "460b593aeb4d770d311f0728c57d862b7fa73f551296e7ad9057b614d0ba1516",
     "src/select.ts:HYSelectSearchProvider": "c66759195eda439615b24b6c567992532ae03a771dfd8fd57f428986c5f218a2",
+    "src/selection-box.ts:defineSelectionBoxComponents": "bdbdf3949bbec9b68f135195fa1b59d011e77e98dd303bc94e5732ba6a24f719",
+    "src/selection-box.ts:HYSelectionBox": "c9dfb776a3cbfbf4148a351e0879f9bfa4fc8c2d505c94491175c2863e1acf5b",
+    "src/selection-box.ts:HYSelectionBoxDetail": "e8c3e41faf8e13057ab68a67bcc6abce8acb10467b28223aa601c235ccf63208",
+    "src/selection-box.ts:HYSelectionBoxEndDetail": "9757b0eecca98bebd83731cbc0a0546d7b31e0d6ff15059879281cb58bca4a7b",
+    "src/selection-box.ts:HYSelectionBoxItem": "c398ec33e1ae10be3106d0d267b629420547fd42d99c358728522fd38d93575f",
+    "src/selection-box.ts:HYSelectionBoxMode": "42b6f9c9b580b7755f211f39800ee64552bacaed315391c080680b5448ec8ead",
+    "src/selection-box.ts:HYSelectionBoxOperation": "68fde46d6802cb8e683b227b11060c824fdced40bcdeb7c1025465c64a80da0a",
+    "src/selection-box.ts:HYSelectionBoxRect": "00c77ad853c3243c0088752905bb86a7cc17f2c3956f3e7d3548a202fcc0837a",
     "src/skeleton.ts:defineSkeletonComponents": "578527bd4528df7364f6aa1556307d3ae3bd39e4e53a7780a702a5f091a4bcd5",
     "src/skeleton.ts:HYSkeleton": "1191027f987d6b59b844dec8e31e923608f30c006b93676593182a7b1004087e",
     "src/skeleton.ts:HYSkeletonAvatarShape": "6949a21aa963d99f1701a0270e6a80eaf68be4111e0a47b508d2b5d12e2965c0",
@@ -9550,6 +9766,12 @@
     "src/virtual-mouse.ts:HYVirtualMousePosition": "0e648db0ee27e352b385a01f9f9dfa39ad7ee929221674e679bf707f267403c6",
     "src/virtual-mouse.ts:HYVirtualMouseState": "e1797112e209b6d3a5dfdf0da99e3c5b611ea3b35ee7f13761c5375b6c78b044",
     "src/watermark.ts:defineWatermarkComponents": "b4af6768607ffde8f823c33e1a698a8be87db4295ba6cab331ff172cf7da6dcf",
-    "src/watermark.ts:HYWatermark": "76f6b98123419ce861e007a2dbb35b3c8aece5a437fe71df9625c515a6afb5c4"
+    "src/watermark.ts:HYWatermark": "76f6b98123419ce861e007a2dbb35b3c8aece5a437fe71df9625c515a6afb5c4",
+    "src/window.ts:defineWindowComponents": "df067dd5b887528e850235737de368d4c7185ac8321d20eb7ee184bc6568af7e",
+    "src/window.ts:HYWindow": "db81f957f34da39f6ef03dd86ff43a2434d9b6d9f668b15bfe39c07676b15e21",
+    "src/window.ts:HYWindowCloseDetail": "1c7ab77961a59df2737997ddd0e8b7077353fbc8e476ff7e2bc38f2779eb4897",
+    "src/window.ts:HYWindowRect": "385b90f7075de379cb831bb6959b2a3ccb7197f1899d95c2e82670c154251929",
+    "src/window.ts:HYWindowRectChangeDetail": "2c25e6d6f753947f0e3c90fb380a38e4d975a487a107bfe0379524475d58f42b",
+    "src/window.ts:HYWindowStateDetail": "95d08310d2e0b032759e02c3204b64c183b52fcf7ec289268feb7b9932f1fc06"
   }
 }

@@ -84,6 +84,8 @@
     "./date-picker-panel": { "types": "./dist/date-picker-panel.d.ts", "import": "./dist/date-picker-panel.js" },
     "./grid": { "types": "./dist/grid.d.ts", "import": "./dist/grid.js" },
     "./header": { "types": "./dist/header.d.ts", "import": "./dist/header.js" },
+    "./selection-box": { "types": "./dist/selection-box.d.ts", "import": "./dist/selection-box.js" },
+    "./window": { "types": "./dist/window.d.ts", "import": "./dist/window.js" },
     "./space": { "types": "./dist/space.d.ts", "import": "./dist/space.js" },
     "./statistic": { "types": "./dist/statistic.d.ts", "import": "./dist/statistic.js" },
     "./countdown": { "types": "./dist/countdown.d.ts", "import": "./dist/countdown.js" },

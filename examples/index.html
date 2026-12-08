@@ -186,18 +186,20 @@
       <a href="#header" data-name="header layout header navigation 页头 页面顶部 导航 吸顶"><span>Header</span><code>hy-header</code></a>
       <a href="#masonry" data-name="masonry waterfall 瀑布流 布局 多列"><span>Masonry</span><code>hy-masonry</code></a>
       <a href="#resizable" data-name="resizable resize transform handles 调整 大小 位置 缩放"><span>Resizable</span><code>hy-resizable</code></a>
+      <a href="#selection-box" data-name="selection box marquee editor 框选 选框 编辑器 多选"><span>Selection Box</span><code>hy-selection-box</code></a>
       <a href="#sortable" data-name="sortable sort dnd 拖拽 排序 列表 看板 跨列表"><span>Sortable</span><code>hy-sortable</code></a>
       <a href="#split" data-name="split 分栏"><span>Split</span><code>hy-split</code></a>
       <a href="#table" data-name="table 表格 分页 过滤 排序"><span>Table</span><code>hy-table</code></a>
       <a href="#tree" data-name="tree 树"><span>Tree</span><code>hy-tree</code></a>
       <a href="#virtual-list" data-name="virtual list 虚拟列表 大数据"><span>Virtual List</span><code>hy-virtual-list</code></a>
+      <a href="#window" data-name="window desktop workspace 窗口 工作区 最大化 还原"><span>Window</span><code>hy-window</code></a>
       <a href="#business-controls" data-name="color picker transfer calendar input tag otp config provider 颜色 穿梭框 日历 标签 验证码"><span>业务组件</span></a>
       <a href="#advanced-controls" data-name="advanced controls 进阶 联动 多列排序 数字输入 上传 日期时间 本地化"><span>进阶用法</span></a>
       <a href="#workflow-controls" data-name="grid space statistic countdown scrollbar date picker panel layout workflow 布局 栅格 间距 统计 倒计时 滚动条 触底加载 独立日期面板"><span>业务能力扩展</span></a>
       <a href="#comparison-medium" data-name="time select page header layout listy splitter pagination floating 时间选择 页面返回 布局 多面板 虚拟列表"><span>中优先级能力</span></a>
       <a href="#comparison-low" data-name="typography float button backtop color picker panel carousel calendar transfer progress badge tour 排版 悬浮 回顶 渐变"><span>低优先级能力</span></a>
     </nav>
-    <div class="sidebar-foot"><hy-badge status="success" text="99 components"></hy-badge><span>·</span><span>v0.5.0</span></div>
+    <div class="sidebar-foot"><hy-badge status="success" text="101 components"></hy-badge><span>·</span><span>v0.5.0</span></div>
   </aside>
 
   <main id="content" slot="second">
@@ -1654,6 +1656,31 @@ frame.addEventListener('resize', event =&gt; console.log(event.detail));</code><
       <div class="parameter-strip"><code>x</code><code>y</code><code>width</code><code>height</code><code>min-width</code><code>min-height</code><code>max-width</code><code>max-height</code><code>bounds</code><code>grid</code><code>aspect-ratio</code><code>movable</code><code>keyboard</code><code>disabled</code><code>setRect()</code><code>moveTo()</code><code>resizeTo()</code><code>reset()</code></div>
     </section>
 
+    <section class="component-section" id="selection-box" data-title="Selection Box">
+      <div class="section-heading"><div><h2>Selection Box</h2><code>&lt;hy-selection-box&gt;</code></div><p>从空白处拖出选框。Shift 追加，Ctrl / ⌘ 切换命中项，Escape 取消。也可以用 Tab 聚焦并切换每个对象。</p></div>
+      <div class="demo-card">
+        <hy-selection-box id="selection-box-live" class="selection-demo" aria-label="画布对象">
+          <div class="selection-demo-grid">
+            <button type="button" data-selection-key="cover">封面</button>
+            <button type="button" data-selection-key="title">标题</button>
+            <button type="button" data-selection-key="image">配图</button>
+            <button type="button" data-selection-key="caption">图注</button>
+            <button type="button" data-selection-key="notes">备注</button>
+            <button type="button" data-selection-key="guide" disabled>锁定参考线</button>
+          </div>
+        </hy-selection-box>
+        <div class="controls"><label>命中规则<select id="selection-box-mode"><option value="intersect">相交即选中</option><option value="contain">完全包含才选中</option></select></label><hy-button id="selection-box-clear">清除选择</hy-button><output id="selection-box-result" aria-live="polite"></output></div>
+      </div>
+      <details class="code"><summary>查看框选用法 <span>HTML + JavaScript</span></summary><pre><code>&lt;hy-selection-box mode="contain"&gt;
+  &lt;button data-selection-key="cover"&gt;封面&lt;/button&gt;
+  &lt;button data-selection-key="title"&gt;标题&lt;/button&gt;
+&lt;/hy-selection-box&gt;
+const surface = document.querySelector('hy-selection-box');
+surface.addEventListener('selection-end', ({ detail }) =&gt; {
+  if (!detail.cancelled) surface.selectedKeys = detail.keys;
+});</code></pre></details>
+    </section>
+
     <section class="component-section" id="sortable" data-title="Sortable">
       <div class="section-heading"><div><h2>Sortable</h2><code>&lt;hy-sortable&gt;</code></div><p>拖动原组件排序，半透明占位随候选位置移动，其他项目平滑让位。同组列表可转移，支持横向、网格、键盘和 Escape 取消。</p></div>
       <div class="demo-card overflow-visible dnd-demo">
@@ -1775,6 +1802,35 @@ list.items = records;
 list.renderItem = (record, index) =&gt; `${index + 1} · ${record.name}`;
 list.scrollToIndex(50_000, 'center');</code></pre></details>
       <div class="parameter-strip"><code>items</code><code>renderItem</code><code>item-height</code><code>height</code><code>overscan</code><code>scrollToIndex()</code><code>refresh()</code><code>visible-range-change</code><code>item-click</code></div>
+    </section>
+
+    <section class="component-section" id="window" data-title="Window">
+      <div class="section-heading"><div><h2>Window</h2><code>&lt;hy-window&gt;</code></div><p>窗口可在工作区内自由移动和缩放。点击使窗口置前，双击标题栏最大化或还原。关闭后再次打开，正文草稿仍然保留。</p></div>
+      <div class="demo-card">
+        <div class="editor-workspace">
+          <hy-selection-box id="workspace-selection" class="workspace-selection" aria-label="工作区对象">
+            <div class="selection-demo-grid">
+              <button type="button" data-selection-key="layout">版式</button><button type="button" data-selection-key="media">素材</button><button type="button" data-selection-key="copy">文案</button>
+            </div>
+          </hy-selection-box>
+          <hy-window id="window-inspector" heading="属性面板" open x="24" y="25" width="284" height="206">
+            <div class="window-demo-body"><label>名称<input value="场景一" /></label><label>草稿<textarea placeholder="输入后关闭窗口，再重新打开"></textarea></label></div>
+            <div slot="footer" class="window-demo-footer">可按方向键移动标题栏</div>
+          </hy-window>
+          <hy-window id="window-assets" heading="素材面板" open x="340" y="94" width="220" height="152">
+            <div class="window-demo-body"><p>工作区的空白处可以框选底层对象。</p><output id="window-assets-selection"></output></div>
+          </hy-window>
+        </div>
+        <div class="controls"><hy-button data-open-window="window-inspector">打开属性面板</hy-button><hy-button data-open-window="window-assets">打开素材面板</hy-button><output id="window-state-result" aria-live="polite"></output></div>
+      </div>
+      <details class="code"><summary>查看窗口用法 <span>HTML + JavaScript</span></summary><pre><code>&lt;div style="position:relative;height:360px"&gt;
+  &lt;hy-window heading="属性面板" open x="24" y="24" width="280" height="200"&gt;
+    &lt;textarea aria-label="草稿"&gt;&lt;/textarea&gt;
+    &lt;small slot="footer"&gt;内容会在关闭后保留&lt;/small&gt;
+  &lt;/hy-window&gt;
+&lt;/div&gt;
+const panel = document.querySelector('hy-window');
+panel.addEventListener('window-rect-change', ({ detail }) =&gt; console.log(detail));</code></pre></details>
     </section>
 
     <section class="component-section" id="business-controls" data-title="业务组件">

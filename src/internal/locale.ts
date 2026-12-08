@@ -17,6 +17,7 @@ const chinese: Readonly<Record<string, string>> = {
   'Invalid value': '值无效', 'Validation failed': '校验失败', 'Form': '表单',
   'Please choose a value.': '请选择一个值。',
   'OK': '确定', 'Cancel': '取消', 'Close modal': '关闭弹窗', 'Modal': '弹窗',
+  'Window': '窗口', 'Close window': '关闭窗口', 'Maximize window': '最大化窗口', 'Restore window': '还原窗口',
   'Select date': '选择日期', 'Select time': '选择时间', 'Today': '今天', 'Now': '现在',
   'Previous month': '上个月', 'Next month': '下个月', 'Choose start date': '选择开始日期',
   'Previous year': '上一年', 'Next year': '下一年', 'Previous 12 years': '前 12 年', 'Next 12 years': '后 12 年',

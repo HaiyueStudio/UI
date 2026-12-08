@@ -1601,6 +1601,51 @@ live announcements. All fallback strings render as text. Useful surface parts ar
 `--hy-result-padding`, `--hy-result-icon-size`, `--hy-card-radius`, `--hy-card-bg-color`,
 `--hy-card-body-padding`, `--hy-descriptions-label-width`, `--hy-descriptions-cell-padding` and gap tokens.
 
+## Editor selection box and floating windows
+
+Import `defineSelectionBoxComponents` from `@haiyue/ui/selection-box` and
+`defineWindowComponents` from `@haiyue/ui/window`, or register both via `defineHaiyueUI()`.
+`defineWindowComponents()` also registers the Header and Resizable it uses.
+
+```html
+<div style="position:relative; height:360px">
+  <hy-selection-box mode="intersect" style="height:100%">
+    <button type="button" data-selection-key="title">Title</button>
+    <button type="button" data-selection-key="image">Image</button>
+  </hy-selection-box>
+  <hy-window heading="Inspector" open x="160" y="40" width="260" height="200">
+    <textarea aria-label="Notes"></textarea>
+    <small slot="footer">Draft</small>
+  </hy-window>
+</div>
+```
+
+- **Selection Box.** Drag on an empty part of the surface. `mode` is `intersect` or `contain`.
+  Shift adds to the selection at the start of the gesture; Ctrl or Meta toggles hits. Escape cancels.
+  `selection-start` is cancelable. `selection-preview` reports `{ rect, hitKeys, keys, operation }`;
+  `selection-end` adds `cancelled`. Commit `detail.keys` to `selectedKeys` on a successful end.
+  The host owns selection, item click/keyboard interactions and styling. The component does not modify item attributes.
+- DOM items use `data-selection-key`; `item-selector` can narrow the item set, and `cancel` excludes
+  additional start targets. Alternatively set `getItems = () => [{ key, rect }]` for a Canvas,
+  SVG scene, or virtualized editor. All rects use unscrolled CSS pixels relative to the viewport content.
+  The viewport can scroll during the gesture. Project custom model coordinates into this space before
+  returning them. `threshold`, `disabled`, `cancelSelection()`, the `viewport` and `marquee` CSS parts,
+  and `--hy-selection-box-{border-color,bg-color,touch-action}` customize the interaction.
+- **Window.** Place it inside a sized, positioned workspace. Drag its titlebar or use the arrow keys while
+  the titlebar is focused. The eight resize handles support pointer and keyboard input. `movable="false"`
+  and `resizable="false"` disable these independently. Pointer or focus activation raises the window in
+  its workspace. The default slot is scrollable; `title`, `actions` and `footer` customize the other regions.
+- `show()`, `close()`, `activate()`, `maximize()` and `restore()` control a window. Close requests can be vetoed
+  with `preventDefault()` on `window-close-request`. Content stays mounted on close and maximize. The `rect`
+  getter reports the live rectangle while open, and the `x`, `y`, `width`, `height` attributes preserve the normal
+  geometry while maximized. `min-width` and `min-height` set the minimum size. Listen for `window-rect-change`,
+  `window-state-change`, `window-activate` and `window-close`. CSS parts include `panel`, `titlebar`, `body`,
+  `footer`, `resize-handle`, `maximize` and `close`, with colors and radii inherited from `--hy-*` tokens.
+
+For custom compositions, standalone `hy-resizable` also accepts `move-handle`, a selector limiting pointer
+and keyboard movement to a matching path within the frame. Make the chosen handle focusable for arrow keys.
+Use `resizable="false"` to hide and disable resize handles while leaving moves available.
+
 ## Expandable container
 
 Explicit export: `@haiyue/ui/expandable` → `HYExpandable`, `defineExpandableComponents`,

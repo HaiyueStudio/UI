@@ -40,6 +40,8 @@ test('UI root keeps the supported component surface importable', async () => {
     'HYGrid',
     'HYGridItem',
     'HYHeader',
+    'HYSelectionBox',
+    'HYWindow',
     'HYSpace',
     'HYStatistic',
     'HYScrollbar',
@@ -129,6 +131,8 @@ test('UI root keeps the supported component surface importable', async () => {
     'defineDatePickerPanelComponents',
     'defineGridComponents',
     'defineHeaderComponents',
+    'defineSelectionBoxComponents',
+    'defineWindowComponents',
     'defineSpaceComponents',
     'defineStatisticComponents',
     'defineScrollbarComponents',
@@ -564,7 +568,8 @@ test('draggable exposes constrained pointer, keyboard, and API movement with own
 });
 
 test('resizable exposes eight pointer and keyboard handles with constrained rectangle APIs', () => {
-  const source = readFileSync(new URL('../src/resizable.ts', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../src/internal/resizable.ts', import.meta.url), 'utf8');
+  const entry = readFileSync(new URL('../src/resizable.ts', import.meta.url), 'utf8');
   assert.match(source, /export class HYResizable extends HTMLElement/);
   assert.match(source, /\['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'\]/);
   assert.match(source, /setRect\(rect: HYResizableRect\)/);
@@ -578,7 +583,7 @@ test('resizable exposes eight pointer and keyboard handles with constrained rect
   assert.match(source, /CustomEvent<HYResizableChangeDetail>\('resize-start'.*cancelable: true/s);
   assert.match(source, /CustomEvent<HYResizableChangeDetail>\('resize'/);
   assert.match(source, /CustomEvent<HYResizableEndDetail>\('resize-end'/);
-  assert.match(source, /customElements\.define\('hy-resizable'/);
+  assert.match(entry, /customElements\.define\('hy-resizable'/);
 });
 
 test('drawer exposes directional placement, mask, Escape, and hidden-content destruction', () => {

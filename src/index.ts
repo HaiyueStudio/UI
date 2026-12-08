@@ -95,6 +95,8 @@ import { defineCountdownComponents } from './countdown.js';
 import { defineDatePickerPanelComponents } from './date-picker-panel.js';
 import { defineScrollbarComponents } from './scrollbar.js';
 import { defineHeaderComponents } from './header.js';
+import { defineSelectionBoxComponents } from './selection-box.js';
+import { defineWindowComponents } from './window.js';
 
 import { defineBacktopComponents } from './backtop.js';
 import { defineFloatButtonComponents } from './float-button.js';
@@ -120,6 +122,11 @@ export type { HYTimeSelectDisabledTime } from './time-select.js';
 export type { HYTypographyTag, HYTypographyEditDetail } from './typography.js';
 
 export { defineHeaderComponents, HYHeader } from './header.js';
+export { defineSelectionBoxComponents, HYSelectionBox } from './selection-box.js';
+export type { HYSelectionBoxRect, HYSelectionBoxItem, HYSelectionBoxMode, HYSelectionBoxOperation,
+  HYSelectionBoxDetail, HYSelectionBoxEndDetail } from './selection-box.js';
+export { defineWindowComponents, HYWindow } from './window.js';
+export type { HYWindowRect, HYWindowStateDetail, HYWindowRectChangeDetail, HYWindowCloseDetail } from './window.js';
 export { defineGridComponents, HYGrid, HYGridItem } from './grid.js';
 export type { HYGridBreakpoint, HYGridSpans } from './grid.js';
 export { defineSpaceComponents, HYSpace } from './space.js';
@@ -627,6 +634,8 @@ export type { HYDescriptionItem, HYDescriptionsLayout, HYDescriptionsSize, HYDes
 
 export function defineHaiyueUI(): void {
   defineHeaderComponents();
+  defineSelectionBoxComponents();
+  defineWindowComponents();
   defineBacktopComponents();
   defineFloatButtonComponents();
   defineLayoutComponents();

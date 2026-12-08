@@ -335,6 +335,44 @@ code { padding: 2px 5px; border-radius: 4px; color: #8fd3ee; background: rgba(64
   box-shadow: 0 16px 45px rgba(0, 0, 0, 0.13);
 }
 .demo-card.two-column { grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr); }
+
+.selection-demo, .editor-workspace {
+  min-inline-size: 0;
+  border: 1px solid var(--hy-border-color);
+  border-radius: var(--hy-radius-md);
+  background: var(--hy-surface-color);
+}
+.selection-demo { block-size: 220px; }
+.selection-demo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--hy-space-8, 16px);
+  padding: var(--hy-space-12, 24px);
+}
+.selection-demo-grid button {
+  min-block-size: var(--hy-control-height-lg, 44px);
+  padding: var(--hy-space-2, 4px);
+  border: 1px solid var(--hy-border-color);
+  border-radius: var(--hy-radius-sm);
+  color: var(--hy-text-color);
+  background: var(--hy-surface-elevated-color);
+  font: inherit;
+  cursor: pointer;
+}
+.selection-demo-grid button[aria-pressed="true"], .selection-demo-grid button[data-preview] {
+  border-color: var(--hy-focus-border-color);
+  color: var(--hy-selected-text-color);
+  background: var(--hy-selected-bg-color);
+}
+.selection-demo-grid button:disabled { color: var(--hy-disabled-text-color); cursor: default; }
+.editor-workspace { position: relative; isolation: isolate; block-size: 360px; }
+.workspace-selection { position: absolute; inset: 0; }
+.workspace-selection .selection-demo-grid { align-content: end; min-block-size: 100%; box-sizing: border-box; }
+.window-demo-body { display: grid; gap: var(--hy-space-4, 8px); padding: var(--hy-space-6, 12px); }
+.window-demo-body label { display: grid; gap: var(--hy-space-2, 4px); }
+.window-demo-body p { margin: 0; }
+.window-demo-body :is(input, textarea) { min-inline-size: 0; color: inherit; font: inherit; background: var(--hy-surface-color); border: 1px solid var(--hy-border-color); border-radius: var(--hy-radius-xs); padding: var(--hy-space-2, 4px); }
+.window-demo-footer { padding: var(--hy-space-2, 4px) var(--hy-space-6, 12px); color: var(--hy-secondary-text-color); border-block-start: 1px solid var(--hy-border-color); }
 .dnd-demo > .controls { flex-wrap: wrap; justify-content: flex-start; align-items: stretch; }
 .dnd-demo > .controls label, .dnd-demo > .controls output { flex: 0 0 auto; }
 .dnd-demo output { white-space: pre-wrap; }
