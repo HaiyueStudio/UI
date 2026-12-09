@@ -2,6 +2,7 @@ import { safeHref } from './internal/presentation.js';
 
 import { HYAnchoredPopup } from './internal/anchored-popup.js';
 import { parsePopupPlacements, readPopupOffset, type HYFloatingPlacement } from './internal/popup-position.js';
+import { upgradeProperties } from './internal/upgrade-properties.js';
 export type HYMenuMode = 'inline' | 'vertical' | 'horizontal';
 export interface HYMenuItem { key: string; label?: string; icon?: string; href?: string; disabled?: boolean; type?: 'item' | 'group' | 'divider'; children?: HYMenuItem[]; }
 export type HYMenuIconRenderer = (item: Readonly<HYMenuItem>) => Node | null | undefined;
@@ -46,6 +47,7 @@ export class HYMenu extends HTMLElement {
     this._menu.className = 'root'; this._menu.part.add('menu'); root.append(style, this._menu);
   }
   connectedCallback(): void {
+    upgradeProperties(this, 'renderIcon', 'items', 'selectedKeys');
     this._listeners?.abort(); this._listeners = new AbortController(); const { signal } = this._listeners;
     this._menu.addEventListener('click', this._onClick, { signal }); this._menu.addEventListener('keydown', this._onKeydown, { signal });
     this._menu.addEventListener('focusin', event => { const button = this._button(event); if (button) { this._active = button.dataset.key!; this._syncTabStops(); } }, { signal });
@@ -53,7 +55,17 @@ export class HYMenu extends HTMLElement {
     this._render();
   }
   disconnectedCallback(): void { this._listeners?.abort(); this._listeners = null; this._disposePopups(); this._clearHoverTimers(); if (this._typeTimer !== null) clearTimeout(this._typeTimer); this._typeTimer = null; this._typeahead = ''; }
-  attributeChangedCallback(name: string, previous: string | null, next: string | null): void { if (previous === next) return; if (['items', 'mode', 'collapsed', 'disabled', 'submenu-trigger'].includes(name)) this._clearHoverTimers(); if (name === 'items') { let items: unknown = []; try { items = JSON.parse(next ?? '[]'); } catch { /* Empty invalid input. */ } this._items = normalizeMenu(items); } this._render(); }
+  attributeChangedCallback(name: string, previous: string | null, next: string | null): void {
+    if (previous === next) return;
+    if (name === 'selected-keys') { this._syncSelection(); return; }
+    if (['items', 'mode', 'collapsed', 'disabled', 'submenu-trigger'].includes(name)) this._clearHoverTimers();
+    if (name === 'items') {
+      let items: unknown = [];
+      try { items = JSON.parse(next ?? '[]'); } catch { /* Empty invalid input. */ }
+      this._items = normalizeMenu(items);
+    }
+    this._render();
+  }
   get items(): HYMenuItem[] { return this._items.map(cloneMenuItem); }
   set items(value: HYMenuItem[]) { this._clearHoverTimers(); this._items = normalizeMenu(value); this._render(); }
   get renderIcon(): HYMenuIconRenderer | null { return this._renderIcon; }
@@ -90,9 +102,25 @@ export class HYMenu extends HTMLElement {
     this._disposePopups(); this._pendingPopups = []; this._entries.clear(); this._menu.className = `root ${this.mode}`;
     this._menu.setAttribute('role', this.mode === 'horizontal' ? 'menubar' : 'menu'); this._menu.setAttribute('aria-label', this.getAttribute('aria-label') || 'Menu'); this._menu.setAttribute('aria-orientation', this.mode === 'horizontal' ? 'horizontal' : 'vertical');
     this._menu.replaceChildren(...this._build(this._items, this._menu, null, this.disabled));
+    this._syncSelection();
     for (const popup of this._pendingPopups.reverse()) { popup.show(); }
-    const visible = this._allVisible(); if (!visible.some(entry => entry.item.key === this._active)) this._active = visible.find(entry => this.selectedKeys.includes(entry.item.key))?.item.key ?? visible[0]?.item.key ?? '';
-    this._syncTabStops(); if (focused) (visible.find(entry => entry.item.key === focused) ?? this._entries.get(this._active))?.button.focus({ preventScroll: true });
+    if (focused) (this._allVisible().find(entry => entry.item.key === focused) ?? this._entries.get(this._active))?.button.focus({ preventScroll: true });
+  }
+  private _syncSelection(): void {
+    const selected = new Set(this.selectedKeys);
+    for (const { item, button } of this._entries.values()) {
+      const active = selected.has(item.key);
+      button.classList.toggle('selected', active);
+      if (button.getAttribute('role') === 'menuitemcheckbox') button.setAttribute('aria-checked', String(active));
+      else if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+    const current = this._entries.get(this._active);
+    if (!current || current.disabled || !this._ancestorsOpen(current.parent)) {
+      const visible = this._allVisible();
+      this._active = visible.find(entry => selected.has(entry.item.key))?.item.key ?? visible[0]?.item.key ?? '';
+    }
+    this._syncTabStops();
   }
   private _build(items: HYMenuItem[], list: HTMLUListElement, parent: string | null, disabled: boolean): HTMLLIElement[] {
     return items.map(item => {
@@ -102,9 +130,8 @@ export class HYMenu extends HTMLElement {
       const isDisabled = disabled || Boolean(item.disabled); const hasChildren = Boolean(item.children?.length); const href = !hasChildren ? safeHref(item.href, this.ownerDocument.baseURI) : null;
       const button = href ? document.createElement('a') : document.createElement('button'); if (button instanceof HTMLAnchorElement) button.href = href!; else { button.type = 'button'; button.disabled = isDisabled; }
       button.className = 'item'; button.part.add('item'); button.dataset.key = item.key; button.id = `${this._id}-${this._entries.size}`; button.setAttribute('role', this.multiple && !hasChildren ? 'menuitemcheckbox' : 'menuitem'); button.setAttribute('aria-disabled', String(isDisabled)); button.setAttribute('aria-label', item.label ?? item.key); button.tabIndex = -1;
-      const selected = this.selectedKeys.includes(item.key); button.classList.toggle('selected', selected); if (this.multiple && !hasChildren) button.setAttribute('aria-checked', String(selected)); else if (selected) button.setAttribute('aria-current', 'page');
-      const icon = document.createElement('span'); icon.className = 'icon'; icon.setAttribute('aria-hidden', 'true');
-      const glyph = this._renderIcon?.(item) ?? item.icon ?? (this.collapsed && parent === null ? (item.label ?? item.key).slice(0, 1) : '');
+      const icon = document.createElement('span'); icon.className = 'icon'; icon.inert = true; icon.setAttribute('aria-hidden', 'true');
+      const glyph = this._renderIcon?.(menuIconSnapshot(item)) ?? item.icon ?? (this.collapsed && parent === null ? (item.label ?? item.key).slice(0, 1) : '');
       if (glyph) icon.append(glyph); else icon.hidden = true;
       const label = document.createElement('span'); label.className = 'label'; label.textContent = item.label ?? item.key; button.append(icon, label); li.append(button);
       this._entries.set(item.key, { item, parent, disabled: isDisabled, button, list });
@@ -183,6 +210,12 @@ export class HYMenu extends HTMLElement {
 }
 function readKeys(raw: string | null): string[] { try { const value: unknown = JSON.parse(raw ?? '[]'); return Array.isArray(value) ? [...new Set(value.filter((key): key is string => typeof key === 'string'))] : []; } catch { return []; } }
 function cloneMenuItem(item: HYMenuItem): HYMenuItem { return { ...item, ...(item.children ? { children: item.children.map(cloneMenuItem) } : {}) }; }
+function menuIconSnapshot(item: HYMenuItem): HYMenuItem {
+  const { children } = item;
+  if (!children) return { ...item };
+  let copy: HYMenuItem[] | undefined;
+  return { ...item, get children() { return copy ??= children.map(cloneMenuItem); } };
+}
 function normalizeMenu(value: unknown): HYMenuItem[] {
   const keys = new Set<string>(); const visiting = new Set<unknown>();
   const visit = (items: unknown, depth: number): HYMenuItem[] => !Array.isArray(items) || depth > 64 ? [] : items.flatMap(item => {

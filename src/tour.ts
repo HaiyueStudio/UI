@@ -1,4 +1,5 @@
 import { finiteNumber } from './internal/numbers.js';
+import { upgradeProperties } from './internal/upgrade-properties.js';
 
 export type HYTourPlacement = 'top' | 'right' | 'bottom' | 'left' | 'center';
 export type HYTourCloseReason = 'close' | 'mask' | 'escape' | 'finish' | 'programmatic';
@@ -111,7 +112,12 @@ export class HYTour extends HTMLElement {
     this._popover.append(header, this._description, this._markers, footer); root.append(style, ...this._masks, this._highlight, this._popover);
   }
 
-  connectedCallback(): void { if (!this._stepsAssigned && this.hasAttribute('steps')) this._readStepsAttribute(); this._current = Math.max(0, Number(this.getAttribute('current')) || 0); this._syncOpen(); }
+  connectedCallback(): void {
+    if (!this._stepsAssigned && this.hasAttribute('steps')) this._readStepsAttribute();
+    this._current = Math.max(0, Number(this.getAttribute('current')) || 0);
+    upgradeProperties(this, 'markerRenderer', 'steps');
+    this._syncOpen();
+  }
   disconnectedCallback(): void { this._teardown(); }
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
     if (oldValue === newValue) return; if (name === 'steps' && !this._stepsAssigned) this._readStepsAttribute(); if (name === 'current') this._current = Math.max(0, Number(newValue) || 0);
@@ -180,7 +186,12 @@ export class HYTour extends HTMLElement {
     this._markers.hidden = !this.showStepMarkers;
     this._markers.replaceChildren(...(this.showStepMarkers ? this._steps.map((item, index) => {
       const marker = document.createElement('button'); marker.type = 'button'; marker.part.add('step-marker');
-      marker.append(this._markerRenderer?.(item, index) ?? item.marker ?? String(index + 1));
+      const glyph = this._markerRenderer?.(item, index);
+      if (glyph) {
+        const decoration = document.createElement('span');
+        decoration.inert = true; decoration.setAttribute('aria-hidden', 'true');
+        decoration.append(glyph); marker.append(decoration);
+      } else marker.textContent = item.marker ?? String(index + 1);
       marker.setAttribute('aria-label', `${index + 1}. ${item.title}`);
       marker.tabIndex = index === this.current ? 0 : -1;
       if (index === this.current) marker.setAttribute('aria-current', 'step');

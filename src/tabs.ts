@@ -1,3 +1,5 @@
+import { upgradeProperties } from './internal/upgrade-properties.js';
+
 export type HYTabIconRenderer = (option: Readonly<HYTabOption>) => Node | null | undefined;
 
 export interface HYTabOption {
@@ -14,6 +16,13 @@ export interface HYTabChangeDetail {
 }
 export interface HYTabCloseDetail { value: string; option: HYTabOption; }
 
+interface TabElements {
+  button: HTMLButtonElement;
+  panel: HTMLDivElement;
+  icon: HTMLSpanElement;
+  close?: HTMLButtonElement;
+}
+
 export class HYTabs extends HTMLElement {
   private readonly _style = document.createElement('style');
   private readonly _tabs = document.createElement('div');
@@ -26,6 +35,7 @@ export class HYTabs extends HTMLElement {
   beforeChange: ((next: string, previous: string, signal: AbortSignal) => boolean | void | Promise<boolean | void>) | null = null;
   private readonly _instanceId = `hy-tabs-${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
   private _options: HYTabOption[] = [];
+  private readonly _elements = new Map<string, TabElements>();
   private _renderIcon: HYTabIconRenderer | null = null;
   private _reflecting = false;
 
@@ -143,6 +153,7 @@ export class HYTabs extends HTMLElement {
     this._resize.observe(this._bar);
     this._resize.observe(this._tabs);
     this._syncFromAttributes();
+    upgradeProperties(this, 'renderIcon', 'options', 'value');
     this._syncBarSlots();
     this._render();
   }
@@ -152,6 +163,7 @@ export class HYTabs extends HTMLElement {
   attributeChangedCallback(name: string, _oldValue: string | null, newValue: string | null): void {
     if (_oldValue === newValue || this._reflecting) return;
     if (name === 'options' || name === 'value' || name === 'controlled') this._cancelSwitch();
+    if (name === 'value' || name === 'controlled') { this._syncSelection(); return; }
     if (name === 'options') this._readOptionsAttribute();
     this._render();
   }
@@ -169,7 +181,8 @@ export class HYTabs extends HTMLElement {
   get renderIcon(): HYTabIconRenderer | null { return this._renderIcon; }
   set renderIcon(value: HYTabIconRenderer | null) {
     this._renderIcon = typeof value === 'function' ? value : null;
-    this._render();
+    this._syncIcons();
+    this._syncOverflow();
   }
 
   get value(): string {
@@ -244,40 +257,34 @@ export class HYTabs extends HTMLElement {
   }
 
   private _render(focus?: string): void {
-    const focusedValue = focus ?? (this.shadowRoot?.activeElement as HTMLElement | null)?.dataset.value;
+    const active = this.shadowRoot?.activeElement;
+    const closeValue = active && [...this._elements.entries()].find(([, elements]) => elements.close === active)?.[0];
+    const focusedValue = focus ?? closeValue ?? (active as HTMLElement | null)?.dataset.value;
     this._tabs.replaceChildren();
     this._panels.replaceChildren();
+    this._elements.clear();
     this._tabs.setAttribute('aria-label', this.getAttribute('aria-label') ?? 'Tabs');
 
     this._tabs.setAttribute('aria-orientation', this._vertical ? 'vertical' : 'horizontal');
     this._add.hidden = !this.addable;
     const enabled = this._options.filter(option => !option.disabled);
-    const value = this._resolveValue(enabled);
-    if (value !== this.value) this._reflectValue(value);
-    const focusValue = enabled.some(option => option.value === value) ? value : enabled[0]?.value;
     this._options.forEach((option, index) => {
       const button = document.createElement('button');
       const panel = document.createElement('div');
+      const icon = document.createElement('span');
+      icon.className = 'tab-icon'; icon.part.add('icon'); icon.inert = true; icon.setAttribute('aria-hidden', 'true');
+      const elements: TabElements = { button, panel, icon };
+      this._elements.set(option.value, elements);
       button.type = 'button';
       button.id = `${this._instanceId}-tab-${index}`;
       button.dataset.value = option.value;
       button.setAttribute('role', 'tab');
-      button.setAttribute('aria-selected', String(option.value === value));
       panel.id = `${this._instanceId}-panel-${index}`;
-      panel.hidden = option.value !== value;
       panel.setAttribute('role', 'tabpanel');
       panel.setAttribute('aria-labelledby', button.id);
       button.setAttribute('aria-controls', panel.id);
-      button.tabIndex = option.value === focusValue && !option.disabled ? 0 : -1;
-      button.textContent = option.label;
-      const glyph = this._renderIcon?.(option) ?? option.icon;
-      if (glyph) {
-        const icon = document.createElement('span'); icon.className = 'tab-icon'; icon.part.add('icon');
-        icon.setAttribute('aria-hidden', 'true'); icon.append(glyph);
-        button.prepend(icon);
-      }
+      button.append(icon, option.label);
       button.disabled = Boolean(option.disabled);
-      button.classList.toggle('active', option.value === value);
       button.addEventListener('click', () => this._select(option.value));
       button.addEventListener('keydown', event => {
         if (event.key === 'Delete' && (option.closable ?? this.closable)) {
@@ -305,6 +312,7 @@ export class HYTabs extends HTMLElement {
         close.type = 'button'; close.className = 'close'; close.part.add('close-button');
         close.setAttribute('aria-label', `Close ${option.label}`); close.textContent = '×';
         close.addEventListener('click', () => this._requestClose(option));
+        elements.close = close;
         entry.append(button, close); this._tabs.append(entry);
       } else this._tabs.append(button);
       this._panels.append(panel);
@@ -314,12 +322,40 @@ export class HYTabs extends HTMLElement {
       option.disabled = Boolean(item.disabled);
       return option;
     }));
-    this._overflow.value = value;
+    const focusValue = this._syncSelection(enabled);
+    this._syncIcons();
     this._syncOverflow();
     if (focusedValue) {
       const restoreValue = enabled.some(option => option.value === focusedValue) ? focusedValue : focusValue;
-      if (restoreValue) this._focusTab(restoreValue);
+      const elements = restoreValue ? this._elements.get(restoreValue) : undefined;
+      const close = !focus && closeValue === restoreValue ? elements?.close : undefined;
+      (close ?? elements?.button)?.focus({ preventScroll: true });
     }
+  }
+
+  private _syncIcons(): void {
+    for (const option of this._options) {
+      const icon = this._elements.get(option.value)?.icon;
+      if (!icon) continue;
+      const glyph = this._renderIcon?.(option) ?? option.icon;
+      icon.replaceChildren(...(glyph ? [glyph] : []));
+      icon.hidden = !glyph;
+    }
+  }
+
+  private _syncSelection(enabled = this._options.filter(option => !option.disabled)): string | undefined {
+    const value = this._resolveValue(enabled);
+    if (value !== this.value) this._reflectValue(value);
+    const focusValue = enabled.some(option => option.value === value) ? value : enabled[0]?.value;
+    for (const [key, { button, panel }] of this._elements) {
+      const selected = key === value;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = key === focusValue ? 0 : -1;
+      panel.hidden = !selected;
+    }
+    this._overflow.value = value;
+    return focusValue;
   }
 
   private _focusTab(value: string): void {
@@ -327,7 +363,7 @@ export class HYTabs extends HTMLElement {
   }
 
   private _tab(value: string): HTMLButtonElement | undefined {
-    return [...this._tabs.querySelectorAll<HTMLButtonElement>('button')].find(button => button.dataset.value === value);
+    return this._elements.get(value)?.button;
   }
 
   private _revealTab(value: string): void {
@@ -358,8 +394,13 @@ export class HYTabs extends HTMLElement {
         this.setAttribute('options', JSON.stringify(remaining));
         this._reflecting = false;
       }
-      if (wasActive) this._activate(next?.value ?? '', restoreFocus ? next?.value : undefined);
-      else this._render(this.value);
+      if (wasActive) {
+        const value = next?.value ?? '';
+        this._reflectValue(value);
+        this._render(restoreFocus ? next?.value : undefined);
+        this._revealTab(value);
+        this._dispatchChange(value);
+      } else this._render(this.value);
     };
     if (wasActive && next) this._requestSwitch(next.value, close);
     else { this._cancelSwitch(); close(true); }
@@ -415,7 +456,8 @@ export class HYTabs extends HTMLElement {
   }
   private _activate(value: string, focus?: string): void {
     this._reflectValue(value);
-    this._render(focus);
+    this._syncSelection();
+    if (focus) this._focusTab(focus);
     this._revealTab(value);
     this._dispatchChange(value);
   }

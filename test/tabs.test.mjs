@@ -36,8 +36,9 @@ class Element {
 
   append(...children) {
     for (const child of children) {
-      child.parentNode = this;
-      this.children.push(child);
+      const node = typeof child === 'string' ? Object.assign(new Element('#text'), { textContent: child }) : child;
+      node.parentNode = this;
+      this.children.push(node);
     }
   }
 

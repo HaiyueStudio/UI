@@ -1,6 +1,58 @@
 import { expect, test } from '@playwright/test';
 import { mount } from './comparison-audit-fixture.mjs';
 
+test('R9 Tooltip anchors through transformed Shadow DOM and scrolling', async ({ page }) => {
+  await mount(page, '<div id="host" style="margin:120px 100px;transform:translate(40px, 30px) scale(1.25);transform-origin:top left"></div>');
+  await page.locator('#host').evaluate(host => {
+    host.attachShadow({ mode: 'open' }).innerHTML = `
+      <div id="scroll" style="width:300px;height:145px;overflow:auto">
+        <hy-tooltip placement="bottom" trigger="manual" label="Transformed" offset="8" style="margin:40px 60px">
+          <button>Anchor</button>
+        </hy-tooltip>
+        <div style="height:240px"></div>
+      </div>`;
+    host.shadowRoot.querySelector('hy-tooltip').open = true;
+  });
+  const anchor = page.locator('hy-tooltip');
+  const panel = anchor.getByRole('tooltip');
+  await expect(panel).toBeVisible();
+  const offset = () => anchor.evaluate(element => {
+    const trigger = element.getBoundingClientRect();
+    const tip = element.shadowRoot.querySelector('.tooltip').getBoundingClientRect();
+    return [Math.round(Math.abs(tip.left + tip.width / 2 - trigger.left - trigger.width / 2)), Math.round(tip.top - trigger.bottom)];
+  });
+  await expect.poll(offset).toEqual([0, 8]);
+  await page.locator('#scroll').evaluate(element => { element.scrollTop = 30; });
+  await expect.poll(offset).toEqual([0, 8]);
+});
+
+test('R9 Tooltip keeps its delay and stays open while one of hover and focus remains active', async ({ page }) => {
+  await mount(page, '<hy-tooltip label="Both triggers" delay="1000"><button>Trigger</button><button>Second trigger</button></hy-tooltip> <button>Outside</button>');
+  const tip = page.locator('hy-tooltip');
+  const button = tip.getByRole('button', { name: 'Trigger', exact: true });
+  const outside = page.getByRole('button', { name: 'Outside' });
+  const panel = tip.getByRole('tooltip');
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await outside.hover();
+  await button.focus();
+  await page.clock.runFor(500);
+  await button.hover();
+  await page.clock.runFor(499);
+  await expect(panel).toBeHidden();
+  await page.clock.runFor(1);
+  await expect(panel).toBeAttached();
+  await outside.hover();
+  await expect(panel).toBeAttached();
+  await tip.getByRole('button', { name: 'Second trigger' }).focus();
+  await expect(panel).toBeAttached();
+  await button.hover();
+  await outside.focus();
+  await expect(panel).toBeAttached();
+  await outside.hover();
+  await expect(panel).toHaveCount(0);
+});
+
 for (const tag of ['hy-select', 'hy-dropdown', 'hy-tooltip']) for (const timing of ['before', 'after']) {
   test(`R7-07 ${tag} follows a scope assigned ${timing} opening and rebinds on reopen`, async ({ page }) => {
     await mount(page, `<hy-config-provider><${tag} virtual label="Long descriptive tooltip content" trigger="manual" style="width:280px"><button slot="${tag === 'hy-dropdown' ? 'trigger' : ''}">Open</button></${tag}></hy-config-provider><div id="scope" style="position:absolute;left:100px;top:100px;width:300px;height:200px"></div><div id="next" style="position:absolute;left:200px;top:200px;width:200px;height:200px"></div>`);

@@ -1,4 +1,5 @@
 import type { HYIconName as HYPortableIconName } from './core/types.js';
+import { upgradeProperties } from './internal/upgrade-properties.js';
 import { HY_ICONS } from './portable/icons.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
@@ -141,6 +142,7 @@ export class HYIcon extends HTMLElement {
     `;
     this._glyph.className = 'glyph';
     this._glyph.part.add('glyph');
+    this._glyph.inert = true;
     this._glyph.setAttribute('aria-hidden', 'true');
     for (const [attribute, value] of Object.entries({
       viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8',
@@ -151,7 +153,10 @@ export class HYIcon extends HTMLElement {
     root.append(style, this._glyph);
   }
 
-  connectedCallback(): void { this._syncVisibility(); }
+  connectedCallback(): void {
+    upgradeProperties(this, 'name', 'size', 'color', 'spin', 'rotate');
+    this._syncVisibility();
+  }
 
   attributeChangedCallback(attribute: string): void {
     if (attribute === 'name') this._render();

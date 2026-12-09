@@ -33,13 +33,13 @@ export const prototypeComponents = {
   split: { title: 'Split 分栏', width: 620, height: 264 },
   card: { title: '卡片容器', width: 360, height: 224 },
   tabs: { title: '标签页容器', width: 400, height: 224 },
-  header: { title: '页头', width: 360, height: 66 }, navigation: { title: '侧栏导航', width: 180, height: 210 },
+  header: { title: '页头', width: 360, height: 66, editableText: true }, navigation: { title: '侧栏导航', width: 180, height: 210 },
   metrics: { title: '指标卡', width: 440, height: 128 }, chart: { title: '趋势图', width: 420, height: 184 },
   table: { title: '资源表格', width: 560, height: 246 }, layers: { title: '图层树', width: 192, height: 212 },
   stage: { title: '编辑器画布', width: 420, height: 350 }, properties: { title: '属性面板', width: 222, height: 248 },
-  carousel: { title: '图片轮播', width: 480, height: 260 }, masonry: { title: '作品瀑布流', width: 520, height: 320 },
+  carousel: { title: '图片轮播', width: 480, height: 260, editableText: true }, masonry: { title: '作品瀑布流', width: 520, height: 320 },
   social: { title: '会话与动态', width: 340, height: 416 }, 'social-nav': { title: '移动导航', width: 340, height: 68 },
-  text: { title: '文本板块', width: 284, height: 96 },
+  text: { title: '文本板块', width: 284, height: 96, editableText: true },
 };
 
 const galleryPhotos = ['锈色座椅', '光影楼梯', '材质研究', '橄榄色角落'];
@@ -377,11 +377,21 @@ export function setPrototypeBoard(board, project) {
   board.style.setProperty('--prototype-height', `${project.height}px`);
 }
 
+export function groupPrototypeBlocks(blocks) {
+  const byParent = new Map();
+  for (const block of blocks) {
+    const parent = block.parentId || undefined;
+    if (!byParent.has(parent)) byParent.set(parent, []);
+    byParent.get(parent).push(block);
+  }
+  return byParent;
+}
+
 export function renderPrototypePage(board, project) {
   setPrototypeBoard(board, project);
   board.classList.add('prototype-preview-board');
   const layers = new Map(project.blocks.map((item, index) => [item.id, index + 1]));
-  const ordered = [...project.blocks].sort((a, b) => a.y - b.y || a.x - b.x);
+  const byParent = groupPrototypeBlocks([...project.blocks].sort((a, b) => a.y - b.y || a.x - b.x));
   function layout(item) {
     const container = node('section', 'prototype-layout-item');
     container.setAttribute('aria-label', item.title);
@@ -391,11 +401,11 @@ export function renderPrototypePage(board, project) {
     container.style.setProperty('--block-height', `${item.height}px`);
     container.style.setProperty('--block-layer', layers.get(item.id));
     const content = createPrototypeBlock(item, project);
-    for (const child of ordered.filter(block => block.parentId === item.id)) {
+    for (const child of byParent.get(item.id) ?? []) {
       content.firstElementChild.querySelector(`:scope > [data-prototype-region="${child.region}"]`).append(layout(child));
     }
     container.append(content);
     return container;
   }
-  board.replaceChildren(...ordered.filter(item => !item.parentId).map(layout));
+  board.replaceChildren(...(byParent.get(undefined) ?? []).map(layout));
 }

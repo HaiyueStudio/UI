@@ -33,7 +33,7 @@ async function addBlock(editor, name = '文本板块') {
   await expect(dropdown.getByRole('menu')).toBeHidden();
 }
 
-async function placeAddedBlock(editor, geometry) {
+async function placeBlock(editor, geometry) {
   for (const [key, value] of Object.entries(geometry)) {
     const input = editor.locator(`#prototype-${key}`);
     await input.fill(String(value));
@@ -54,6 +54,7 @@ test('prototype editor moves and resizes panels and keeps changes per template',
   const editor = await openEditor(page);
   const selection = editor.locator('#prototype-selection');
   await selection.selectOption({ label: '关键指标' });
+  await expect(editor.locator('#prototype-text')).toBeDisabled();
   const frame = editor.locator('.prototype-edit-frame[data-selected]');
   await expect(frame).toHaveJSProperty('rect', { x: 182, y: 88, width: 682, height: 120 });
   await drag(page, frame.getByRole('button', { name: '移动 关键指标' }), -28, 12);
@@ -68,6 +69,7 @@ test('prototype editor moves and resizes panels and keeps changes per template',
 
   await addBlock(editor);
   await expect(editor.locator('.prototype-edit-frame')).toHaveCount(6);
+  await expect(editor.locator('#prototype-text')).toBeEnabled();
   await editor.locator('#prototype-title').fill('季度运营备注');
   await editor.locator('#prototype-title').press('Tab');
   await editor.locator('#prototype-text').fill('请在周五前审阅');
@@ -153,6 +155,8 @@ test('prototype fullscreen keeps editor controls usable and restores its draft',
     return box.top <= 1 && box.left <= 1 && box.width >= innerWidth - 2 && box.height >= innerHeight - 2;
   });
   await expect.poll(fillsViewport).toBe(true);
+  await fullscreen.hover();
+  await expect(editor.getByRole('tooltip', { name: '退出全屏', exact: true })).toBeVisible();
   await addBlock(editor);
   await fullscreen.click();
   await expect(fullscreen).toHaveAccessibleName('全屏');
@@ -241,7 +245,7 @@ test('prototype containers accept nested blocks and keep their slots in offline 
   const metrics = editor.locator('[data-block-id="3"]');
   const navigation = editor.locator('[data-block-id="2"]');
   await addBlock(editor, 'Split 分栏');
-  await placeAddedBlock(editor, { y: 240 });
+  await placeBlock(editor, { y: 240 });
   const split = editor.locator('[data-block-id="6"] > .prototype-container > hy-split');
   const left = split.locator(':scope > [slot="first"]');
   const right = split.locator(':scope > [slot="second"]');
@@ -257,7 +261,7 @@ test('prototype containers accept nested blocks and keep their slots in offline 
   await expect(right.locator('[data-block-id="3"]')).toBeVisible();
 
   await addBlock(editor, '卡片容器');
-  await placeAddedBlock(editor, { width: 224, x: 644, y: 240 });
+  await placeBlock(editor, { width: 224, x: 644, y: 240 });
   const cardFrame = editor.locator('[data-block-id="7"]');
   const card = cardFrame.locator(':scope > .prototype-container > hy-card');
   const cardBody = card.locator(':scope > [data-prototype-region="body"]');
@@ -284,7 +288,7 @@ test('prototype containers accept nested blocks and keep their slots in offline 
   await expect(editor.locator('.prototype-edit-frame')).toHaveCount(7);
 
   await addBlock(editor, '标签页容器');
-  await placeAddedBlock(editor, { x: 400, y: 10, height: 208 });
+  await placeBlock(editor, { x: 400, y: 10, height: 208 });
   const tabs = editor.locator('[data-block-id="8"] > .prototype-container > hy-tabs');
   await tabs.getByRole('tab', { name: '标签二' }).click();
   const tabBody = tabs.locator(':scope > [slot="second"]');
@@ -311,4 +315,51 @@ test('prototype containers accept nested blocks and keep their slots in offline 
   await expect(savedSplit.locator(':scope > [slot="second"] hy-card').getByText('关键指标')).toBeVisible();
   await exported.getByRole('tab', { name: '标签二' }).click();
   await expect(exported.locator('hy-tabs > [slot="second"]').getByText('运营管理')).toBeVisible();
+});
+
+test('prototype copying keeps a valid full width and dropping respects the visible layer', async ({ page }) => {
+  const editor = await openEditor(page);
+  const canvas = editor.locator('#prototype-viewport');
+  const board = canvas.locator('.prototype-edit-board');
+  const block = id => board.locator(`:scope > [data-block-id="${id}"]`);
+  await editor.locator('#prototype-selection').selectOption('3');
+  await placeBlock(editor, { width: 880 });
+  await expect(block(3)).toHaveJSProperty('width', 880);
+  await canvas.focus();
+  await page.keyboard.press('Control+d');
+  await expect(block(6)).toHaveJSProperty('width', 880);
+
+  await addBlock(editor, '卡片容器');
+  await placeBlock(editor, { x: 200, y: 260, width: 360, height: 224 });
+  await addBlock(editor, '图层树');
+  await placeBlock(editor, { x: 200, y: 260, width: 365, height: 230 });
+  await addBlock(editor);
+  await placeBlock(editor, { x: 500, y: 110, width: 180, height: 80 });
+  const pane = block(7).locator('[data-prototype-region="body"]');
+  await dropInto(page, block(9), pane);
+  await expect(block(9)).toBeVisible();
+  await expect(pane.locator('[data-block-id="9"]')).toHaveCount(0);
+});
+
+test('prototype export reports missing artwork and retries after the failed request', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const editor = await openEditor(page);
+  let requests = 0;
+  let downloads = 0;
+  page.on('download', () => { downloads++; });
+  await page.route('**/assets/prototype-studio.jpg', route => ++requests <= 2 ? route.abort() : route.continue());
+  await editor.locator('#prototype-template').selectOption('campaign');
+  await expect(editor.locator('#prototype-artwork-status')).toContainText('示例图片加载失败');
+  await editor.getByRole('button', { name: '导出 HTML' }).click();
+  await expect(editor.locator('#prototype-status')).toContainText('导出失败');
+  expect(downloads).toBe(0);
+
+  const html = await exportHtml(page, editor, 'haiyue-campaign.html');
+  await expect(editor.locator('#prototype-artwork-status')).toHaveText('');
+  expect(requests).toBe(3);
+  const exported = await context.newPage();
+  await exported.setContent(html);
+  const image = exported.locator('hy-masonry img').first();
+  await expect(image).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+  await expect.poll(() => image.evaluate(element => element.naturalWidth)).toBeGreaterThan(0);
 });

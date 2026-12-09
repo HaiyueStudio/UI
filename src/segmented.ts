@@ -1,3 +1,5 @@
+import { upgradeProperties } from './internal/upgrade-properties.js';
+
 export type HYSegmentedSize = 'small' | 'medium' | 'large';
 
 export interface HYSegmentedOption {
@@ -55,6 +57,7 @@ export class HYSegmented extends HTMLElement {
 
   connectedCallback(): void {
     if (this.hasAttribute('options')) this._readOptionsAttribute();
+    upgradeProperties(this, 'renderIcon', 'options', 'value');
     this._normalizeValue();
     this._render();
   }
@@ -81,7 +84,13 @@ export class HYSegmented extends HTMLElement {
     this._render();
   }
   get renderIcon(): HYSegmentedIconRenderer | null { return this._renderIcon; }
-  set renderIcon(value: HYSegmentedIconRenderer | null) { this._renderIcon = typeof value === 'function' ? value : null; this._render(); }
+  set renderIcon(value: HYSegmentedIconRenderer | null) {
+    this._renderIcon = typeof value === 'function' ? value : null;
+    for (const [index, button] of [...this._group.querySelectorAll<HTMLButtonElement>('button[role="radio"]')].entries()) {
+      const option = this._options[index];
+      if (option) this._syncIcon(button, option);
+    }
+  }
   get value(): string { return this.getAttribute('value') ?? ''; }
   set value(value: string) { if (value) this.setAttribute('value', value); else this.removeAttribute('value'); }
   get size(): HYSegmentedSize {
@@ -151,18 +160,25 @@ export class HYSegmented extends HTMLElement {
       button.classList.toggle('selected', option.value === this.value);
       button.disabled = this.disabled || Boolean(option.disabled);
       button.tabIndex = !button.disabled && option.value === tabValue ? 0 : -1;
-      const glyph = this._renderIcon?.(option) ?? option.icon;
-      if (glyph) {
-        const icon = document.createElement('span'); icon.className = 'icon'; icon.part.add('icon');
-        if (typeof glyph !== 'string') icon.setAttribute('aria-hidden', 'true');
-        icon.append(glyph); button.append(icon);
-      }
+      this._syncIcon(button, option);
       const label = document.createElement('span'); label.className = 'label'; label.part.add('label'); label.textContent = option.label; button.append(label);
       button.addEventListener('click', () => this.select(option.value));
       button.addEventListener('keydown', event => this._onKeyDown(event, option, enabled));
       this._group.append(button);
     }
-    if (focused) queueMicrotask(() => this._focus(enabled.some(item => item.value === focused) ? focused : tabValue ?? ''));
+    if (focused) this._focus(enabled.some(item => item.value === focused) ? focused : tabValue ?? '');
+  }
+
+  private _syncIcon(button: HTMLButtonElement, option: HYSegmentedOption): void {
+    const glyph = this._renderIcon?.(option) ?? option.icon;
+    const current = button.querySelector<HTMLSpanElement>(':scope > .icon');
+    if (!glyph) { current?.remove(); return; }
+    const icon = current ?? document.createElement('span');
+    icon.className = 'icon'; icon.part.add('icon');
+    icon.inert = typeof glyph !== 'string';
+    if (icon.inert) icon.setAttribute('aria-hidden', 'true'); else icon.removeAttribute('aria-hidden');
+    icon.replaceChildren(glyph);
+    if (!current) button.prepend(icon);
   }
 
   private _onKeyDown(event: KeyboardEvent, option: HYSegmentedOption, enabled: HYSegmentedOption[]): void {

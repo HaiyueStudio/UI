@@ -47,6 +47,8 @@ export class HYTooltip extends HTMLElement {
   private readonly _arrow = document.createElement('span');
   private _showTimer: number | null = null;
   private _visible = false;
+  private _hovered = false;
+  private _focused = false;
   private _positionListeners: AbortController | null = null;
   private readonly _descriptions = new Map<HTMLElement, { node: HTMLElement; id: string }>();
   private readonly _observer = new MutationObserver(() => this._syncDescriptions());
@@ -66,6 +68,9 @@ export class HYTooltip extends HTMLElement {
       }
       .tooltip {
         position: fixed;
+        inset: auto;
+        margin: 0;
+        overflow: visible;
         z-index: var(--hy-popup-z-index, 10001);
         box-sizing: border-box;
         max-width: min(280px, var(--_hy-popup-width, calc(100vw - 16px)));
@@ -106,6 +111,7 @@ export class HYTooltip extends HTMLElement {
       }
     `;
     this._tooltip.className = 'tooltip';
+    this._tooltip.setAttribute('popover', 'manual');
     this._tooltip.setAttribute('role', 'tooltip');
     this._tooltip.setAttribute('aria-hidden', 'true');
     this._content.className = 'content';
@@ -124,7 +130,6 @@ export class HYTooltip extends HTMLElement {
     this.addEventListener('click', this._onClick);
     this._observer.observe(this, { childList: true, subtree: true });
     this._syncLabel();
-    if (this.open) this._show();
   }
 
   disconnectedCallback(): void {
@@ -134,6 +139,7 @@ export class HYTooltip extends HTMLElement {
     this.removeEventListener('focusout', this._onLeave);
     this.removeEventListener('keydown', this._onKeyDown);
     this.removeEventListener('click', this._onClick);
+    this._hovered = this._focused = false;
     this._clearShowTimer();
     this._hide();
     if (this._transientOpen && !this.controlled) this.open = false;
@@ -143,6 +149,7 @@ export class HYTooltip extends HTMLElement {
 
   attributeChangedCallback(name: string): void {
     if (name === 'trigger') {
+      this._hovered = this._focused = false;
       this._clearShowTimer();
       if (this._transientOpen && !this.controlled) this.open = false;
     }
@@ -211,15 +218,23 @@ export class HYTooltip extends HTMLElement {
   }
 
   private _onEnter = (event: Event): void => {
-    if (!this.triggers.includes(event.type === 'focusin' ? 'focus' : 'hover')) return;
+    const focus = event.type === 'focusin';
+    if (!this.triggers.includes(focus ? 'focus' : 'hover')) return;
     if (this.hasAttribute('disabled') || !this.label) return;
+    const active = this._hovered || this._focused;
+    if (focus) this._focused = true; else this._hovered = true;
+    if (active || this.open) return;
     this._syncDescriptions();
-    this._clearShowTimer();
     this._showTimer = window.setTimeout(() => { this._showTimer = null; this._requestOpen(true); }, this.delay);
   };
 
   private _onLeave = (event: Event): void => {
-    if (!this.triggers.includes(event.type === 'focusout' ? 'focus' : 'hover')) return;
+    const focus = event.type === 'focusout';
+    if (!this.triggers.includes(focus ? 'focus' : 'hover')) return;
+    const next = (event as FocusEvent).relatedTarget;
+    if (focus && next instanceof Node && this.contains(next)) return;
+    if (focus) this._focused = false; else this._hovered = false;
+    if (this._focused || this._hovered) return;
     this._clearShowTimer();
     this._requestOpen(false);
   };
@@ -240,15 +255,22 @@ export class HYTooltip extends HTMLElement {
     this._showTimer = null;
     if (!this.isConnected || this.hasAttribute('disabled') || !this.label) return;
     this._visible = true;
+    if (this._tooltip.showPopover && !this._tooltip.matches(':popover-open')) this._tooltip.showPopover();
     this._tooltip.setAttribute('aria-hidden', 'false');
     this._syncArrow();
     this._syncPosition();
     this._tooltip.classList.add('visible');
-    window.addEventListener('scroll', this._onViewportChange, { capture: true, passive: true });
-    window.addEventListener('resize', this._onViewportChange);
     if (!this._positionListeners) {
       this._positionListeners = new AbortController();
-      watchPopupBoundary(this, this._onViewportChange, this._positionListeners.signal);
+      const { signal } = this._positionListeners;
+      this.ownerDocument.defaultView?.addEventListener('resize', this._onViewportChange, { signal });
+      for (let node: Node | null = this; node;) {
+        if (node instanceof Document || node instanceof ShadowRoot) {
+          node.addEventListener('scroll', this._onViewportChange, { capture: true, passive: true, signal });
+        }
+        node = node instanceof ShadowRoot ? node.host : (node instanceof Element ? node.assignedSlot : null) ?? node.parentNode;
+      }
+      watchPopupBoundary(this, this._onViewportChange, signal);
     }
   }
 
@@ -258,8 +280,7 @@ export class HYTooltip extends HTMLElement {
     if (!this._visible) return;
     this._visible = false;
     this._tooltip.classList.remove('visible');
-    window.removeEventListener('scroll', this._onViewportChange, { capture: true });
-    window.removeEventListener('resize', this._onViewportChange);
+    if (this._tooltip.hidePopover && this._tooltip.matches(':popover-open')) this._tooltip.hidePopover();
   }
 
   private _onViewportChange = (): void => {

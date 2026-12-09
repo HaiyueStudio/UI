@@ -2,6 +2,97 @@
 
 本文件记录 `D:\HaiyueStudio\UI` 独立仓库历次技术债审查，最新轮次在前。
 
+## 第九轮修复记录 · 2026-12-09
+
+| 发现 | 修复与回归 |
+| --- | --- |
+| R9-01 | 从拖动源之外的第一层可见元素确定目标。覆盖被图层树遮住的卡片、正常嵌套以及拖回画布。 |
+| R9-02 | 预览和导出共用可重试的图片请求。导出待必需素材齐备，失败时提示重试。回归验证请求连续失败两次后，第三次导出的离线 HTML 能加载内嵌图片。 |
+| R9-03 | Tooltip 使用浏览器顶层浮层，按视口坐标定位，监听包含触发器的 Shadow DOM 滚动。覆盖变换、滚动、全屏及作用域重设。 |
+| R9-04 | 根据板块定义启用正文属性。覆盖指标卡属性禁用和文本板块修改后的预览、导出。 |
+| R9-05 | 分别记录悬停与焦点，共用首次触发的延时。复核交接、组合触发、受控状态和工具栏一秒提示。 |
+| R9-06 | Tabs、Segmented 在原有按钮中更新图标，结构更新时同步处理焦点恢复。覆盖关闭按钮焦点和外部编辑器主动获得焦点。 |
+| R9-07 | Menu 图标回调读取隔离的条目，按需复制子项。覆盖回调添加重复子项时 Menu 的数据和节点保持一致。 |
+| R9-08 | 新增板块保留默认边距，复制的上限取目标画布宽度。覆盖 880 px 全宽复制。 |
+| R9-09 | Icon 及数据控件中的装饰 SVG 退出 Tab 导航。标准键盘序列覆盖带 `tabindex` 的 SVG。 |
+| R9-10 | Menu、Tabs 单纯切换选中状态时更新样式、ARIA 和面板可见性。双引擎重复测量后，原有 132 个 Menu 图标和 30 个 Tabs 图标全部保留，新增图标渲染调用均为 0。 |
+| R9-11 | 编辑、预览按父容器访问板块。250 个板块的预览消除了原先的 62,750 次全表父子关系比较，绘制板块数量保持 250 个。 |
+
+公开入口与回调类型沿用原契约。明确了 Icon 图形属性及相关数据控件渲染回调的注册前赋值行为，由一份内部属性恢复工具处理。测试还覆盖选择组件公开值、键盘导航和离线作品的既有行为。
+
+验证通过 146 项 Node 测试、42 项 Chromium/WebKit 定向回归、6 项 Web 适配器回归、103 个公开入口签名和 7 个 GitHub Pages 示例页面。包校验通过，压缩包为 523,449 B，包含 334 个文件。独立 Button 入口 gzip 为 3,112 B。日志位于 `.artifacts/audit-r9-fix-{package-verified,browser-verified,web-adapter,renderer-counts}.log`。
+
+## 第九轮审查 · 原型编辑器、SVG 图标和 Tooltip
+
+日期 2026-12-09，审查基线 `027b6dd05f34c945a18725c11a1e9f0af8a9e7a9`。以 `730af8d..027b6dd` 的变更为主，检查新能力调用的共享组件，并复核上一轮修复。
+
+### 执行摘要
+
+- **先处理原型文件的正确性。** 拖放能命中被前景板块完全盖住的容器。宣传页图片请求失败一次后，后续导出会一直缺图，同时界面显示成功。两项均在 Chromium 复现。
+- **Tooltip 有两个独立的交互缺陷。** 在带变换的容器内显示时坐标错位。悬停和焦点同时有效时，任一触发结束都会关闭提示。两项均在 Chromium 和 WebKit 复现。
+- **图标回调影响控件状态。** Tabs 和 Segmented 更新图标时会丢失或抢回键盘焦点。Menu 的渲染回调可以从 `children` 修改已归一化的菜单树。双引擎结果一致。
+- **两处可以量化的重复工作。** 单次切换重建 132 个 Menu 图标或 30 个 Tabs 图标。250 个板块的原型预览布局执行 62,750 次父子关系检查。本文记录的是调用量和节点变化，交互耗时留作实施后的验证指标。
+- **发布门禁通过。** 146 项 Node 测试、103 个公开入口签名、包体积及 18 项双引擎定向回归通过。npm 审计报告 0 条已知漏洞。
+
+### 架构与审查范围
+
+库通过独立子入口提供显式注册，根入口用于一次注册全库。组件负责交互和 Shadow DOM，`core` 和 `portable` 保持无 DOM，Web 适配器将共享语义装配到浏览器控件。本轮的 `hy-icon` 组合本地几何和默认插槽。Menu、Tabs、Segmented 与 Tour 通过可选回调接收装饰节点。Tooltip 负责触发、定位和无障碍描述，并监听 ConfigProvider 提供的浮层边界。[独立入口](README.md#L19) · [跨平台 ADR](docs/for-ai/adr/2026-10-16-portable-ui-core.md#L5) · [Icon](src/icon.ts#L112) · [Tooltip](src/tooltip.ts#L41)
+
+原型编辑器位于示例层，用扁平的板块记录关联父容器及插槽，维护每个模板的会话和撤销栈。预览与离线 HTML 共用布局渲染器，离线运行时在构建示例资产时打包。审查了当前 80 条提交、近六个月变更频率和前 20 个大文件。`src` 与 `examples` 约 39,626 行自维护源码，统计排除了 vendor 目录和第三方 QR 编码器。示例 HTML、示例 JS 和 Tabs 都在体积与修改频率的前列。本轮按交互风险检查，Table、Tree 等大文件用于变化分布及相关回归复核。[会话与历史](examples/prototype-editor.js#L14) · [布局渲染](examples/prototype-page.js#L380) · [离线入口](examples/prototype-export.js#L1) · [发布文件范围](package.json#L374)
+
+### 发现
+
+| 编号与状态 | 类别 | File:Line | Severity | Effort | 触发与实际影响 | 建议 |
+| --- | --- | --- | --- | --- | --- | --- |
+| R9-01 · RESOLVED | 原型拖放命中 | [prototype-editor.js:206](examples/prototype-editor.js#L206) · [prototype-editor.js:244](examples/prototype-editor.js#L244) | Medium | M | Chromium 中让图层树完全盖住卡片，拖一个文本板块到图层树。实际命中最上层板块 `#8`，编辑器却高亮后面的卡片并把 `parentId` 写成 `7`。松手后，文本板块移到了用户看不到的卡片内部。 | 排除拖动源及其后代后，以首个可见命中所属的板块或画布确定候选区域。为重叠根板块、容器内嵌套，以及拖回画布建立回归。 |
+| R9-02 · RESOLVED | 离线导出可靠性 | [prototype-editor.js:132](examples/prototype-editor.js#L132) · [prototype-editor.js:685](examples/prototype-editor.js#L685) · [prototype-page.js:213](examples/prototype-page.js#L213) | Medium | S | Chromium 中拦截宣传页 JPEG 的首次请求，恢复网络后点击导出。图片请求重试次数为 0，下载文件内嵌图片数与实际渲染图片数均为 0，页面显示「已导出 HTML」。预览和导出共享的 Promise 缓存将失败持久化为成功的空数组。 | 成功后缓存素材，失败时保留原因并释放缓存供重试。导出必需素材失败时给出明确反馈，校验重试成功后离线文件含图。 |
+| R9-03 · RESOLVED | Tooltip 坐标约定 | [tooltip.ts:68](src/tooltip.ts#L68) · [tooltip.ts:329](src/tooltip.ts#L329) · [tooltip.ts:351](src/tooltip.ts#L351) | Medium | M | 触发器放在带 `transform:translate(...)` 的祖先内，视口坐标被写入改由祖先确定定位原点的 fixed 浮层。两种引擎中，提示中心横向偏移约 285 px，底部间距为 168 px，配置值为 8 px。组件复用于有变换的画布或工作区时，提示可能离开目标区域。 | 复用已有顶层浮层机制，或把视口结果转换为实际包含块的坐标。保留边界约束、箭头和动画，覆盖平移、缩放、Shadow DOM 和全屏。 |
+| R9-04 · RESOLVED | 原型属性与渲染契约 | [prototype-editor.js:174](examples/prototype-editor.js#L174) · [prototype-editor.js:459](examples/prototype-editor.js#L459) · [prototype-page.js:322](examples/prototype-page.js#L322) | Medium | S | 选中指标卡可以编辑「正文」，操作会写入项目和撤销历史。Chromium 下载文件的项目 JSON 含输入值，编辑画布、预览及离线页面均没有这段正文。当前使用 `item.text` 的渲染器是页头、轮播和文本板块。 | 将可编辑字段定义到板块能力中，Inspector 按能力启用字段。已支持正文的板块应有编辑到离线导出的连贯回归。 |
+| R9-05 · RESOLVED | Tooltip 触发状态 | [tooltip.ts:213](src/tooltip.ts#L213) · [tooltip.ts:221](src/tooltip.ts#L221) | Medium | S | 使用默认 `hover focus`。先聚焦按钮、再移入并移开鼠标，按钮仍聚焦但提示关闭。反向操作中，鼠标留在按钮上、焦点移到另一控件，提示也关闭。两种引擎一致。 | 分别跟踪悬停和焦点，在剩余触发条件清空时关闭。保留 Escape、显式 `open`、受控事件和计时撤销的契约。 |
+| R9-06 · RESOLVED | 图标更新与键盘焦点 | [tabs.ts:170](src/tabs.ts#L170) · [tabs.ts:246](src/tabs.ts#L246) · [tabs.ts:304](src/tabs.ts#L304) · [segmented.ts:84](src/segmented.ts#L84) · [segmented.ts:165](src/segmented.ts#L165) | Medium | M | 双引擎中，Tabs 聚焦 `Close A` 后只设置 `renderIcon`，关闭按钮重建后焦点丢失。Segmented 更新图标后立即聚焦外部输入框，排队的微任务又把焦点带回控件。 | 将装饰更新限制于图标节点。需要重建时保留选项键和按钮角色，应用已主动移走焦点时结束恢复。 |
+| R9-07 · RESOLVED | Menu 数据所有权 | [menu.ts:6](src/menu.ts#L6) · [menu.ts:107](src/menu.ts#L107) · [menu.ts:186](src/menu.ts#L186) | Medium | M | `Readonly<HYMenuItem>` 只约束外层，`children` 仍可写。双引擎给回调的 `item.children` 追加同键子项后，原始输入仍只有 1 个子项，Menu 内部已有 2 个同键项，DOM 也产生 2 个同键菜单项，事件计数为 0。渲染回调可以绕过归一化与去重。 | 在归一化阶段建立与菜单状态隔离的只读描述，供渲染回调复用。在保留子项读取能力的前提下，验证回调对视图数据的派生保持纯净。 |
+| R9-08 · RESOLVED | 原型复制几何 | [prototype-editor.js:493](examples/prototype-editor.js#L493) · [prototype-editor.js:542](examples/prototype-editor.js#L542) | Low | S | Chromium 中将指标卡设为合法的全画布宽 880 px，再创建副本，副本宽度变为 848 px。复制与新增共用预设 32 px 边距，合法尺寸被改写。 | 新增沿用默认边距，复制保留目标画布允许的尺寸，在可用范围内调整坐标。覆盖铺满画布和跨模板粘贴。 |
+| R9-09 · RESOLVED | 装饰性 SVG 的 Tab 顺序 | [icon.ts:144](src/icon.ts#L144) · [menu.ts:106](src/menu.ts#L106) · [tabs.ts:275](src/tabs.ts#L275) · [segmented.ts:156](src/segmented.ts#L156) | Low | S | 双引擎中，带 `tabindex="0"` 的 SVG 在默认插槽以及 Menu、Tabs、Segmented 的图标回调中产生额外的 Tab 停靠点。装饰容器的 `aria-hidden` 仍允许后代获得焦点。 | 让装饰子树退出焦点顺序，保留独立 `hy-icon` 宿主的无障碍名称。补可聚焦 SVG 的 Tab 顺序回归。 |
+| R9-10 · RESOLVED | 选择变化的渲染代价 | [menu.ts:56](src/menu.ts#L56) · [menu.ts:88](src/menu.ts#L88) · [tabs.ts:246](src/tabs.ts#L246) · [tabs.ts:273](src/tabs.ts#L273) | Low | M | 双引擎中，12 个父项加 120 个子项的 Menu 设置一次 `selectedKeys`，重新调用 132 次图标渲染器，其中 120 项位于关闭的子菜单。30 个 Tabs 切换一项时，重新创建全部 30 个图标。 | 将选择、ARIA 和面板可见性更新从结构重建中拆出。用图标调用量、节点保留和键盘焦点作为回归指标。 |
+| R9-11 · RESOLVED | 原型板块遍历 | [prototype-page.js:383](examples/prototype-page.js#L383) · [prototype-page.js:394](examples/prototype-page.js#L394) · [prototype-editor.js:92](examples/prototype-editor.js#L92) · [prototype-editor.js:157](examples/prototype-editor.js#L157) | Low | S | 预览排序后，每渲染一个板块就线性筛选完整数组。对实际渲染器调用进行计数：25、100、250 个板块分别检查 650、10,100、62,750 次父子关系。编辑态的父子查找也采用相同策略。 | 每次渲染或结构变更时按 `parentId` 建索引，遍历相应父项的子列表，同时保留坐标排序及插入顺序产生的叠放关系。 |
+
+### 优先处理的五项
+
+1. **R9-01** 让高亮与松手共用基于最高可见层的候选判断。测试先铺卡片、再覆盖非容器板块，断言高亮状态和最终父级。
+2. **R9-02** 让预览与导出共用可重试的素材加载函数。测试依次拦截首次请求、恢复网络、导出并离线读取图片，断言失败反馈及第二次成功结果。
+3. **R9-03** 沿用共享浮层的坐标策略，检查 Tooltip 的 `placement`、`offset`、箭头及边界。固定一个平移锚点，在两个引擎断言提示相对锚点的间距。
+4. **R9-04** 给板块声明正文支持能力，据此驱动属性区。分别用指标卡和文本板块验证可编辑状态、历史记录和导出后的呈现。
+5. **R9-05** 将触发方式拆成独立活跃状态，合并计算打开、取消与关闭。使用双引擎覆盖 focus → hover → leave、hover → focus → blur 及一秒延时。
+
+### 快速修复
+
+- [x] R9-02 在素材失败后释放缓存，并校验导出所需的图片。
+- [x] R9-04 让 Inspector 按板块渲染能力展示正文编辑。
+- [x] R9-05 统一 Tooltip 的计时和多触发状态。
+
+### 审查后保留的设计
+
+- **扁平项目记录与浅快照。** 当前板块记录只含基础字段，父子关系由 ID 表达，图片由项目外的素材缓存管理。这使父子移动、历史记录与序列化共享简单数据模型。保留浅快照，未来加入复合字段时补隔离测试。[快照](examples/prototype-editor.js#L102) · [板块记录](examples/prototype-page.js#L1)
+- **共用预览与导出渲染器。** 两条路径使用同一套组件渲染，离线入口对布局读取保留单一实现，HTML 数据编码也显式处理了 `<`。R9-02 应修素材生命周期，继续复用布局。[HTML 编码](examples/prototype-editor.js#L43) · [导出入口](examples/prototype-export.js#L28)
+- **模块边界与零运行时依赖。** 图标子路径使用本地 SVG，数据驱动控件通过回调扩展。独立 Button 消费者 gzip 为 3,112 B。整包当前为 521,445 B，距已评审的 packed 上限还有 212 B，门禁给后续新增能力提供可见的容量预算。[发布门禁](review/package-budget.json#L6) · [Icon 注册](src/icon.ts#L211)
+- **Tooltip 的描述代理。** 在实际触发控件的根树中维护 `aria-describedby`，有助于跨 Shadow DOM 保留描述并合并应用自带的 ID。应在该机制上修定位和多触发时序。[描述关系管理](src/tooltip.ts#L287)
+
+### 验证与边界
+
+| 检查 | 结果 |
+| --- | --- |
+| 变更与规模 | 读取 README、包清单、架构 ADR 和历史报告，执行最近 200 条提交查询及近六个月的 `git log --stat`。历史与变更统计在 `.artifacts/audit-r9-history*.log`。 |
+| 上轮 R8-01 至 R8-06 · RESOLVED | 本次 18 项定向浏览器回归中，14 项复核缩放、合并格、会话重开、重复绘制、可见性和延迟滚动。另 4 项验证图标及工具栏一秒提示。Chromium、WebKit 各 9 项均通过。日志 `.artifacts/audit-r9-regression.log`。 |
+| 发布检查 | `npm run verify:package` 通过，涵盖 typecheck、构建、146 项 Node 测试、103 个公开入口签名和包预算。日志 `.artifacts/audit-r9-package.log`。 |
+| 依赖与发布范围 | `npm audit --json` 报告 0 条已知漏洞。当前源码清单维持零运行时依赖。输出 `.artifacts/audit-r9-npm.json`。 |
+| 定向取证 | Tooltip、图标焦点和 Menu/Tabs 渲染次数使用 Chromium 与 WebKit。原型拖放、正文、复制和素材失败使用 Chromium。原型遍历使用 Node 计数，测量的是算法检查次数。记录位于 `.artifacts/audit-r9-{tooltip-gallery,prototype-probe,prototype-traversal,icon-probe,renderer-contract}.log`。 |
+| 其余维度 | 本轮以交互、架构边界、发布配置、类型与渲染契约为主，检查了新增的 SVG 和导出数据的构造。完整覆盖率、实体 Safari、读屏和全仓安全评估属于验证边界。 |
+
+### 本轮修复决定
+
+- 原型离线导出以所需素材完整为成功条件。请求失败后提示重试。
+- 本轮为 Icon 的图形属性和相关数据控件的图标渲染回调补上注册前赋值的恢复，组件注册继续通过显式入口完成。[Icon](src/icon.ts#L156) · [属性恢复](src/internal/upgrade-properties.ts#L1) · [注册入口](README.md#L19)
+
 ## 第八轮修复记录 · 2026-12-08
 
 | 发现 | 修复 | 回归 |

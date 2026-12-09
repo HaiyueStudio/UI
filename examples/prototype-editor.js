@@ -1,4 +1,4 @@
-import { createPrototypeBlock, prototypeComponents, prototypeRegionLabel, prototypeTemplates, renderPrototypePage, setPrototypeBoard } from './prototype-page.js';
+import { createPrototypeBlock, groupPrototypeBlocks, prototypeComponents, prototypeRegionLabel, prototypeTemplates, renderPrototypePage, setPrototypeBoard } from './prototype-page.js';
 
 const styleUrl = new URL('./prototype-page.css', import.meta.url);
 const runtimeUrl = new URL('./vendor/prototype-page.js', import.meta.url);
@@ -25,12 +25,14 @@ async function loadImages() {
   canvas.width = Math.floor(image.naturalWidth / 2);
   canvas.height = Math.floor(image.naturalHeight / 2);
   const context = canvas.getContext('2d');
+  if (!context || !canvas.width || !canvas.height) throw new Error('Invalid prototype artwork');
   const images = [];
   for (let index = 0; index < 4; index++) {
     const { width, height } = canvas;
     context.drawImage(image, index % 2 * width, Math.floor(index / 2) * height, width, height, 0, 0, width, height);
     images.push(canvas.toDataURL('image/jpeg', 0.86));
   }
+  if (images.some(url => !url.startsWith('data:image/jpeg;base64,'))) throw new Error('Could not encode prototype artwork');
   return images;
 }
 
@@ -65,6 +67,7 @@ export function initializePrototypeEditor(root) {
   const contextMenu = find('#prototype-context-menu');
   const exportButton = find('#prototype-export');
   const status = find('#prototype-status');
+  const artworkStatus = find('#prototype-artwork-status');
   const titleField = find('#prototype-title');
   const textField = find('#prototype-text');
   const directionField = find('#prototype-split-direction');
@@ -74,6 +77,7 @@ export function initializePrototypeEditor(root) {
   const draftHistory = new Map();
   const frames = new Map();
   let project = createProject(template.value);
+  let blocksByParent;
   projects.set(project.kind, project);
   let isEditing = true;
   let selectedId = project.blocks[0].id;
@@ -89,7 +93,8 @@ export function initializePrototypeEditor(root) {
     .observe(add, { attributes: true, attributeFilter: ['open'] });
 
   const currentBlock = () => project.blocks.find(block => block.id === selectedId);
-  const childrenOf = id => project.blocks.filter(block => block.parentId === id);
+  const childrenOf = id => blocksByParent.get(id) ?? [];
+  const needsArtwork = draft => draft.blocks.some(block => artworkBlocks.has(block.type));
   const familyOf = block => [block, ...childrenOf(block.id).flatMap(familyOf)];
   const renderData = () => ({ ...project, images });
   const focusCanvas = () => viewport.focus({ preventScroll: true });
@@ -129,21 +134,30 @@ export function initializePrototypeEditor(root) {
     status.textContent = direction === 'undo' ? '已撤销' : '已重做';
   }
 
+  function getImages() {
+    imageRequest ??= loadImages().then(result => {
+      images = result;
+      artworkStatus.textContent = '';
+      for (const figure of board.querySelectorAll('.prototype-photo[data-photo]')) {
+        const url = images[Number(figure.dataset.photo)];
+        if (!url || figure.querySelector('img')) continue;
+        const image = document.createElement('img');
+        image.src = url;
+        image.alt = '';
+        figure.append(image);
+      }
+      return result;
+    }, error => {
+      imageRequest = undefined;
+      if (needsArtwork(project)) artworkStatus.textContent = '示例图片加载失败。可重试导出，或切换模板后重新加载。';
+      throw error;
+    });
+    return imageRequest;
+  }
+
   function requestImages() {
-    if (project.blocks.some(block => artworkBlocks.has(block.type))) {
-      imageRequest ??= loadImages().catch(() => []);
-      void imageRequest.then(result => {
-        images = result;
-        for (const figure of board.querySelectorAll('.prototype-photo[data-photo]')) {
-          const url = images[Number(figure.dataset.photo)];
-          if (!url || figure.querySelector('img')) continue;
-          const image = document.createElement('img');
-          image.src = url;
-          image.alt = '';
-          figure.append(image);
-        }
-      });
-    }
+    if (!needsArtwork(project)) { artworkStatus.textContent = ''; return; }
+    void getImages().catch(() => { /* getImages already reports the failure. */ });
   }
 
   function writeGeometry(block, rect) {
@@ -171,7 +185,7 @@ export function initializePrototypeEditor(root) {
     for (const [id, frame] of frames) frame.toggleAttribute('data-selected', id === selectedId);
     titleField.value = block?.title ?? '';
     textField.value = block?.text ?? '';
-    textField.disabled = !block || Boolean(frames.get(block.id)?.querySelector(':scope > .prototype-container'));
+    textField.disabled = !block || !prototypeComponents[block.type].editableText;
     directionField.parentElement.hidden = block?.type !== 'split';
     directionField.value = block?.direction ?? 'horizontal';
     syncGeometry(block);
@@ -206,10 +220,10 @@ export function initializePrototypeEditor(root) {
   function findDropTarget(drag) {
     for (const element of document.elementsFromPoint(drag.clientX, drag.clientY)) {
       if (drag.frame.contains(element)) continue;
-      if (element === board) return board;
+      if (!board.contains(element)) return undefined;
       const region = element.closest(regionSelector);
       if (region && board.contains(region)) return region;
-      if (element.closest('.prototype-container') && board.contains(element)) return undefined;
+      return element.closest('.prototype-container') ? undefined : board;
     }
   }
 
@@ -261,6 +275,7 @@ export function initializePrototypeEditor(root) {
     writeGeometry(block, { x: Math.max(0, x), y: Math.max(0, y), width, height });
     project.blocks.splice(project.blocks.indexOf(block), 1);
     project.blocks.push(block);
+    blocksByParent = groupPrototypeBlocks(project.blocks);
     placeFrame(frame, block);
     writeGeometry(block, frame.rect);
     syncSelection(true);
@@ -388,6 +403,7 @@ export function initializePrototypeEditor(root) {
   }
 
   function render() {
+    blocksByParent = groupPrototypeBlocks(project.blocks);
     clearMove();
     frames.clear();
     contextMenu.close();
@@ -458,7 +474,7 @@ export function initializePrototypeEditor(root) {
 
   for (const [key, field] of [['title', titleField], ['text', textField]]) field.addEventListener('change', () => {
     const block = currentBlock();
-    if (!block) return;
+    if (!block || field.disabled) return;
     const value = key === 'title' ? field.value.trim() || prototypeComponents[block.type].title : field.value;
     if (value === block[key]) { field.value = value; return; }
     remember(snapshot());
@@ -495,13 +511,14 @@ export function initializePrototypeEditor(root) {
     const id = Math.max(0, ...project.blocks.map(block => block.id)) + 1;
     const item = { ...source, id };
     if (!item.parentId) {
-      item.width = Math.min(item.width, project.width - 32);
+      item.width = Math.min(item.width, project.width);
       item.x = Math.min(item.x, project.width - item.width);
       project.height = Math.max(project.height, item.y + item.height + 16);
       board.style.setProperty('--prototype-height', `${project.height}px`);
     }
     const ids = new Map([[source.id, id], ...descendants.map((block, index) => [block.id, id + index + 1])]);
     project.blocks.push(item, ...descendants.map(block => ({ ...block, id: ids.get(block.id), parentId: ids.get(block.parentId) })));
+    blocksByParent = groupPrototypeBlocks(project.blocks);
     const frame = renderFrame(item);
     selectedId = id;
     syncSelection(true);
@@ -513,7 +530,8 @@ export function initializePrototypeEditor(root) {
     const definition = prototypeComponents[type];
     if (!isEditing || !definition) return;
     const y = Math.max(0, ...childrenOf().map(block => block.y + block.height)) + 16;
-    insertBlocks([{ ...definition, type, text: '', x: 16, y }]);
+    const { title, width, height } = definition;
+    insertBlocks([{ type, title, width: Math.min(width, project.width - 32), height, text: '', x: 16, y }]);
     status.textContent = `已添加${definition.title}`;
   });
 
@@ -524,6 +542,8 @@ export function initializePrototypeEditor(root) {
     remember(snapshot());
     const family = new Set(familyOf(removed));
     project.blocks = project.blocks.filter(block => !family.has(block));
+    blocksByParent = groupPrototypeBlocks(project.blocks);
+    if (!needsArtwork(project)) artworkStatus.textContent = '';
     frames.get(removed.id)?.remove();
     for (const block of family) frames.delete(block.id);
     selectedId = removed.parentId ?? project.blocks[Math.min(index, project.blocks.length - 1)]?.id;
@@ -687,9 +707,9 @@ export function initializePrototypeEditor(root) {
     exportButton.disabled = true;
     status.textContent = '正在生成 HTML…';
     try {
-      if (snapshot.blocks.some(block => artworkBlocks.has(block.type))) {
-        imageRequest ??= loadImages().catch(() => []);
-        snapshot.images = await imageRequest;
+      if (needsArtwork(snapshot)) {
+        try { snapshot.images = await getImages(); }
+        catch { status.textContent = '导出失败，示例图片加载失败。请重试。'; return; }
       }
       const [styles, runtime] = await Promise.all([assetText(styleUrl), assetText(runtimeUrl)]);
       const url = URL.createObjectURL(new Blob([pageCode(snapshot, styles, runtime)], { type: 'text/html;charset=utf-8' }));

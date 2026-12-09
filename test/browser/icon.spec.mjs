@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { mount } from './comparison-audit-fixture.mjs';
 
 test('Icon registers explicitly and renders every published SVG name', async ({ page }) => {
   await page.goto('/test/browser/expandable.html');
@@ -134,4 +135,105 @@ test('gallery uses SVG icons in slots and data-driven controls', async ({ page }
     element.options = [{ label: 'Legacy', value: 'legacy', icon: '✓' }];
   });
   await expect(page.locator('#segmented-live [part="icon"]')).toHaveText('✓');
+});
+
+test('R9 icon properties assigned before registration survive the upgrade', async ({ page }) => {
+  await page.goto('/test/browser/expandable.html');
+  const upgraded = await page.evaluate(async () => {
+    const icon = document.createElement('hy-icon');
+    icon.name = 'check'; icon.size = 20;
+    const tabs = document.createElement('hy-tabs');
+    tabs.options = [{ value: 'first', label: 'First' }, { value: 'second', label: 'Second' }];
+    tabs.value = 'second';
+    tabs.renderIcon = () => document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    document.body.append(icon, tabs);
+    (await import('/dist/icon.js')).defineIconComponents();
+    (await import('/dist/tabs.js')).defineTabsComponents();
+    return {
+      name: icon.getAttribute('name'), size: icon.getAttribute('size'),
+      glyph: icon.shadowRoot.querySelector('polyline') !== null,
+      active: tabs.shadowRoot.querySelector('[aria-selected="true"]')?.textContent,
+      rendered: tabs.shadowRoot.querySelectorAll('[part="icon"] svg').length,
+    };
+  });
+  expect(upgraded).toEqual({ name: 'check', size: '20', glyph: true, active: 'Second', rendered: 2 });
+});
+
+test('R9 icon renderers preserve focus and keep decorative SVGs out of Tab order', async ({ page }) => {
+  await mount(page, `
+    <button id="before">Before icons</button>
+    <hy-icon aria-label="Decoration"><svg tabindex="0" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3"/></svg></hy-icon>
+    <hy-menu></hy-menu><hy-tabs closable></hy-tabs><hy-segmented></hy-segmented>
+    <input aria-label="After icons">`);
+  await page.evaluate(() => {
+    const glyph = () => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('tabindex', '0');
+      return svg;
+    };
+    const menu = document.querySelector('hy-menu');
+    menu.items = [{ key: 'one', label: 'Menu one' }];
+    menu.renderIcon = glyph;
+    const tabs = document.querySelector('hy-tabs');
+    tabs.options = [{ value: 'a', label: 'Panel A' }];
+    tabs.renderIcon = glyph;
+    const segmented = document.querySelector('hy-segmented');
+    segmented.options = [{ value: 'one', label: 'Segment one' }];
+    segmented.renderIcon = glyph;
+  });
+  const tabs = page.locator('hy-tabs');
+  const close = tabs.getByRole('button', { name: 'Close Panel A' });
+  const segmented = page.locator('hy-segmented');
+  const radio = segmented.getByRole('radio', { name: 'Segment one' });
+  const input = page.getByRole('textbox', { name: 'After icons' });
+  await page.locator('#before').focus();
+  for (const control of [page.getByRole('menuitem', { name: 'Menu one' }), tabs.getByRole('tab'), close, radio, input]) {
+    await page.keyboard.press('Tab');
+    await expect(control).toBeFocused();
+  }
+  await close.focus();
+  await tabs.evaluate(element => { element.renderIcon = () => document.createTextNode('★'); });
+  await expect(close).toBeFocused();
+  await expect(tabs.locator('[part="icon"]')).toHaveText('★');
+  await radio.focus();
+  const retained = await segmented.evaluate(async element => {
+    const focused = element.shadowRoot.activeElement;
+    element.renderIcon = () => document.createTextNode('★');
+    if (element.shadowRoot.activeElement !== focused) return false;
+    document.querySelector('input').focus();
+    await Promise.resolve();
+    return document.activeElement.localName === 'input';
+  });
+  expect(retained).toBe(true);
+});
+
+test('R9 Menu isolates renderer data and selection keeps Menu and Tabs icons attached', async ({ page }) => {
+  await mount(page, '<hy-menu open-keys=\'["folder"]\'></hy-menu><hy-tabs><p slot="a">Panel A</p><p slot="b">Panel B</p></hy-tabs>');
+  const result = await page.evaluate(() => {
+    const menu = document.querySelector('hy-menu');
+    const tabs = document.querySelector('hy-tabs');
+    let menuCalls = 0;
+    let tabCalls = 0;
+    const glyph = () => document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    menu.items = [{ key: 'folder', label: 'Folder', children: [{ key: 'leaf', label: 'Leaf' }] }];
+    menu.renderIcon = item => {
+      menuCalls++;
+      if (item.children) item.children.push({ key: 'leaf', label: 'Duplicate' });
+      return glyph();
+    };
+    tabs.options = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }];
+    tabs.renderIcon = () => { tabCalls++; return glyph(); };
+    const original = [...menu.shadowRoot.querySelectorAll('.icon svg'), ...tabs.shadowRoot.querySelectorAll('.tab-icon svg')];
+    menu.selectedKeys = ['leaf'];
+    tabs.value = 'b';
+    return {
+      leaves: menu.items[0].children.length,
+      leafElements: menu.shadowRoot.querySelectorAll('[data-key="leaf"]').length,
+      menuCalls, tabCalls, retained: original.filter(icon => icon.isConnected).length,
+    };
+  });
+  expect(result).toEqual({ leaves: 1, leafElements: 1, menuCalls: 2, tabCalls: 2, retained: 4 });
+  await expect(page.getByRole('menuitem', { name: 'Leaf' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('tab', { name: 'B' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: 'B' })).toBeVisible();
 });

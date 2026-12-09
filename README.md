@@ -268,6 +268,7 @@ Register `hy-icon` with `defineIconComponents()` from `@haiyue/ui/icon`. The sub
 ```
 
 Icons inherit text size and color by default. `size` accepts pixels or a CSS size, `color` accepts CSS colors, and `rotate` takes degrees. The `spin` animation respects reduced motion. An inline SVG in the default slot overrides `name`. Supply `aria-label` or `aria-labelledby` for meaningful standalone icons. Unlabelled icons are decorative.
+The SVG artwork stays outside the Tab order. Icon property assignments made before registration are applied when the element first connects after upgrade.
 
 ## Button icons, loading, and groups
 
@@ -627,6 +628,7 @@ Items have unique string keys and optional labels, text icons, hrefs, disabled s
 `type: 'group' | 'divider'`. Disabled parents disable their descendants. Cycles, duplicate keys and
 invalid input are discarded. Link navigation permits http/https/mailto/tel and ordinary relative URLs.
 Menu, Tabs and Segmented accept a `renderIcon` callback that returns a fresh decorative node for each item. Existing text icons serve as the fallback when the callback returns `null` or `undefined`.
+Menu gives the callback an isolated item snapshot, including children. Menu and Tabs update selection in place. Assign `renderIcon` again to refresh glyphs when an external setting changes their appearance.
 `mode` is `inline` (default), `vertical`, or `horizontal`; `collapsed` provides a compact icon rail.
 Inline children expand in place, while vertical/horizontal submenus use top-layer popups. `multiple`,
 `selectedKeys` and `openKeys` control selection/expansion (array attributes use JSON). Programmatic updates
@@ -1550,12 +1552,14 @@ Syntax colors follow the selected skin; short examples fit their contents and lo
 
 在示例页打开「原型编辑器」，可从企业中台、编辑器工作台、宣传页或移动社交模板开始。
 用手柄拖动板块，用边缘调整尺寸，也可以在属性区输入坐标、修改文案、添加和删除组件。
+拖入容器时按光标下实际可见的区域命中。页头、轮播和文本板块支持正文编辑。复制时保留目标画布容纳得下的板块尺寸。
 在「添加组件」下拉菜单中直接选取板块。全屏可扩大画布，右键菜单提供复制、粘贴、创建副本、撤销、重做和删除。
 编辑态可用 `Del` 删除所选板块，用方向键微调位置（按住 `Shift` 每次移动 10 像素）。
 `Ctrl / ⌘` 配合 `C`、`V`、`D`、`Z` 分别执行板块复制、粘贴、创建副本和撤销，配合 `Shift + Z` 重做。
 `F` 切换全屏，`Shift + F10` 打开画布菜单。输入框保留原生文字编辑快捷键。
 切换到「预览」后即可操作表格、浮窗、轮播和会话等示例。各模板在当前会话中保留自己的编辑结果。
 「导出 HTML」会下载可离线打开的单文件，包含当前布局、样式、组件运行时代码和使用中的图片。
+需要图片的模板会在素材加载成功后生成文件。素材加载失败时可重试导出。
 
 ## Empty, Result, Avatar, Card and Descriptions
 

@@ -137,8 +137,8 @@
 .prototype-edit-frame:is([data-selected], :hover) > [data-prototype-grip], [data-prototype-grip]:focus { opacity: 1; }
 .prototype-edit-frame[resizing] > [data-prototype-grip] { cursor: grabbing; }
 .prototype-viewport .prototype-preview-board[data-prototype="social"] { inline-size: min(100%, var(--prototype-width)); }
-#prototype-status { color: var(--hy-secondary-text-color); font-size: var(--hy-font-size-sm, 12px); }
-#prototype-status:empty { display: none; }
+:is(#prototype-status, #prototype-artwork-status) { color: var(--hy-secondary-text-color); font-size: var(--hy-font-size-sm, 12px); }
+:is(#prototype-status, #prototype-artwork-status):empty { display: none; }
 
 @media (max-width: 660px) {
   .prototype-export-tip { margin-inline-start: 0; }
