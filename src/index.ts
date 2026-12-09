@@ -2,6 +2,9 @@ import { defineExpandableComponents } from './expandable.js';
 export { defineExpandableComponents, HYExpandable } from './expandable.js';
 export type { HYExpandableButtonPosition, HYExpandableChangeDetail } from './expandable.js';
 import { defineButtonComponents } from './button.js';
+import { defineIconComponents } from './icon.js';
+export { defineIconComponents, HYIcon, HY_ICON_NAMES } from './icon.js';
+export type { HYIconName } from './icon.js';
 import { defineButtonGroupComponents } from './button-group.js';
 import { defineBorderBeamComponents } from './border-beam.js';
 import { defineTreeComponents } from './tree.js';
@@ -684,6 +687,7 @@ export function defineHaiyueUI(): void {
   defineExpandableComponents();
   defineBorderBeamComponents();
   defineButtonComponents();
+  defineIconComponents();
   defineButtonGroupComponents();
   defineTreeComponents();
   defineSplitComponents();

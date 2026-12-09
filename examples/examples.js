@@ -1,4 +1,4 @@
-import { defineHaiyueUI } from '../dist/index.js';
+import { defineHaiyueUI, HY_ICON_NAMES } from '../dist/index.js';
 import { installCodeEditors } from './vendor/codemirror.js';
 import { initializeGalleryThemes } from './theme-editor.js';
 import { initializePresentationExamples } from './presentation-examples.js';
@@ -8,6 +8,7 @@ import { initializeBusinessControls } from './business-controls.js';
 import { initializeWorkflowControls } from './workflow-controls.js';
 import { initializeDragDropExamples } from './drag-drop-examples.js';
 import { initializeComparisonExamples } from './comparison-examples.js';
+import { initializePrototypeEditor } from './prototype-editor.js';
 
 defineHaiyueUI();
 initializeGalleryThemes();
@@ -18,7 +19,42 @@ initializeBusinessControls();
 initializeWorkflowControls();
 initializeDragDropExamples();
 
+const prototypeSection = document.getElementById('prototype-editor');
+const prototypeObserver = new IntersectionObserver(entries => {
+  if (!entries.some(entry => entry.isIntersecting)) return;
+  prototypeObserver.disconnect();
+  initializePrototypeEditor(prototypeSection);
+}, { rootMargin: '320px' });
+prototypeObserver.observe(prototypeSection);
+
 const byId = id => document.getElementById(id);
+const iconCatalog = byId('icon-catalog');
+const iconFilter = byId('icon-filter');
+const iconCount = byId('icon-count');
+
+function renderIconCatalog() {
+  const query = iconFilter.value.trim().toLowerCase();
+  const matching = HY_ICON_NAMES.filter(name => name.includes(query));
+  iconCatalog.replaceChildren(...matching.map(name => {
+    const item = document.createElement('li');
+    const icon = document.createElement('hy-icon');
+    const label = document.createElement('code');
+    icon.name = name;
+    label.textContent = name;
+    item.append(icon, label);
+    return item;
+  }));
+  iconCount.textContent = matching.length ? `${matching.length} 个图标` : '没有匹配的图标';
+}
+
+const iconObserver = new IntersectionObserver(entries => {
+  if (!entries.some(entry => entry.isIntersecting)) return;
+  iconObserver.disconnect();
+  renderIconCatalog();
+  iconFilter.addEventListener('input', renderIconCatalog);
+}, { rootMargin: '240px' });
+iconObserver.observe(iconCatalog);
+
 const setBoolean = (element, name, value) => element.toggleAttribute(name, Boolean(value));
 const writeEvent = (target, name, detail) => {
   target.textContent = `${name}  ${JSON.stringify(detail)}`;

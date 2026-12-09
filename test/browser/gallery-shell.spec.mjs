@@ -73,13 +73,38 @@ test('Haiyue component search filters and clears navigation and command results'
   const command = page.locator('#command-input');
   await expect(command).toHaveJSProperty('tagName', 'HY-INPUT');
   await command.locator('input').fill('input');
-  await expect(page.locator('#command-results hy-button')).toHaveCount(1);
-  await expect(page.locator('#command-results hy-button')).toContainText('Input');
+  await expect(page.locator('#command-results hy-button > span')).toHaveText(['Input', 'Input Number', 'Input OTP', 'Input Tag']);
   await command.getByRole('button', { name: 'Clear input' }).press('Enter');
   await expect(page.locator('#command')).toBeVisible();
   await expect(command.locator('input')).toHaveValue('');
   await expect(command.locator('input')).toBeFocused();
   await expect(page.locator('#command-results hy-button').first()).toBeVisible();
+});
+
+test('gallery navigation lists moved demos under their components and preserves saved anchors', async ({ page }) => {
+  const navigation = page.locator('#component-nav');
+  const organization = await navigation.evaluate(nav => {
+    const links = [...nav.querySelectorAll('a[href^="#"]')];
+    const archivedIds = ['business-controls', 'advanced-controls', 'workflow-controls', 'comparison-medium', 'comparison-low'];
+    return {
+      missingSections: links.filter(link => !document.getElementById(link.hash.slice(1))?.matches('.component-section')).map(link => link.hash),
+      archivedLinks: links.filter(link => archivedIds.includes(link.hash.slice(1))).map(link => link.hash),
+      archivedSections: archivedIds.map(id => document.getElementById(id)?.closest('.component-section').id),
+    };
+  });
+  expect(organization).toEqual({ missingSections: [], archivedLinks: [], archivedSections: ['color-picker', 'table', 'table', 'layout', 'color-picker'] });
+
+  for (const [section, demo] of [
+    ['table', 'advanced-grid'], ['form', 'advanced-form'], ['upload', 'workflow-upload'],
+    ['tabs', 'advanced-tabs'], ['pagination', 'advanced-locale'], ['calendar', 'workflow-calendar'],
+    ['config-provider', 'workflow-feedback'], ['color-picker', 'comparison-gradient'], ['layout', 'comparison-splitter'],
+    ['time-select', 'comparison-time'], ['typography', 'comparison-scroll'], ['transfer', 'comparison-transfer'],
+  ]) await expect(page.locator(`#${section} #${demo}`)).toHaveCount(1);
+
+  await page.locator('#component-search input').fill('穿梭框');
+  await navigation.getByRole('link', { name: /Transfer/ }).click();
+  await expect(page).toHaveURL(/#transfer$/);
+  await expect(page.locator('#transfer #business-transfer')).toBeVisible();
 });
 
 test('Input demo clears the preview field and synchronizes the value control', async ({ page }) => {

@@ -257,6 +257,18 @@ defineToastComponents();
 </script>
 ```
 
+## Icon
+
+Register `hy-icon` with `defineIconComponents()` from `@haiyue/ui/icon`. The subpath also exports `HY_ICON_NAMES` and the `HYIconName` type for icon pickers.
+
+```html
+<hy-icon name="search" size="20" aria-label="Search"></hy-icon>
+<hy-icon name="loading" spin aria-label="Loading"></hy-icon>
+<hy-button label="Upload"><hy-icon slot="icon" name="upload"></hy-icon></hy-button>
+```
+
+Icons inherit text size and color by default. `size` accepts pixels or a CSS size, `color` accepts CSS colors, and `rotate` takes degrees. The `spin` animation respects reduced motion. An inline SVG in the default slot overrides `name`. Supply `aria-label` or `aria-labelledby` for meaningful standalone icons. Unlabelled icons are decorative.
+
 ## Button icons, loading, and groups
 
 Buttons accept a text `icon` or a richer `icon` slot. Set `icon-position="end"` to place it after the label.
@@ -1528,6 +1540,17 @@ preview/control cards use `hy-split` for keyboard- and pointer-adjustable sizing
 read-only CodeMirror editors with HTML, JavaScript, and CSS syntax highlighting, including mixed snippets.
 Syntax colors follow the selected skin; short examples fit their contents and long examples scroll within a bounded area.
 
+### 原型编辑器
+
+在示例页打开「原型编辑器」，可从企业中台、编辑器工作台、宣传页或移动社交模板开始。
+用手柄拖动板块，用边缘调整尺寸，也可以在属性区输入坐标、修改文案、添加和删除组件。
+在「添加组件」下拉菜单中直接选取板块。全屏可扩大画布，右键菜单提供复制、粘贴、创建副本、撤销、重做和删除。
+编辑态可用 `Del` 删除所选板块，用方向键微调位置（按住 `Shift` 每次移动 10 像素）。
+`Ctrl / ⌘` 配合 `C`、`V`、`D`、`Z` 分别执行板块复制、粘贴、创建副本和撤销，配合 `Shift + Z` 重做。
+`F` 切换全屏，`Shift + F10` 打开画布菜单。输入框保留原生文字编辑快捷键。
+切换到「预览」后即可操作表格、浮窗、轮播和会话等示例。各模板在当前会话中保留自己的编辑结果。
+「导出 HTML」会下载可离线打开的单文件，包含当前布局、样式、组件运行时代码和使用中的图片。
+
 ## Empty, Result, Avatar, Card and Descriptions
 
 These five presentation components have focused, side-effect-free entries (`@haiyue/ui/empty`,
@@ -1626,7 +1649,7 @@ Import `defineSelectionBoxComponents` from `@haiyue/ui/selection-box` and
   `selection-end` adds `cancelled`. Commit `detail.keys` to `selectedKeys` on a successful end.
   The host owns selection, item click/keyboard interactions and styling. The component does not modify item attributes.
 - DOM items use `data-selection-key`; `item-selector` can narrow the item set, and `cancel` excludes
-  additional start targets. Alternatively set `getItems = () => [{ key, rect }]` for a Canvas,
+  additional start targets. DOM hit testing includes visible items. Alternatively set `getItems = () => [{ key, rect }]` for a Canvas,
   SVG scene, or virtualized editor. All rects use unscrolled CSS pixels relative to the viewport content.
   The viewport can scroll during the gesture. Project custom model coordinates into this space before
   returning them. `threshold`, `disabled`, `cancelSelection()`, the `viewport` and `marquee` CSS parts,
@@ -1708,11 +1731,14 @@ Escape restores the focused container. Disconnect closes the panel and releases 
   or pen. Plain column headers also support starting a column range. Drag toward a scroll edge to
   extend the range through virtual rows or columns. Escape cancels the current drag. Touch retains
   native scrolling, and inputs, links, sorting controls and `[data-no-select]` keep their own interaction.
+  While range selection is enabled, ordinary table text and header labels are excluded from native text
+  selection. Set `data-no-select` on content that should still support native text selection.
   Read `rangeSelection` or `range-selection-change` detail `{ selection }`. A range has `mode`,
   zero-based `rowIndices` within the current filtered and paged view, available `rowKeys`, and
   `columnKeys`. Row mode omits column keys, column mode omits row positions and keys. In cell mode the
-  selected cells are the combinations of the row positions and column keys. Call `clearRangeSelection()`
-  to clear the highlight. The range clears when its rows or columns change, and `selectedRowKeys`
+  selected cells are the combinations of the row positions and column keys. If a range intersects a merged
+  cell, it expands to cover the merge along the selected axes. Call `clearRangeSelection()`
+  to clear the highlight and any native selection in ordinary table text. The range clears when its rows or columns change, and `selectedRowKeys`
   remains the separate checkbox selection. Use `--hy-table-range-selection-bg` to theme the highlight.
 - **Tree, TreeSelect and Cascader** support hierarchy filtering and selection. Tree's `filterText`
   reveals matching nodes and their ancestors without changing authored expansion, with an optional
@@ -1812,7 +1838,7 @@ Escape restores the focused container. Disconnect closes the panel and releases 
 ## 独立业务组件
 
 这些组件可从根入口统一注册，也可按下表的子路径导入并调用各自的注册函数。
-示例页的「业务组件」区包含配置和表单用法。
+示例页的 Config Provider、Form 和各组件章节分别展示配置、表单及控件用法。
 
 | 自定义元素 | 子路径 | 常用配置 |
 | --- | --- | --- |
@@ -1828,7 +1854,7 @@ Transfer 和 InputTag 通过同名 FormData 条目提交多值，其余控件分
 
 ## 业务能力扩展
 
-example 页的「业务能力扩展」区提供完整交互示例。
+远程数据、范围限制、受控状态和局部反馈的交互示例见示例页对应组件章节。
 
 - **Table** 可选的 `dataProvider(query, signal)` 返回 `{ rows, total }`，启用后自动进入远程模式。分页、排序和筛选变更会取消旧请求，只有当前请求可以提交行与总数。已有的 `remote`、`table-change` 和手动赋值方式可继续使用。失败时触发 `data-error` 并显示 `error` 插槽，调用 `reload()` 重试。
 - **Table 列与行定位** 各列可设置 `resizable`、`minWidth` 和 `overflowTooltip`（`true`、`header` 或 `body`）。拖动调整手柄或按左右方向键可修改宽度，通过 `column-resize` 保存 `detail.widths`，赋值给 `columnWidths` 恢复。使用 `scrollToRow(key)` 定位本地可见数据中的行或远程表当前页的行。

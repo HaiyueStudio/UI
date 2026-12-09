@@ -38,6 +38,10 @@
       "types": "./dist/button.d.ts",
       "import": "./dist/button.js"
     },
+    "./icon": {
+      "types": "./dist/icon.d.ts",
+      "import": "./dist/icon.js"
+    },
     "./button-group": {
       "types": "./dist/button-group.d.ts",
       "import": "./dist/button-group.js"
@@ -718,6 +722,13 @@
         ]
       },
       {
+        "name": "defineIconComponents",
+        "kind": "value",
+        "target": [
+          "src/icon.ts:defineIconComponents"
+        ]
+      },
+      {
         "name": "defineImageComponents",
         "kind": "value",
         "target": [
@@ -1121,6 +1132,13 @@
         "kind": "value",
         "target": [
           "src/config-provider.ts:getHYFeedback"
+        ]
+      },
+      {
+        "name": "HY_ICON_NAMES",
+        "kind": "value",
+        "target": [
+          "src/icon.ts:HY_ICON_NAMES"
         ]
       },
       {
@@ -2374,6 +2392,20 @@
         "kind": "type",
         "target": [
           "src/history-controls.ts:HYHistoryEntry"
+        ]
+      },
+      {
+        "name": "HYIcon",
+        "kind": "value",
+        "target": [
+          "src/icon.ts:HYIcon"
+        ]
+      },
+      {
+        "name": "HYIconName",
+        "kind": "type",
+        "target": [
+          "src/icon.ts:HYIconName"
         ]
       },
       {
@@ -4665,6 +4697,36 @@
         "kind": "type",
         "target": [
           "src/button.ts:HYButtonVariant"
+        ]
+      }
+    ],
+    "./icon": [
+      {
+        "name": "defineIconComponents",
+        "kind": "value",
+        "target": [
+          "src/icon.ts:defineIconComponents"
+        ]
+      },
+      {
+        "name": "HY_ICON_NAMES",
+        "kind": "value",
+        "target": [
+          "src/icon.ts:HY_ICON_NAMES"
+        ]
+      },
+      {
+        "name": "HYIcon",
+        "kind": "value",
+        "target": [
+          "src/icon.ts:HYIcon"
+        ]
+      },
+      {
+        "name": "HYIconName",
+        "kind": "type",
+        "target": [
+          "src/icon.ts:HYIconName"
         ]
       }
     ],
@@ -9414,6 +9476,12 @@
     "src/history-controls.ts:defineHistoryControlsComponents": "ea3fb75234e7918a7a87fc836c35e63d0d76e9208f43399e3d99929d58cbf40d",
     "src/history-controls.ts:HYHistoryControls": "54e34fcb2aeff9198f991e8367633bd9ee01048720aa7b7d37a1be800efa62e0",
     "src/history-controls.ts:HYHistoryEntry": "54e63935c6df35f7056f27435a0e89efb3677566afc9994aa383f9bccec7a05a",
+    "src/icon.ts:defineIconComponents": "e10324107d1d00b493b05e69426e25452e8bedf93a12d1fa3fd3144de457ad72",
+    "src/icon.ts:HY_ICON_NAMES": "cf0b5e742e12b23b025f2a9b41d22a56d692bb0422ef00c7ebe00b33300562e3",
+    "src/icon.ts:HYIcon": "8c98b18a758065bc385ff682c2d2216a0febb61062bed93e292b96076b4c9fe4",
+    "src/icon.ts:HYIconName": "2a58b0a852313297ca951198f72960e1a6daf18decdfa30ca77215f85ea4aafe",
+    "src/icon.ts:paths": "f70c4d73b58b343339269c2bc846d2c3e220cb6b03af2789dc86252873e6264c",
+    "src/icon.ts:sharedNames": "a3631f66dda4ffaf276986b86730aa83c7ac352a3611cfe6275882400edf5bdb",
     "src/image-preview.ts:defineImagePreviewComponents": "0bddeda27aa74933403e56850942009aae83eb2c1ad785d3ad7c7e8e63359e4f",
     "src/image-preview.ts:HYImagePreview": "fc310602cf58af497a8c5b7fbcefea5828b663bb807673866ed9409a73428f5f",
     "src/image.ts:defineImageComponents": "c0fac72aabb6ccb6bc4dbf88d099bf377280f608a71351e396f1761b5311e80b",

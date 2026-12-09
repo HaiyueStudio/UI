@@ -424,13 +424,12 @@ test('workflow gallery uses its entries and preserves local preview behavior', a
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/examples/');
-  await expect(page.locator('#workflow-controls')).toBeVisible();
-  await expect(page.locator('#workflow-table').getByRole('cell', { name: '资源 1', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '打开确认框' }).click();
+  await expect(page.locator('#table #workflow-table').getByRole('cell', { name: '资源 1', exact: true })).toBeVisible();
+  await page.locator('#config-provider #workflow-confirm').click();
   await expect(page.getByRole('dialog', { name: '发布资源' })).toBeVisible();
   await page.getByRole('dialog', { name: '发布资源' }).getByRole('button', { name: '取消' }).click();
   await expect(page.locator('#workflow-feedback-result')).toHaveText('已取消');
-  await page.getByRole('button', { name: '静默校验' }).click();
+  await page.locator('#form #workflow-validate').click();
   await expect(page.locator('#workflow-form-result')).toHaveText('还有必填项未填写');
   expect(errors).toEqual([]);
 });

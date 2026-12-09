@@ -394,8 +394,8 @@ test('progress clips segments, tour keeps step button semantics and gallery init
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/examples/');
   await expect(page.locator('#comparison-table tr[data-index]').first()).toBeVisible();
-  await expect(page.locator('#comparison-medium hy-time-select option').first()).toHaveText(/Select time|选择时间/u);
-  await expect(page.locator('#comparison-low hy-color-picker-panel input[aria-label="Color value"]')).toBeVisible();
+  await expect(page.locator('#time-select #comparison-time option').first()).toHaveText(/Select time|选择时间/u);
+  await expect(page.locator('#color-picker #comparison-gradient input[aria-label="Color value"]')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

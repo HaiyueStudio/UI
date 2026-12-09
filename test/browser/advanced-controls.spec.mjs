@@ -48,7 +48,7 @@ test('virtual Table bounds DOM and keeps an offscreen selection and expanded fix
 
 test('the advanced gallery table keeps both edges of its virtual row checkboxes visible', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/examples/#advanced-controls');
+  await page.goto('/examples/#table');
   const table = page.locator('#advanced-grid');
   await table.locator('[part=select-row]').first().waitFor();
   await table.evaluate(element => element.scrollIntoView({ block: 'center' }));
@@ -67,6 +67,71 @@ test('the advanced gallery table keeps both edges of its virtual row checkboxes 
   }
   await table.locator('[part=select-row]').first().check();
   await expect(table).toHaveJSProperty('selectedRowKeys', [1]);
+});
+
+test('the two sticky header rows stay flush over the scrolled gallery table', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/examples/#table');
+  const table = page.locator('#advanced-grid');
+  await table.locator('[part=column-group]').first().waitFor();
+  await table.evaluate(element => {
+    element.scrollIntoView({ block: 'center' });
+    element.style.setProperty('--hy-line-height-snug', '1.37');
+    element.style.setProperty('--hy-table-cell-padding', '10.6px 12px');
+    element.shadowRoot.querySelector('[part=scroller]').scrollTop = 420;
+  });
+  const geometry = await table.evaluate(element => {
+    const root = element.shadowRoot;
+    const scroller = root.querySelector('[part=scroller]');
+    const group = [...root.querySelectorAll('[part=column-group]')].at(-1).getBoundingClientRect();
+    const title = root.querySelector('[part~=header-cell-format]').getBoundingClientRect();
+    const span = root.querySelector('[part~=header-cell-size]').getBoundingClientRect();
+    const x = title.left + title.width / 2;
+    const seam = (group.bottom + title.top) / 2;
+    return {
+      scrolled: scroller.scrollTop > 0,
+      topGap: group.top - scroller.getBoundingClientRect().top - scroller.clientTop,
+      seamGap: title.top - group.bottom,
+      spanGap: span.bottom - title.bottom,
+      seamsCovered: [seam - 0.2, seam, seam + 0.2].every(y => Boolean(root.elementFromPoint(x, y)?.closest('thead'))),
+    };
+  });
+  expect(geometry, JSON.stringify(geometry)).toMatchObject({ scrolled: true, seamsCovered: true });
+  expect(Math.abs(geometry.topGap)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(geometry.seamGap)).toBeLessThanOrEqual(0.03125);
+  expect(Math.abs(geometry.spanGap)).toBeLessThanOrEqual(0.03125);
+});
+
+test('the tabs and pagination demos keep their controls separated', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/examples/#tabs');
+  const tabs = page.locator('#tabs #advanced-tabs');
+  const menu = tabs.getByRole('combobox', { name: 'Jump to tab' });
+  await menu.selectOption('settings');
+  await expect(tabs.getByText('编辑资源')).toBeVisible();
+  const pagination = page.locator('#pagination #advanced-locale hy-pagination');
+  for (const width of [1280, 940, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    const gaps = await tabs.evaluate(element => {
+      const rect = node => node.getBoundingClientRect();
+      const root = element.shadowRoot;
+      const tabList = rect(root.querySelector('[role=tablist]'));
+      const select = rect(root.querySelector('[part=overflow-menu]'));
+      const panel = rect(root.querySelector('[role=tabpanel]:not([hidden])'));
+      const text = document.createRange();
+      text.selectNodeContents(element.querySelector('[slot=settings]'));
+      const content = rect(text);
+      const language = document.getElementById('advanced-locale');
+      const toggle = rect(language.querySelector('hy-button').shadowRoot.querySelector('button'));
+      const pagination = language.querySelector('hy-pagination');
+      const nav = rect(pagination.shadowRoot.querySelector('nav'));
+      return [select.top - tabList.bottom, panel.left - select.right, content.left - panel.left, nav.top - toggle.bottom];
+    });
+    for (const gap of gaps) expect(gap, `tab strip, menu, panel content and pagination gaps at ${width}px: ${JSON.stringify(gaps)}`).toBeGreaterThanOrEqual(4);
+  }
+  await page.locator('#advanced-language').click();
+  await pagination.getByRole('button', { name: 'Next page' }).click();
+  await expect(pagination).toHaveJSProperty('page', 2);
 });
 
 test('form revalidates dependencies, keeps server errors, and preserves dynamic row identity and structured values', async ({ page }) => {

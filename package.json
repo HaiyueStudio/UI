@@ -53,6 +53,10 @@
       "types": "./dist/button.d.ts",
       "import": "./dist/button.js"
     },
+    "./icon": {
+      "types": "./dist/icon.d.ts",
+      "import": "./dist/icon.js"
+    },
     "./button-group": {
       "types": "./dist/button-group.d.ts",
       "import": "./dist/button-group.js"

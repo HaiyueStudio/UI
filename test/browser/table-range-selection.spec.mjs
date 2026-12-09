@@ -85,6 +85,44 @@ test('Table keeps the committed range when Escape cancels a draft and clears it 
   await expect(table).toHaveJSProperty('rowClicks', 2);
 });
 
+test('Table clears ordinary native text selection while preserving opt-out and outside text', async ({ page }) => {
+  const table = await setup(page);
+  await table.evaluate(element => {
+    const outside = document.createElement('p');
+    outside.id = 'outside';
+    outside.textContent = 'Outside selection';
+    element.after(outside);
+    element.columns = element.columns.map(column => ({ ...column, render(value) {
+      const text = document.createElement('span');
+      if (column.key === 'b') text.dataset.noSelect = '';
+      text.textContent = value;
+      return text;
+    } }));
+  });
+  const selection = () => page.evaluate(() => document.getSelection().toString());
+  const ordinary = cell(table, 0, 0).getByText('a0', { exact: true });
+  await ordinary.dblclick();
+  expect(await selection()).toBe('a0');
+  await table.evaluate(element => { element.rangeSelectable = true; });
+  expect(await selection()).toBe('');
+
+  await ordinary.evaluate(element => { element.dataset.noSelect = ''; element.style.userSelect = 'text'; });
+  await ordinary.dblclick();
+  await ordinary.evaluate(element => { delete element.dataset.noSelect; });
+  expect(await selection()).toBe('a0');
+  await table.evaluate(element => element.clearRangeSelection());
+  expect(await selection()).toBe('');
+
+  await cell(table, 0, 1).locator('[data-no-select]').dblclick();
+  expect(await selection()).toBe('b0');
+  await table.evaluate(element => element.clearRangeSelection());
+  expect(await selection()).toBe('b0');
+
+  await page.locator('#outside').evaluate(element => document.getSelection().selectAllChildren(element));
+  await table.evaluate(element => element.clearRangeSelection());
+  expect(await selection()).toBe('Outside selection');
+});
+
 test('Table defers to embedded controls and selects the extent of a merged cell', async ({ page }) => {
   const table = await setup(page, 'range-selectable');
   await table.evaluate(element => {
@@ -107,14 +145,70 @@ test('Table defers to embedded controls and selects the extent of a merged cell'
   await expect(cell(table, 0, 1)).toHaveAttribute('data-range-selected', '');
 });
 
-test('Table extends a range while virtual rows and columns enter the viewport', async ({ page }) => {
-  await mount(page, '<hy-table virtual virtual-columns sticky-header range-selectable pagination="false" style="width:400px;--hy-table-scroll-height:240px"></hy-table>');
+test('Table targets the visible cell in a scaled viewport', async ({ page }) => {
+  const table = await setup(page, 'range-selectable sticky-header style="width:350px;transform:scale(1.6, 1.3);transform-origin:top left"');
+  await drag(page, cell(table, 0, 0), cell(table, 2, 2));
+  await expect(table).toHaveJSProperty('rangeSelection', { mode: 'cell', rowIndices: [0, 1, 2], rowKeys: [1, 2, 3], columnKeys: ['a', 'b', 'c'] });
+});
+
+test('Table expands across intersecting merged cells before painting and committing', async ({ page }) => {
+  const table = await setup(page, 'range-selectable');
+  await table.evaluate(element => {
+    element.columns = [...element.columns, { key: 'd', title: 'D', width: 100 }];
+    element.spanMethod = ({ rowIndex, columnIndex }) => {
+      if (rowIndex === 0 && columnIndex === 2 || rowIndex === 1 && columnIndex === 1) return { rowSpan: 2 };
+    };
+  });
+  await drag(page, cell(table, 2, 0), cell(table, 2, 3), false);
+  await expect(cell(table, 0, 0)).toHaveAttribute('data-range-selected', '');
+  await expect(cell(table, 0, 2)).toHaveAttribute('data-range-selected', '');
+  await expect(cell(table, 1, 1)).toHaveAttribute('data-range-selected', '');
+  await expect(cell(table, 3, 0)).not.toHaveAttribute('data-range-selected', '');
+  await page.mouse.up();
+  const selection = { mode: 'cell', rowIndices: [0, 1, 2], rowKeys: [1, 2, 3], columnKeys: ['a', 'b', 'c', 'd'] };
+  await expect(table).toHaveJSProperty('rangeSelection', selection);
+  await expect(table).toHaveJSProperty('rangeEvents', [selection]);
+});
+
+test('Table skips repainting while dragging within the same cell', async ({ page }) => {
+  await page.clock.install();
+  const table = await setup(page, 'range-selectable');
+  const start = await center(cell(table, 0, 1));
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 8, start.y);
+  await page.clock.runFor(32);
+  await expect(cell(table, 0, 1)).toHaveAttribute('data-range-selected', '');
+  await table.evaluate(element => {
+    const toggle = Element.prototype.toggleAttribute;
+    element.rangePaintCalls = 0;
+    Element.prototype.toggleAttribute = function (name, force) {
+      if (name === 'data-range-selected' || name === 'data-range-row') element.rangePaintCalls++;
+      return toggle.call(this, name, force);
+    };
+    element.restoreToggle = () => { Element.prototype.toggleAttribute = toggle; };
+  });
+  await page.mouse.move(start.x + 15, start.y);
+  await page.clock.runFor(32);
+  await page.mouse.up();
+  expect(await table.evaluate(element => { element.restoreToggle(); return element.rangePaintCalls; })).toBe(0);
+  await expect(table).toHaveJSProperty('rangeSelection', { mode: 'cell', rowIndices: [0], rowKeys: [1], columnKeys: ['b'] });
+  await table.evaluate(element => element.clearRangeSelection());
+  await expect(cell(table, 0, 1)).not.toHaveAttribute('data-range-selected', '');
+});
+
+async function verifyVirtualRange(page, delayTick = false) {
+  if (delayTick) await page.clock.install({ time: 0 });
+  await mount(page, '<hy-table virtual virtual-columns sticky-header range-selectable pagination="false" style="width:400px;--hy-table-scroll-height:240px;transform:scale(1.25);transform-origin:top left"></hy-table>');
   const table = page.locator('hy-table');
   await table.evaluate(element => {
     element.columns = Array.from({ length: 25 }, (_, i) => ({ key: `c${i}`, title: `Column ${i}`, width: 80, ...(i === 0 ? { fixed: 'start' } : {}) }));
     element.dataSource = Array.from({ length: 250 }, (_, id) => ({ id, c0: `Row ${id}` }));
     const watch = new MutationObserver(() => {
-      if (!element.shadowRoot.querySelector('tr[data-index="8"] td[data-column-index="7"][data-range-selected]')) return;
+      const highlighted = [...element.shadowRoot.querySelectorAll('tbody td[data-range-selected]')];
+      const last = highlighted.at(-1);
+      element.lastHighlight = last ? [Number(last.parentElement.dataset.index), Number(last.dataset.columnIndex)] : null;
+      if (!highlighted.some(cell => Number(cell.parentElement.dataset.index) >= 8 && Number(cell.dataset.columnIndex) >= 7)) return;
       element.reachedOffscreenCell = true;
       watch.disconnect();
     });
@@ -123,32 +217,57 @@ test('Table extends a range while virtual rows and columns enter the viewport', 
   const scroller = table.locator('[part=scroller]');
   const start = await center(cell(table, 0, 1));
   const view = await scroller.boundingBox();
+  if (delayTick) await page.clock.pauseAt(600_000);
   await page.mouse.move(start.x, start.y); await page.mouse.down();
-  await page.mouse.move(view.x + view.width - 11, view.y + view.height - 12, { steps: 5 });
-  // This cell is outside the initial viewport on both axes. Holding the pointer
-  // at the edge must scroll far enough to highlight it, regardless of frame rate.
-  await expect(table).toHaveJSProperty('reachedOffscreenCell', true, { timeout: 15000 });
+  await page.mouse.move(view.x + view.width + 2, view.y + view.height + 2);
+  if (delayTick) await page.clock.fastForward(3800);
+  await expect(async () => {
+    const state = await table.evaluate(element => {
+      const scroller = element.shadowRoot.querySelector('[part=scroller]');
+      return { reached: Boolean(element.reachedOffscreenCell), dragging: scroller.hasAttribute('data-range-selecting'),
+        left: scroller.scrollLeft, top: scroller.scrollTop, lastHighlight: element.lastHighlight };
+    });
+    expect(state, `Drag should extend beyond the initial virtual rows and columns. ${JSON.stringify(state)}`).toMatchObject({ reached: true, dragging: true });
+  }).toPass({ timeout: 15000 });
   await page.mouse.up();
   const range = await table.evaluate(element => element.rangeSelection);
   expect(range.rowKeys[0]).toBe(0);
   expect(range.rowKeys).toContain(8);
   expect(range.columnKeys[0]).toBe('c1');
   expect(range.columnKeys).toContain('c7');
+  expect(await scroller.evaluate(element => element.scrollLeft > 0 && element.scrollTop > 0)).toBe(true);
   await scroller.evaluate(element => { element.scrollTop = element.scrollLeft = 0; });
   await expect(cell(table, 0, 1)).toHaveAttribute('data-range-selected', '');
   await expect(cell(table, 0, 0)).not.toHaveAttribute('data-range-selected', '');
+}
+
+test('Table extends a range while virtual rows and columns enter the viewport', async ({ page }) => {
+  await verifyVirtualRange(page);
+});
+
+test('Table extends a virtual range on the first delayed edge scroll tick', async ({ page }) => {
+  await verifyVirtualRange(page, true);
 });
 
 test('advanced examples expose the three range modes and keep checkbox selection working', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/examples/#advanced-controls');
+  await page.goto('/examples/#table');
   const table = page.locator('#advanced-grid');
   const enabled = page.locator('#advanced-range-enabled');
   await enabled.check();
-  await page.locator('#advanced-range-mode').selectOption('row');
   await table.evaluate(element => element.scrollIntoView({ block: 'center' }));
+  const group = await table.locator('[part=column-group]').first().boundingBox();
+  const end = await center(cell(table, 2, 1));
+  await page.mouse.move(group.x + 15, group.y + group.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 5 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => document.getSelection().toString())).toBe('');
+  await expect(table).toHaveJSProperty('rangeSelection', null);
+  await page.locator('#advanced-range-mode').selectOption('row');
   await drag(page, cell(table, 0, 0), cell(table, 1, 0));
   await expect(page.locator('#advanced-range-result')).toHaveText('已框选 2 行');
+  expect(await page.evaluate(() => document.getSelection().toString())).toBe('');
   await table.locator('[part=select-row]').first().check();
   await expect(table).toHaveJSProperty('selectedRowKeys', [1]);
   await page.getByRole('button', { name: '清除框选' }).click();
