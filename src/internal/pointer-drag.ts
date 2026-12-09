@@ -71,6 +71,17 @@ export class HYPointerDrag {
 
 export const HY_DRAG_CANCEL = 'input,textarea,select,button,a,[contenteditable],[data-no-drag]';
 
+/** The usable scroll viewport in client coordinates, with layout units for conversions. */
+export function dragViewportGeometry(element: HTMLElement) {
+  const rect = element.getBoundingClientRect();
+  const scaleX = rect.width / (element.offsetWidth || 1) || 1;
+  const scaleY = rect.height / (element.offsetHeight || 1) || 1;
+  const { clientWidth: width, clientHeight: height } = element;
+  const left = rect.left + element.clientLeft * scaleX;
+  const top = rect.top + element.clientTop * scaleY;
+  return { left, top, right: left + width * scaleX, bottom: top + height * scaleY, width, height, scaleX, scaleY };
+}
+
 export function dragTargetAllowed(event: Event, boundary: HTMLElement, handle = '', cancel = HY_DRAG_CANCEL): boolean {
   const path: Element[] = [];
   for (const node of event.composedPath()) {

@@ -3,8 +3,8 @@ import { calculateMeasuredRange, calculateVirtualListRange, measureVirtualOffset
 import { HYAnchoredPopup } from './internal/anchored-popup.js';
 import { finiteNumber } from './internal/numbers.js';
 import { HYPaginationControls, HY_PAGINATION_STYLES } from './internal/pagination.js';
-import { HY_DRAG_CANCEL, dragTargetAllowed } from './internal/pointer-drag.js';
-import { HYTableRangeDrag, type TableRangeBounds, type TableRangePoint } from './internal/table-range.js';
+import { HY_DRAG_CANCEL, dragTargetAllowed, dragViewportGeometry } from './internal/pointer-drag.js';
+import { expandTableRange, HYTableRangeDrag, sameTableRange, type TableRangeBounds, type TableRangePoint } from './internal/table-range.js';
 
 export type HYTableAlign = 'left' | 'center' | 'right';
 export type HYTableSortDirection = 'asc' | 'desc';
@@ -162,6 +162,7 @@ interface TableView<T extends object> {
 
 const DEFAULT_PAGE_SIZE = 10;
 const DEFAULT_PAGE_SIZE_OPTIONS = [5, 10, 20, 50] as const;
+const TABLE_TEXT_SELECTION_TARGETS = 'input, textarea, [contenteditable], [role="textbox"], [data-no-select], [data-no-drag]';
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 function finiteInteger(value: unknown, fallback: number, minimum = 1): number {
@@ -233,7 +234,9 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   private readonly _rangeDrag = new HYTableRangeDrag(this._scroller);
   private _rangeBounds: TableRangeBounds | null = null;
   private _rangePreview: TableRangeBounds | null = null;
-  private _rangePainted = false;
+  private _rangePainted: TableRangeBounds | null = null;
+  private _rangePaintDirty = false;
+  private _rangeMerges: TableRangeBounds[] = [];
   private _rangeSuppressClick = false;
   private readonly _selectableKeys = new Map<number, HYTableRowKey>();
   private readonly _pagination = new HYPaginationControls((page, pageSize, source) => {
@@ -304,8 +307,6 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       .virtual-cell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
       [part="virtual-column-spacer"] { padding: 0; border-inline: 0; pointer-events: none; }
       :host([highlight-current-row]) tr[data-current] > td { background: var(--hy-table-current-row-bg, var(--hy-selected-bg-color, #293447)); }
-      :host([sticky-header]) tr[part="header-row"]:nth-child(2) th { inset-block-start: var(--_header-group-height, 0px); }
-      :host([sticky-header]) th { position: sticky; inset-block-start: 0; z-index: 2; }
       table .pinned { position: sticky; z-index: 1; background: var(--hy-surface-elevated-color, #181a40); }
       table th.pinned { z-index: 3; }
       table th.pinned[part="column-group"] { z-index: 4; }
@@ -317,7 +318,10 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       .row-control button:hover:not(:disabled) { background: var(--hy-hover-bg-color, #273241); }
       .row-control button:disabled { opacity: .45; cursor: default; }
       tr[data-selected] > td { background: var(--hy-selected-bg-color, #424286); color: var(--hy-selected-text-color, #fff); }
-      .scroller[data-range-selecting] { user-select: none; }
+      :host([range-selectable]) .scroller { -webkit-user-select: none; user-select: none; }
+      :host([range-selectable]) .scroller:not([data-range-selecting]) :where(${TABLE_TEXT_SELECTION_TARGETS}) {
+        -webkit-user-select: text; user-select: text;
+      }
       tr[data-range-row] > td, th[data-range-selected], td[data-range-selected] {
         box-shadow: inset 0 0 0 9999px var(--hy-table-range-selection-bg, var(--hy-focus-ring-color, rgba(121,168,255,.24)));
       }
@@ -356,6 +360,10 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       tbody tr:hover { background: var(--hy-table-row-hover-background, var(--hy-hover-bg-color, #273241)); }
       tbody tr:last-child td { border-bottom: 0; }
       thead { position: relative; z-index: 2; }
+      :host([sticky-header]) thead {
+        position: sticky; inset-block-start: 0;
+        background: var(--hy-table-header-background, var(--hy-input-bg-color, #111722));
+      }
       tbody { position: relative; z-index: 1; }
       .header-content { display: flex; align-items: center; gap: calc(var(--hy-space-3, 6px) + 1px); min-width: 0; }
       .header-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -714,7 +722,10 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     const columnKeys = mode === 'row' ? [] : this._visibleColumns.slice(bounds.columnStart, bounds.columnEnd + 1).map(column => column.key);
     return { mode, rowIndices, rowKeys, columnKeys };
   }
-  clearRangeSelection(): void { this._resetRangeSelection(false); }
+  clearRangeSelection(): void {
+    if (this.rangeSelectable) this._clearNativeTableSelection();
+    this._resetRangeSelection(false);
+  }
   get expandedRowKeys(): HYTableRowKey[] { return [...this._expanded]; }
   set expandedRowKeys(value: readonly HYTableRowKey[]) {
     this._expanded = new Set(value);
@@ -1037,6 +1048,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     }
     this._head.replaceChildren(...(grouped ? [groupRow, titleRow] : [titleRow]));
     this._updateColumnWidths();
+    this._rangePaintDirty = true;
     this._syncRangeHighlight();
     if (sortKey !== undefined) [...this._head.querySelectorAll<HTMLButtonElement>('.sort-button')]
       .find(button => button.dataset.sortKey === sortKey)?.focus({ preventScroll: true });
@@ -1247,6 +1259,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     this._bodyRange = '';
     this._bodySlots = slots;
     this._rowOffsets = null;
+    if (rows.length > 0) this._prepareSpans();
     this._windowRows = new Map();
     if (rows.length === 0) {
       this._table.removeAttribute('aria-rowcount');
@@ -1264,7 +1277,6 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       this._body.replaceChildren(row);
       this._observeWindowRows();
     } else {
-      this._prepareSpans();
       if (previous.length) this._reuseTreeRows(previous, previousRows, previousSpans);
       this._renderRowWindow();
       if (this.isConnected && this.tree && this._loadChildren) {
@@ -1320,6 +1332,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   }
 
   private _syncWindowColumns(): void {
+    this._rangePaintDirty = true;
     for (const [index, row] of this._windowRows) {
       const slot = this._bodySlots[index]!;
       if (slot.detail) row.cells[0]!.colSpan = this._columnCount();
@@ -1531,6 +1544,7 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       cursor = row.nextSibling;
     }
     this._windowRows = windowRows;
+    this._rangePaintDirty = true;
     this._observeWindowRows();
     if (active && !active.isConnected && focusIndex !== undefined && part) {
       const row = [...this._body.rows].find(row => row.dataset.index === focusIndex);
@@ -1555,6 +1569,8 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   private _prepareSpans(): void {
     this._spans = new Map();
     const method = this._spanMethod;
+    const previousMerges = this._rangeMerges;
+    this._rangeMerges = [];
     if (!method) return;
     const details = this._bodySlots.flatMap((slot, index) => slot.detail ? [index] : []);
     let rowIndex = 0;
@@ -1586,6 +1602,9 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
         }
         if (!width) continue;
         cells.set(columnIndex, { rowSpan: rows, colSpan: width });
+        if (rows > 1 || width > 1) this._rangeMerges.push({
+          rowStart: slotIndex, rowEnd: slotIndex + rows - 1, columnStart: columnIndex, columnEnd: columnIndex + width - 1,
+        });
         for (let row = slotIndex; row < slotIndex + rows; row++) {
           const occupied = this._spanRow(row);
           for (let col = columnIndex; col < columnIndex + width; col++) {
@@ -1595,6 +1614,8 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       }
       rowIndex++;
     }
+    if (this.rangeSelectable && (previousMerges.length !== this._rangeMerges.length ||
+        this._rangeMerges.some((merge, index) => !sameTableRange(merge, previousMerges[index]!)))) this._resetRangeSelection(true);
   }
 
   private _spanRow(index: number): Map<number, HYTableCellSpan | null> {
@@ -1862,7 +1883,15 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
     const mode = this.rangeSelectionMode;
     const anchor = this._rangePoint(cell, mode);
     if (!anchor) return;
-    const tracking = this._rangeDrag.start(event, anchor, { x: mode !== 'row', y: mode !== 'column' }, {
+    const axes = { x: mode !== 'row', y: mode !== 'column' };
+    let cached: { bounds: TableRangeBounds; expanded: TableRangeBounds } | undefined;
+    const expand = (bounds: TableRangeBounds): TableRangeBounds => {
+      if (cached && sameTableRange(cached.bounds, bounds)) return cached.expanded;
+      const expanded = expandTableRange(bounds, axes, this._rangeMerges);
+      cached = { bounds, expanded };
+      return expanded;
+    };
+    const tracking = this._rangeDrag.start(event, anchor, axes, {
       canStart: () => {
         if (!this.isConnected || !this.rangeSelectable || mode !== this.rangeSelectionMode) return false;
         this._scroller.setAttribute('data-range-selecting', '');
@@ -1870,12 +1899,12 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
       },
       hit: (x, y) => this._rangePointAt(x, y, mode),
       scrolled: this._refreshWindow,
-      preview: bounds => { this._rangePreview = bounds; this._syncRangeHighlight(); },
+      preview: bounds => { this._rangePreview = expand(bounds); this._syncRangeHighlight(); },
       end: bounds => {
         this._scroller.removeAttribute('data-range-selecting');
         this._rangeSuppressClick = this.isConnected;
         this._rangePreview = null;
-        if (bounds) this._rangeBounds = bounds;
+        if (bounds) this._rangeBounds = expand(bounds);
         this._syncRangeHighlight();
         if (bounds) this._emitRangeSelection();
       },
@@ -1897,29 +1926,43 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   }
 
   private _rangePointAt(x: number, y: number, mode: HYTableRangeSelectionMode): TableRangePoint | null {
-    const scroller = this._scroller;
-    const rect = scroller.getBoundingClientRect();
-    const scrollLeft = rect.left + scroller.clientLeft;
-    const scrollTop = rect.top + scroller.clientTop;
+    const scroll = dragViewportGeometry(this._scroller);
     const table = this._table.getBoundingClientRect();
     const target = mode === 'column' ? table : this._body.getBoundingClientRect();
-    const stickyHeader = mode !== 'column' && this.stickyHeader ? this._head.offsetHeight : 0;
+    const headerBottom = mode !== 'column' && this.stickyHeader ? this._head.getBoundingClientRect().bottom : scroll.top;
     const viewport = this.ownerDocument.documentElement;
-    const left = Math.max(0, scrollLeft, table.left) + 1;
-    const right = Math.min(scrollLeft + scroller.clientWidth, table.right, viewport.clientWidth) - 1;
-    const top = Math.max(0, scrollTop + stickyHeader, target.top) + 1;
-    const bottom = Math.min(scrollTop + scroller.clientHeight, target.bottom, viewport.clientHeight) - 1;
+    const left = Math.max(0, scroll.left, table.left) + 1;
+    const right = Math.min(scroll.right, table.right, viewport.clientWidth) - 1;
+    const top = Math.max(0, scroll.top, headerBottom, target.top) + 1;
+    const bottom = Math.min(scroll.bottom, target.bottom, viewport.clientHeight) - 1;
     if (left > right || top > bottom) return null;
     const clientX = Math.max(left, Math.min(right, x));
     const clientY = Math.max(top, Math.min(bottom, y));
-    const cell = this.shadowRoot?.elementFromPoint(clientX, clientY)?.closest<HTMLTableCellElement>('td,th') ?? undefined;
-    return this._rangePoint(cell, mode, true);
+    const hit = (hitX: number, hitY: number): TableRangePoint | null => {
+      const cell = this.shadowRoot?.elementFromPoint(hitX, hitY)?.closest<HTMLTableCellElement>('td,th') ?? undefined;
+      return this._rangePoint(cell, mode, true);
+    };
+    const point = hit(clientX, clientY);
+    if (point || (clientX > left && clientX < right && clientY > top && clientY < bottom)) return point;
+    // Rounded scroller corners and overlay scrollbars can cover the clamped point.
+    const inset = (position: number, start: number, end: number, distance: number): number => {
+      if (position === start) return Math.min(start + distance, (start + end) / 2);
+      if (position === end) return Math.max(end - distance, (start + end) / 2);
+      return position;
+    };
+    for (const distance of [4, 12]) {
+      const inner = hit(inset(clientX, left, right, distance * scroll.scaleX), inset(clientY, top, bottom, distance * scroll.scaleY));
+      if (inner) return inner;
+    }
+    return null;
   }
 
   private _syncRangeHighlight(): void {
     const bounds = this._rangePreview ?? this._rangeBounds;
     if (!bounds && !this._rangePainted) return;
-    this._rangePainted = Boolean(bounds);
+    if (!this._rangePaintDirty && sameTableRange(bounds, this._rangePainted)) return;
+    this._rangePaintDirty = false;
+    this._rangePainted = bounds;
     const mode = this.rangeSelectionMode;
     const includesColumn = (cell: HTMLTableCellElement): boolean => {
       if (!bounds || !this._cellKeys.has(cell)) return false;
@@ -1937,6 +1980,21 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
         const intersects = Boolean(bounds && index <= bounds.rowEnd && index + cell.rowSpan - 1 >= bounds.rowStart);
         cell.toggleAttribute('data-range-selected', mode !== 'row' && (mode === 'column' || intersects) && includesColumn(cell));
       }
+    }
+  }
+
+  private _clearNativeTableSelection(): void {
+    const selection = this.ownerDocument.getSelection();
+    const root = this.shadowRoot;
+    if (!selection || !root) return;
+    const range = selection.getComposedRanges?.({ shadowRoots: [root] })[0];
+    if (range?.collapsed ?? selection.isCollapsed) return;
+    const inTableText = (node: Node | null): boolean => {
+      const element = node instanceof Element ? node : node?.parentElement;
+      return Boolean(element && this._table.contains(element) && !element.closest(TABLE_TEXT_SELECTION_TARGETS));
+    };
+    if (inTableText(range?.startContainer ?? selection.anchorNode) && inTableText(range?.endContainer ?? selection.focusNode)) {
+      selection.removeAllRanges();
     }
   }
 
@@ -2268,8 +2326,6 @@ export class HYTable<T extends object = Record<string, unknown>> extends HTMLEle
   }
 
   private _positionFixed = (): void => {
-    const height = String(this._head.querySelector<HTMLTableRowElement>('[part="group-row"]')?.offsetHeight ?? 0) + 'px';
-    if (this._table.style.getPropertyValue('--_header-group-height') !== height) this._table.style.setProperty('--_header-group-height', height);
     if (!this._visibleColumns.some(column => column.fixed)) return;
     const headers = new Map([...this._head.querySelectorAll<HTMLTableCellElement>('[data-column-index]')].map(cell => [Number(cell.dataset.columnIndex), cell]));
     for (const side of ['start', 'end'] as const) {

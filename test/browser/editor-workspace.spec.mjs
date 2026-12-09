@@ -103,6 +103,22 @@ test('Selection Box reconciles viewport scrolling and CSS scale with application
   expect(await box.evaluate(element => element.end.keys)).toEqual(['first', 'second']);
 });
 
+test('Selection Box excludes CSS-hidden DOM items and honors restored visibility', async ({ page }) => {
+  await mount(page, `<hy-selection-box style="width:320px;height:160px">
+    <div style="position:relative;height:160px">
+      <button data-selection-key="shown" style="position:absolute;left:25px;top:35px">Shown</button>
+      <div style="visibility:hidden">
+        <button data-selection-key="hidden" style="position:absolute;left:95px;top:35px">Hidden</button>
+        <button data-selection-key="restored" style="visibility:visible;position:absolute;left:165px;top:35px">Restored</button>
+      </div>
+    </div>
+  </hy-selection-box>`);
+  const box = page.locator('hy-selection-box');
+  await box.evaluate(element => element.addEventListener('selection-end', event => { element.hitKeys = event.detail.hitKeys; }));
+  await drag(page, box, [8, 8], [280, 120]);
+  await expect(box).toHaveJSProperty('hitKeys', ['shown', 'restored']);
+});
+
 test('Window entry registers only its composition dependencies and shares the existing constructors', async ({ page }) => {
   await page.goto('/test/browser/expandable.html');
   const result = await page.evaluate(async () => {
@@ -184,6 +200,34 @@ test('Window maximizes with controls usable, restores its rect and retains slott
   await expect(draft).toHaveValue('new draft');
   await expect(win.getByText('Results')).toBeVisible();
 });
+
+for (const source of ['api', 'button']) {
+  test(`Window keeps a synchronously reopened session when closing via ${source}`, async ({ page }) => {
+    await mount(page, workspace);
+    const win = page.locator('#inspector');
+    await win.evaluate(element => {
+      element.show();
+      element.closedSessions = [];
+      element.addEventListener('window-close', event => element.closedSessions.push(event.detail.source));
+      element.addEventListener('window-close-request', () => {
+        element.nestedCloseResult = element.close();
+        element.open = false;
+        element.heading = 'Reopened inspector';
+        element.show();
+      }, { once: true });
+    });
+    const close = win.getByRole('button', { name: 'Close window' });
+    if (source === 'api') expect(await win.evaluate(element => element.close())).toBe(false);
+    else await close.press('Enter');
+    await expect(win).toHaveJSProperty('nestedCloseResult', false);
+    await expect(win).toHaveJSProperty('open', true);
+    await expect(win).toHaveJSProperty('closedSessions', []);
+    await expect(win.getByRole('dialog', { name: 'Reopened inspector' })).toBeVisible();
+    await expect(win.locator('[part=titlebar]')).toBeFocused();
+    expect(await win.evaluate(element => element.close())).toBe(true);
+    await expect(win).toHaveJSProperty('closedSessions', ['api']);
+  });
+}
 
 test('gallery shows both workspace components and keeps controls interactive', async ({ page }) => {
   await page.goto('/examples/#selection-box');

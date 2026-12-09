@@ -1,4 +1,4 @@
-import { HY_DRAG_CANCEL, HYPointerDrag, dragTargetAllowed } from './internal/pointer-drag.js';
+import { HY_DRAG_CANCEL, HYPointerDrag, dragTargetAllowed, dragViewportGeometry } from './internal/pointer-drag.js';
 import { finiteNumber } from './internal/numbers.js';
 
 export interface HYSelectionBoxRect {
@@ -142,15 +142,9 @@ export class HYSelectionBox extends HTMLElement {
   };
 
   private _geometry() {
-    const rect = this._viewport.getBoundingClientRect();
-    const scaleX = rect.width / this._viewport.offsetWidth || 1;
-    const scaleY = rect.height / this._viewport.offsetHeight || 1;
     return {
-      left: rect.left + this._viewport.clientLeft * scaleX,
-      top: rect.top + this._viewport.clientTop * scaleY,
-      scaleX, scaleY,
+      ...dragViewportGeometry(this._viewport),
       scrollX: this._viewport.scrollLeft, scrollY: this._viewport.scrollTop,
-      width: this._viewport.clientWidth, height: this._viewport.clientHeight,
     };
   }
 
@@ -168,6 +162,7 @@ export class HYSelectionBox extends HTMLElement {
     return [...items].flatMap(item => {
       const key = item.getAttribute('data-selection-key');
       if (!key || item.closest('hy-selection-box') !== this || item.closest('[hidden],[inert],[disabled],[aria-disabled="true"]') || !item.getClientRects().length) return [];
+      if (getComputedStyle(item).visibility !== 'visible') return [];
       const box = item.getBoundingClientRect();
       return [{ key, rect: {
         x: geometry.scrollX + (box.left - geometry.left) / geometry.scaleX,

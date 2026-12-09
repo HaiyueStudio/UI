@@ -38,6 +38,8 @@ export class HYWindow extends HTMLElement {
   private _stopLocale: (() => void) | null = null;
   private _applying = false;
   private _reflecting = false;
+  private _openSession = 0;
+  private _requestingClose: number | null = null;
 
   constructor() {
     super();
@@ -135,6 +137,7 @@ export class HYWindow extends HTMLElement {
   }
 
   disconnectedCallback(): void {
+    this._openSession++;
     this._releaseWorkspace();
     this._observer.disconnect();
     this._stopLocale?.();
@@ -144,6 +147,7 @@ export class HYWindow extends HTMLElement {
 
   attributeChangedCallback(name: string, previous: string | null, next: string | null): void {
     if (previous === next || this._reflecting) return;
+    if (name === 'open' && previous === null) this._openSession++;
     this._syncPresentation();
     if (!this.isConnected || name !== 'open' && name !== 'maximized') return;
     if (name === 'open') {
@@ -218,14 +222,22 @@ export class HYWindow extends HTMLElement {
   }
 
   private _requestClose(source: HYWindowCloseDetail['source']): boolean {
-    if (!this.open || source === 'button' && !this.closable) return false;
+    const session = this._openSession;
+    if (!this.open || this._requestingClose === session || source === 'button' && !this.closable) return false;
     const detail = { source };
-    if (!this.dispatchEvent(new CustomEvent<HYWindowCloseDetail>('window-close-request', { detail, bubbles: true, composed: true, cancelable: true }))) return false;
+    const request = new CustomEvent<HYWindowCloseDetail>('window-close-request', { detail, bubbles: true, composed: true, cancelable: true });
+    const previousRequest = this._requestingClose;
+    this._requestingClose = session;
+    try {
+      if (!this.dispatchEvent(request) || this._openSession !== session) return false;
+    } finally { this._requestingClose = previousRequest; }
     const restore = containsComposed(this, focusedElement(this.ownerDocument)) ? this._returnFocus : null;
     this._returnFocus = null;
     this.open = false;
-    if (!this.open && restore?.isConnected) restore.focus({ preventScroll: true });
-    if (!this.open) this.dispatchEvent(new CustomEvent<HYWindowCloseDetail>('window-close', { detail, bubbles: true, composed: true }));
+    if (this._openSession !== session) return false;
+    if (restore?.isConnected) restore.focus({ preventScroll: true });
+    if (this._openSession !== session) return false;
+    this.dispatchEvent(new CustomEvent<HYWindowCloseDetail>('window-close', { detail, bubbles: true, composed: true }));
     return !this.open;
   }
 

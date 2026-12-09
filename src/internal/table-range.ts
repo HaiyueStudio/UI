@@ -1,4 +1,4 @@
-import { HYPointerDrag } from './pointer-drag.js';
+import { dragViewportGeometry, HYPointerDrag } from './pointer-drag.js';
 
 export interface TableRangePoint {
   readonly row: number;
@@ -23,6 +23,38 @@ export function tableRangeBounds(anchor: TableRangePoint, focus: TableRangePoint
   };
 }
 
+export function sameTableRange(a: TableRangeBounds | null, b: TableRangeBounds | null): boolean {
+  return a === b || Boolean(a && b && a.rowStart === b.rowStart && a.rowEnd === b.rowEnd &&
+    a.columnStart === b.columnStart && a.columnEnd === b.columnEnd);
+}
+
+export function expandTableRange(bounds: TableRangeBounds, axes: { x: boolean; y: boolean }, merges: readonly TableRangeBounds[]): TableRangeBounds {
+  const { x: columns, y: rows } = axes;
+  const range = {
+    rowStart: rows ? bounds.rowStart : 0,
+    rowEnd: rows ? bounds.rowEnd : 0,
+    columnStart: columns ? bounds.columnStart : 0,
+    columnEnd: columns ? bounds.columnEnd : 0,
+  };
+  let previous: TableRangeBounds;
+  do {
+    previous = { ...range };
+    for (const merge of merges) {
+      if (rows && (merge.rowEnd < range.rowStart || merge.rowStart > range.rowEnd)) continue;
+      if (columns && (merge.columnEnd < range.columnStart || merge.columnStart > range.columnEnd)) continue;
+      if (rows) {
+        range.rowStart = Math.min(range.rowStart, merge.rowStart);
+        range.rowEnd = Math.max(range.rowEnd, merge.rowEnd);
+      }
+      if (columns) {
+        range.columnStart = Math.min(range.columnStart, merge.columnStart);
+        range.columnEnd = Math.max(range.columnEnd, merge.columnEnd);
+      }
+    }
+  } while (!sameTableRange(previous, range));
+  return range;
+}
+
 interface DragHooks {
   canStart(): boolean;
   hit(x: number, y: number): TableRangePoint | null;
@@ -31,12 +63,17 @@ interface DragHooks {
   end(bounds: TableRangeBounds | null): void;
 }
 
-function edgeSpeed(position: number, start: number, end: number): number {
-  const band = Math.min(24, (end - start) / 3);
+export function tableEdgeScrollDelta(position: number, start: number, end: number, scale: number, elapsed: number): number {
+  const extent = (end - start) / scale;
+  const offset = (position - start) / scale;
+  const band = Math.min(24, extent / 3);
   if (band <= 0) return 0;
-  if (position < start + band) return -Math.min(18, Math.ceil((start + band - position) / 2));
-  if (position > end - band) return Math.min(18, Math.ceil((position - end + band) / 2));
-  return 0;
+  const edgeDistance = offset < band ? offset - band : Math.max(0, offset - extent + band);
+  if (!edgeDistance) return 0;
+  const speed = Math.min(18, Math.ceil(Math.abs(edgeDistance) / 2));
+  // Recover from a delayed tick without jumping over an entire viewport of cells.
+  const distance = Math.min(extent, Math.max(1, Math.round(speed * elapsed / 16)));
+  return Math.sign(edgeDistance) * distance;
 }
 
 /** Drives one drag and keeps its endpoint current while the viewport scrolls. */
@@ -55,34 +92,32 @@ export class HYTableRangeDrag {
       focus = hooks.hit(last.clientX, last.clientY) ?? focus;
       return tableRangeBounds(anchor, focus);
     };
-    const scroll = (frameScale: number): { moved: boolean; repeat: boolean } => {
+    const scroll = (elapsed: number): { moved: boolean; repeat: boolean } => {
       const scroller = this._scroller;
-      const rect = scroller.getBoundingClientRect();
-      const left = rect.left + scroller.clientLeft;
-      const top = rect.top + scroller.clientTop;
-      const x = axes.x ? Math.round(edgeSpeed(last.clientX, left, left + scroller.clientWidth) * frameScale) : 0;
-      const y = axes.y ? Math.round(edgeSpeed(last.clientY, top, top + scroller.clientHeight) * frameScale) : 0;
+      const { left, top, right, bottom, scaleX, scaleY } = dragViewportGeometry(scroller);
+      const x = axes.x ? tableEdgeScrollDelta(last.clientX, left, right, scaleX, elapsed) : 0;
+      const y = axes.y ? tableEdgeScrollDelta(last.clientY, top, bottom, scaleY, elapsed) : 0;
       const { scrollLeft, scrollTop } = scroller;
       const width = scroller.scrollWidth - scroller.clientWidth;
       const height = scroller.scrollHeight - scroller.clientHeight;
       const rtl = x !== 0 && getComputedStyle(scroller).direction === 'rtl';
       const nextLeft = x ? Math.min(rtl ? 0 : width, Math.max(rtl ? -width : 0, scrollLeft + x)) : scrollLeft;
       const nextTop = y ? Math.min(height, Math.max(0, scrollTop + y)) : scrollTop;
-      if (nextLeft !== scrollLeft) scroller.scrollLeft = nextLeft;
-      if (nextTop !== scrollTop) scroller.scrollTop = nextTop;
+      const repeat = nextLeft !== scrollLeft || nextTop !== scrollTop;
+      if (repeat) scroller.scrollTo({ left: nextLeft, top: nextTop, behavior: 'instant' });
       return {
         moved: scrollLeft !== scroller.scrollLeft || scrollTop !== scroller.scrollTop,
-        repeat: nextLeft !== scrollLeft || nextTop !== scrollTop,
+        repeat,
       };
     };
     const queue = (): void => {
       if (this._timer !== undefined || this._refresh !== queue) return;
+      const queuedAt = performance.now();
       // Edge scrolling must keep advancing even when the browser throttles paint.
       this._timer = setTimeout(() => {
         this._timer = undefined;
         const now = performance.now();
-        const frameScale = previousStep === undefined ? 1 : Math.min(100, now - previousStep) / 16;
-        const { moved, repeat } = scroll(frameScale);
+        const { moved, repeat } = scroll(now - (previousStep ?? queuedAt));
         previousStep = repeat ? now : undefined;
         if (moved) hooks.scrolled();
         if (this._refresh !== queue) return;
