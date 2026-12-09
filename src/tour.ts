@@ -23,6 +23,7 @@ export interface HYTourOpenChangeDetail { readonly open: boolean; }
 export interface HYTourFinishDetail { readonly current: number; readonly step: HYTourStep; }
 export type HYTourIndicatorsRenderer = (current: number, total: number, step: HYTourStep) => Node | string | null;
 export type HYTourButtonRenderer = (action: 'previous' | 'next' | 'finish', label: string, step: HYTourStep) => Node | string | null;
+export type HYTourMarkerRenderer = (step: HYTourStep, index: number) => Node | null | undefined;
 
 function normalizeSteps(value: unknown): HYTourStep[] {
   if (!Array.isArray(value)) return [];
@@ -68,6 +69,7 @@ export class HYTour extends HTMLElement {
   private _frame = 0;
   private _indicatorsRenderer: HYTourIndicatorsRenderer | null = null;
   private _buttonRenderer: HYTourButtonRenderer | null = null;
+  private _markerRenderer: HYTourMarkerRenderer | null = null;
 
   static get observedAttributes(): string[] { return ['steps', 'open', 'current', 'placement', 'mask', 'close-on-mask', 'close-on-escape', 'scroll-into-view', 'gap', 'z-index', 'show-step-markers']; }
 
@@ -142,6 +144,8 @@ export class HYTour extends HTMLElement {
   set indicatorsRenderer(value: HYTourIndicatorsRenderer | null) { this._indicatorsRenderer = value; if (this.open) this._renderStep(); }
   get buttonRenderer(): HYTourButtonRenderer | null { return this._buttonRenderer; }
   set buttonRenderer(value: HYTourButtonRenderer | null) { this._buttonRenderer = value; if (this.open) this._renderStep(); }
+  get markerRenderer(): HYTourMarkerRenderer | null { return this._markerRenderer; }
+  set markerRenderer(value: HYTourMarkerRenderer | null) { this._markerRenderer = typeof value === 'function' ? value : null; if (this.open) this._renderStep(); }
 
   start(current = 0): void { if (!this._steps.length) return; this.current = current; this.open = true; }
   next(): void {
@@ -176,7 +180,8 @@ export class HYTour extends HTMLElement {
     this._markers.hidden = !this.showStepMarkers;
     this._markers.replaceChildren(...(this.showStepMarkers ? this._steps.map((item, index) => {
       const marker = document.createElement('button'); marker.type = 'button'; marker.part.add('step-marker');
-      marker.textContent = item.marker ?? String(index + 1); marker.setAttribute('aria-label', `${index + 1}. ${item.title}`);
+      marker.append(this._markerRenderer?.(item, index) ?? item.marker ?? String(index + 1));
+      marker.setAttribute('aria-label', `${index + 1}. ${item.title}`);
       marker.tabIndex = index === this.current ? 0 : -1;
       if (index === this.current) marker.setAttribute('aria-current', 'step');
       marker.addEventListener('click', () => this._goTo(index));

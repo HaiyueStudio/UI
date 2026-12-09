@@ -246,7 +246,7 @@ defineToastComponents();
 ```
 
 ```html
-<hy-tag variant="success" icon="✓" closable>Synced</hy-tag>
+<hy-tag variant="success" closable><hy-icon slot="icon" name="check"></hy-icon>Synced</hy-tag>
 <hy-tag variant="primary" checkable value="featured">Featured</hy-tag>
 <hy-toast id="feedback" placement="top" duration="3" closable></hy-toast>
 <script type="module">
@@ -276,14 +276,14 @@ The boolean `loading` attribute replaces the configured icon with a spinner, mar
 temporarily disables activation so an asynchronous request cannot be submitted twice.
 
 ```html
-<hy-button label="Publish" icon="↥"></hy-button>
-<hy-button label="Continue" icon="→" icon-position="end"></hy-button>
+<hy-button label="Publish"><hy-icon slot="icon" name="upload"></hy-icon></hy-button>
+<hy-button label="Continue" icon-position="end"><hy-icon slot="icon" name="arrow-right"></hy-icon></hy-button>
 <hy-button loading label="Syncing"></hy-button>
-<hy-button label="Upload"><svg slot="icon" aria-hidden="true">…</svg></hy-button>
+<hy-button icon-only aria-label="Add"><hy-icon slot="icon" name="plus"></hy-icon></hy-button>
 
 <hy-button-group aria-label="History actions">
-  <hy-button label="Undo" icon="↶"></hy-button>
-  <hy-button label="Redo" icon="↷"></hy-button>
+  <hy-button label="Undo"><hy-icon slot="icon" name="undo"></hy-icon></hy-button>
+  <hy-button label="Redo"><hy-icon slot="icon" name="redo"></hy-icon></hy-button>
 </hy-button-group>
 ```
 
@@ -328,8 +328,9 @@ independent of each child's visual variant.
 content. Use `type="search"` to add an accessible search action button:
 
 ```html
-<hy-input type="search" prefix="⌕" suffix="assets"
-  placeholder="Search…" search-label="Search assets"></hy-input>
+<hy-input type="search" suffix="assets" placeholder="Search…" search-label="Search assets">
+  <hy-icon slot="prefix" name="search"></hy-icon>
+</hy-input>
 
 <hy-input placeholder="Amount">
   <span slot="prefix">¥</span>
@@ -609,8 +610,12 @@ not restart an opening animation, and `open-change` still describes the immediat
 The isolated `@haiyue/ui/menu` entry exposes `HYMenu` and `defineMenuComponents()`.
 
 ```ts
+import { defineIconComponents } from '@haiyue/ui/icon';
+
+defineIconComponents();
+menu.renderIcon = ({ icon }) => icon ? Object.assign(document.createElement('hy-icon'), { name: icon }) : null;
 menu.items = [
-  { key: 'home', label: 'Home', icon: '⌂' },
+  { key: 'home', label: 'Home', icon: 'home' },
   { key: 'assets', label: 'Assets', children: [{ key: 'scenes', label: 'Scenes' }] },
   { key: 'divider', type: 'divider' },
   { key: 'settings', label: 'Settings', href: '/settings' },
@@ -621,6 +626,7 @@ menu.selectedKeys = ['home'];
 Items have unique string keys and optional labels, text icons, hrefs, disabled state, children and
 `type: 'group' | 'divider'`. Disabled parents disable their descendants. Cycles, duplicate keys and
 invalid input are discarded. Link navigation permits http/https/mailto/tel and ordinary relative URLs.
+Menu, Tabs and Segmented accept a `renderIcon` callback that returns a fresh decorative node for each item. Existing text icons serve as the fallback when the callback returns `null` or `undefined`.
 `mode` is `inline` (default), `vertical`, or `horizontal`; `collapsed` provides a compact icon rail.
 Inline children expand in place, while vertical/horizontal submenus use top-layer popups. `multiple`,
 `selectedKeys` and `openKeys` control selection/expansion (array attributes use JSON). Programmatic updates

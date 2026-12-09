@@ -107,12 +107,12 @@
       <hy-button data-theme="dark" aria-pressed="true"><span class="theme-choice-content"><i class="nightfall-swatch" aria-hidden="true"></i><span>夜阑</span></span></hy-button>
       <div class="theme-custom-choice">
         <hy-button data-theme="custom" aria-pressed="false"><span class="theme-choice-content"><span>自定义</span></span></hy-button>
-        <hy-button id="theme-settings-open" aria-label="自定义皮肤设置" title="自定义皮肤设置" aria-haspopup="dialog" aria-controls="theme-settings" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.5 2-2 .9-1.9-.6-2 3.4 1.4 1.5v2.6L2.6 14l2 3.4 1.9-.6 2 .9L9 20h4l.5-2.3 2-.9 1.9.6 2-3.4-1.4-1.2v-2.6l1.4-1.5-2-3.4-1.9.6-2-.9L13 3Z"/><circle cx="11" cy="11.5" r="3"/></svg></hy-button>
+        <hy-button id="theme-settings-open" aria-label="自定义皮肤设置" title="自定义皮肤设置" aria-haspopup="dialog" aria-controls="theme-settings" aria-expanded="false"><hy-icon slot="icon" size="14" name="settings"></hy-icon></hy-button>
       </div>
     </div>
     <label class="component-search">
       <span class="sr-only">筛选组件</span>
-      <hy-input id="component-search" type="text" placeholder="筛选组件…" autocomplete="off" aria-label="筛选组件" allow-clear><svg slot="prefix" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></hy-input>
+      <hy-input id="component-search" type="text" placeholder="筛选组件…" autocomplete="off" aria-label="筛选组件" allow-clear><hy-icon slot="prefix" size="14" name="search"></hy-icon></hy-input>
     </label>
     <nav id="component-nav">
       <p class="nav-label">设计</p>
@@ -131,8 +131,8 @@
       <a href="#descriptions" data-name="descriptions details 属性 详情 描述 列表"><span>Descriptions</span><code>hy-descriptions</code></a>
       <a href="#divider" data-name="divider separator 分割线 分隔线 文字"><span>Divider</span><code>hy-divider</code></a>
       <a href="#empty" data-name="empty 空状态 无数据 搜索 结果"><span>Empty</span><code>hy-empty</code></a>
-      <a href="#icon" data-name="icon svg 图标 矢量"><span>Icon</span><code>hy-icon</code></a>
       <a href="#form" data-name="form form-item 表单 字段 校验 提交"><span>Form / Form Item</span><code>hy-form</code></a>
+      <a href="#icon" data-name="icon svg 图标 矢量"><span>Icon</span><code>hy-icon</code></a>
       <a href="#image" data-name="image 图片 加载 回退 缩略图"><span>Image</span><code>hy-image</code></a>
       <a href="#image-preview" data-name="image preview 图片 预览 画廊 缩放 旋转"><span>Image Preview</span><code>hy-image-preview</code></a>
       <a href="#input" data-name="input 输入框"><span>Input</span><code>hy-input</code></a>
@@ -272,7 +272,7 @@
           <label>type<select id="alert-type"><option>success</option><option selected>info</option><option>warning</option><option>error</option></select></label>
           <label>message<input id="alert-message" value="Build is ready for review" /></label>
           <div class="toggle-row"><label class="toggle"><input id="alert-icon" type="checkbox" checked /><span></span>show icon</label><label class="toggle"><input id="alert-closable" type="checkbox" checked /><span></span>closable</label><label class="toggle"><input id="alert-banner" type="checkbox" /><span></span>banner</label></div>
-          <hy-button id="alert-reset" label="Show again" icon="↺"></hy-button>
+          <hy-button id="alert-reset" label="Show again"><hy-icon slot="icon" name="refresh"></hy-icon></hy-button>
           <output id="alert-event">关闭事件可以被取消</output>
         </div>
       </div>
@@ -337,7 +337,7 @@ autoComplete.addEventListener('option-select', event =&gt; console.log(event.det
       <div class="section-heading"><div><h2>Badge</h2><code>&lt;hy-badge&gt;</code></div><p>拖动数量或圆点时，原位小圆与拖动圆黏连、拉伸，拉回时重新融合；超过阈值断开，松开移除。距离可从 10px 起调整。</p></div>
       <div class="demo-card two-column">
         <div class="preview badge-stage">
-          <hy-badge id="badge-live" count="8" overflow-count="99" drag-removable remove-distance="80"><button type="button" class="badge-asset"><span>◇</span><b>Moon Temple</b><small>Scene package</small></button></hy-badge>
+          <hy-badge id="badge-live" count="8" overflow-count="99" drag-removable remove-distance="80"><button type="button" class="badge-asset"><span><hy-icon name="grid"></hy-icon></span><b>Moon Temple</b><small>Scene package</small></button></hy-badge>
           <div class="badge-statuses" aria-label="Status badge examples">
             <hy-badge status="success" text="Synced"></hy-badge>
             <hy-badge status="processing" text="Rendering"></hy-badge>
@@ -384,17 +384,17 @@ notice.removed = false; // 恢复标记，count 保持原值</code></pre></detai
       <div class="section-heading"><div><span class="index">02</span><h2>Button</h2><code>&lt;hy-button&gt;</code></div><p>纯色或边框风格；悬停和按下时可平滑切换颜色，支持图标、加载状态和键盘操作。</p></div>
       <div class="demo-card">
         <div class="preview centered" id="button-preview">
-          <hy-button id="button-live" label="Publish" icon="↥" variant="outlined" animated animation-duration="160"></hy-button>
+          <hy-button id="button-live" label="Publish" variant="outlined" animated animation-duration="160"><hy-icon slot="icon" name="upload"></hy-icon></hy-button>
           <hy-button label="Solid" variant="solid" animated></hy-button>
           <hy-button label="Outlined" variant="outlined" animated></hy-button>
-          <hy-button label="Next" icon="→" icon-position="end"></hy-button>
-          <hy-button id="button-request" label="Sync from cloud" icon="☁"></hy-button>
+          <hy-button label="Next" icon-position="end"><hy-icon slot="icon" name="arrow-right"></hy-icon></hy-button>
+          <hy-button id="button-request" label="Sync from cloud"><hy-icon slot="icon" name="cloud"></hy-icon></hy-button>
           <hy-button label="Disabled" disabled></hy-button>
-          <hy-button icon-only aria-label="Add item" title="Add item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></hy-button>
+          <hy-button icon-only aria-label="Add item" title="Add item"><hy-icon slot="icon" name="plus"></hy-icon></hy-button>
         </div>
         <div class="controls">
           <label>label<input id="button-label" value="Publish" /></label>
-          <label>icon<input id="button-icon" value="↥" /></label>
+          <label>icon<select id="button-icon"><option value="upload">upload</option><option value="arrow-right">arrow-right</option><option value="cloud">cloud</option><option value="">none</option></select></label>
           <label>icon position<select id="button-icon-position"><option value="start">start</option><option value="end">end</option></select></label>
           <label>variant<select id="button-variant"><option value="outlined">outlined · 边框</option><option value="solid">solid · 纯色</option></select></label>
           <label>animation duration (ms)<input id="button-animation-duration" type="number" min="0" max="10000" step="20" value="160" /></label>
@@ -406,44 +406,13 @@ notice.removed = false; // 恢复标记，count 保持原值</code></pre></detai
       </div>
       <details class="code"><summary>查看用法 <span>HTML</span></summary><pre><code>&lt;hy-button label="Publish" variant="solid" animated animation-duration="160"&gt;&lt;/hy-button&gt;
 &lt;hy-button label="Cancel" variant="outlined" animated&gt;&lt;/hy-button&gt;
-&lt;hy-button label="Publish" icon="↥"&gt;&lt;/hy-button&gt;
-&lt;hy-button label="Next" icon="→" icon-position="end"&gt;&lt;/hy-button&gt;
+&lt;hy-button label="Publish"&gt;&lt;hy-icon slot="icon" name="upload"&gt;&lt;/hy-icon&gt;&lt;/hy-button&gt;
+&lt;hy-button label="Next" icon-position="end"&gt;&lt;hy-icon slot="icon" name="arrow-right"&gt;&lt;/hy-icon&gt;&lt;/hy-button&gt;
 &lt;hy-button loading label="Syncing"&gt;&lt;/hy-button&gt;
 &lt;hy-button label="Upload"&gt;
-  &lt;svg slot="icon"&gt;…&lt;/svg&gt;
+  &lt;hy-icon slot="icon" name="plus"&gt;&lt;/hy-icon&gt;
 &lt;/hy-button&gt;</code></pre></details>
       <div class="parameter-strip"><code>variant="solid|outlined"</code><code>animated</code><code>animation-duration</code><code>label</code><code>icon</code><code>icon-position</code><code>slot="icon"</code><code>loading</code><code>disabled</code><code>icon-only</code><code>button</code><code>icon</code><code>spinner</code></div>
-    </section>
-
-    <section class="component-section" id="icon" data-title="Icon">
-      <div class="section-heading"><div><h2>Icon</h2><code>&lt;hy-icon&gt;</code></div><p>内置线性 SVG 图标，随文字颜色和字号变化。可在按钮中使用，也可以传入自定义 SVG。</p></div>
-      <div class="preview icon-examples">
-        <hy-button label="上传"><hy-icon slot="icon" name="upload"></hy-icon></hy-button>
-        <hy-icon name="success" size="24" color="var(--hy-success-color, var(--accent))" aria-label="保存成功"></hy-icon>
-        <hy-icon name="loading" size="24" spin aria-label="正在加载"></hy-icon>
-        <hy-icon name="arrow-up" size="24" rotate="45" aria-label="右上方"></hy-icon>
-        <hy-icon size="24" aria-label="自定义图标"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 21 12 12 21 3 12Z M8 12h8m-4-4v8"/></svg></hy-icon>
-      </div>
-      <div class="icon-catalog-tools">
-        <hy-input id="icon-filter" aria-label="搜索图标" placeholder="按图标名称搜索…" allow-clear></hy-input>
-        <output id="icon-count" aria-live="polite"></output>
-      </div>
-      <ul class="icon-catalog" id="icon-catalog" role="list" aria-label="内置图标" tabindex="0"></ul>
-      <details class="code"><summary>查看用法 <span>HTML + JavaScript</span></summary><pre><code>&lt;script type="module"&gt;
-  import { defineIconComponents } from '@haiyue/ui/icon';
-  defineIconComponents();
-&lt;/script&gt;
-&lt;hy-icon name="search" size="20" aria-label="搜索"&gt;&lt;/hy-icon&gt;
-&lt;hy-icon name="loading" spin aria-label="加载中"&gt;&lt;/hy-icon&gt;
-&lt;hy-button label="上传"&gt;
-  &lt;hy-icon slot="icon" name="upload"&gt;&lt;/hy-icon&gt;
-&lt;/hy-button&gt;
-&lt;hy-icon size="24" aria-label="自定义图标"&gt;
-  &lt;svg viewBox="0 0 24 24" fill="none" stroke="currentColor"&gt;
-    &lt;path d="M12 3 21 12 12 21 3 12Z" /&gt;
-  &lt;/svg&gt;
-&lt;/hy-icon&gt;</code></pre></details>
-      <div class="parameter-strip"><code>name</code><code>size</code><code>color</code><code>spin</code><code>rotate</code><code>aria-label</code><code>--hy-icon-size</code><code>--hy-icon-color</code><code>--hy-icon-spin-duration</code></div>
     </section>
 
     <section class="component-section" id="button-group" data-title="Button Group">
@@ -451,9 +420,9 @@ notice.removed = false; // 恢复标记，count 保持原值</code></pre></detai
       <div class="demo-card two-column">
         <div class="preview centered button-group-stage">
           <hy-button-group id="button-group-live" aria-label="Editor history actions" animated animation-duration="160">
-            <hy-button label="Undo" icon="↶"></hy-button>
-            <hy-button label="Redo" icon="↷"></hy-button>
-            <hy-button label="History" icon="⌄" icon-position="end"></hy-button>
+            <hy-button label="Undo"><hy-icon slot="icon" name="undo"></hy-icon></hy-button>
+            <hy-button label="Redo"><hy-icon slot="icon" name="redo"></hy-icon></hy-button>
+            <hy-button label="History" icon-position="end"><hy-icon slot="icon" name="chevron-down"></hy-icon></hy-button>
           </hy-button-group>
         </div>
         <div class="controls stacked">
@@ -464,16 +433,16 @@ notice.removed = false; // 恢复标记，count 保持原值</code></pre></detai
         </div>
       </div>
       <details class="code"><summary>查看用法 <span>HTML</span></summary><pre><code>&lt;hy-button-group aria-label="History actions" animated animation-duration="200"&gt;
-  &lt;hy-button label="Undo" icon="↶"&gt;&lt;/hy-button&gt;
-  &lt;hy-button label="Redo" icon="↷"&gt;&lt;/hy-button&gt;
-  &lt;hy-button label="History" icon="⌄" icon-position="end"&gt;&lt;/hy-button&gt;
+  &lt;hy-button label="Undo"&gt;&lt;hy-icon slot="icon" name="undo"&gt;&lt;/hy-icon&gt;&lt;/hy-button&gt;
+  &lt;hy-button label="Redo"&gt;&lt;hy-icon slot="icon" name="redo"&gt;&lt;/hy-icon&gt;&lt;/hy-button&gt;
+  &lt;hy-button label="History" icon-position="end"&gt;&lt;hy-icon slot="icon" name="chevron-down"&gt;&lt;/hy-icon&gt;&lt;/hy-button&gt;
 &lt;/hy-button-group&gt;</code></pre></details>
       <div class="parameter-strip"><code>orientation</code><code>animated</code><code>animation-duration</code><code>aria-label</code><code>group</code></div>
     </section>
 
     <section class="component-section" id="card" data-title="Card">
       <div class="section-heading"><div><h2>Card</h2><code>&lt;hy-card&gt;</code></div><p>组合标题、封面、正文和页脚；加载占位保留正文状态。</p></div>
-      <div class="demo-card two-column presentation-demo"><div class="preview presentation-stage"><hy-card id="card-live" heading="月光计划" hoverable><a slot="extra" href="#descriptions">详情 ↗</a><div slot="cover" class="low-card-cover" aria-hidden="true">∿</div><p>把灵感整理成下一份作品。</p><div class="low-card-owner"><hy-avatar text="林" size="small" alt="林设计师"></hy-avatar><span>Lin · Design studio</span></div><hy-button slot="footer" id="card-collect">收藏计划</hy-button></hy-card></div>
+      <div class="demo-card two-column presentation-demo"><div class="preview presentation-stage"><hy-card id="card-live" heading="月光计划" hoverable><a slot="extra" href="#descriptions">详情 <hy-icon name="arrow-up-right"></hy-icon></a><div slot="cover" class="low-card-cover" aria-hidden="true"><hy-icon name="image"></hy-icon></div><p>把灵感整理成下一份作品。</p><div class="low-card-owner"><hy-avatar text="林" size="small" alt="林设计师"></hy-avatar><span>Lin · Design studio</span></div><hy-button slot="footer" id="card-collect">收藏计划</hy-button></hy-card></div>
       <div class="controls stacked"><label>heading<input id="card-heading" value="月光计划" /></label><label>size<select id="card-size"><option>default</option><option>small</option></select></label><div class="toggle-row"><label class="toggle"><input id="card-bordered" type="checkbox" checked /><span></span>bordered</label><label class="toggle"><input id="card-hoverable" type="checkbox" checked /><span></span>hoverable</label><label class="toggle"><input id="card-loading" type="checkbox" /><span></span>loading</label></div><output id="card-event">点击收藏体验页脚操作</output></div></div>
       <details class="code"><summary>查看卡片用法 <span>HTML</span></summary><pre><code>&lt;hy-card heading="项目" hoverable&gt;
   &lt;a slot="extra" href="#descriptions"&gt;详情&lt;/a&gt;
@@ -642,6 +611,38 @@ form.addEventListener('form-submit', event =&gt; {
       </div>
     </section>
 
+    <section class="component-section" id="icon" data-title="Icon">
+      <div class="section-heading"><div><h2>Icon</h2><code>&lt;hy-icon&gt;</code></div><p>内置线性 SVG 图标，随文字颜色和字号变化。可在按钮中使用，也可以传入自定义 SVG。</p></div>
+      <div class="preview icon-examples">
+        <hy-button label="上传"><hy-icon slot="icon" name="upload"></hy-icon></hy-button>
+        <hy-icon name="success" size="24" color="var(--hy-success-color, var(--accent))" aria-label="保存成功"></hy-icon>
+        <hy-icon name="loading" size="24" spin aria-label="正在加载"></hy-icon>
+        <hy-icon name="arrow-up" size="24" rotate="45" aria-label="右上方"></hy-icon>
+        <hy-icon name="fullscreen" size="24" aria-label="全屏"></hy-icon>
+        <hy-icon size="24" aria-label="自定义图标"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 21 12 12 21 3 12Z M8 12h8m-4-4v8"/></svg></hy-icon>
+      </div>
+      <div class="icon-catalog-tools">
+        <hy-input id="icon-filter" aria-label="搜索图标" placeholder="按图标名称搜索…" allow-clear></hy-input>
+        <output id="icon-count" aria-live="polite"></output>
+      </div>
+      <ul class="icon-catalog" id="icon-catalog" role="list" aria-label="内置图标" tabindex="0"></ul>
+      <details class="code"><summary>查看用法 <span>HTML + JavaScript</span></summary><pre><code>&lt;script type="module"&gt;
+  import { defineIconComponents } from '@haiyue/ui/icon';
+  defineIconComponents();
+&lt;/script&gt;
+&lt;hy-icon name="search" size="20" aria-label="搜索"&gt;&lt;/hy-icon&gt;
+&lt;hy-icon name="loading" spin aria-label="加载中"&gt;&lt;/hy-icon&gt;
+&lt;hy-button label="上传"&gt;
+  &lt;hy-icon slot="icon" name="upload"&gt;&lt;/hy-icon&gt;
+&lt;/hy-button&gt;
+&lt;hy-icon size="24" aria-label="自定义图标"&gt;
+  &lt;svg viewBox="0 0 24 24" fill="none" stroke="currentColor"&gt;
+    &lt;path d="M12 3 21 12 12 21 3 12Z" /&gt;
+  &lt;/svg&gt;
+&lt;/hy-icon&gt;</code></pre></details>
+      <div class="parameter-strip"><code>name</code><code>size</code><code>color</code><code>spin</code><code>rotate</code><code>aria-label</code><code>--hy-icon-size</code><code>--hy-icon-color</code><code>--hy-icon-spin-duration</code></div>
+    </section>
+
     <section class="component-section" id="image" data-title="Image">
       <div class="section-heading"><div><h2>Image</h2><code>&lt;hy-image&gt;</code></div><p>图片加载、占位和失败回退，支持响应式图片与点击放大预览。</p></div>
       <div class="demo-card two-column"><div class="preview form-preview"><hy-image id="image-live" alt="海面与月亮" width="240" height="240"></hy-image><p>原图 640 × 400，显示区域 240 × 240</p></div>
@@ -674,7 +675,7 @@ preview.addEventListener('preview-change', event =&gt; console.log(event.detail.
       <div class="demo-card two-column">
         <div class="preview form-preview">
           <label class="field-label">Project name<hy-input id="input-text" type="text" value="Ocean scene" prefix="scene://" suffix=".hy" placeholder="Untitled project" allow-clear></hy-input></label>
-          <label class="field-label">Search assets<hy-input id="input-search" type="search" prefix="⌕" placeholder="Search textures…" search-label="Search assets" allow-clear></hy-input></label>
+          <label class="field-label">Search assets<hy-input id="input-search" type="search" placeholder="Search textures…" search-label="Search assets" allow-clear><hy-icon slot="prefix" name="search"></hy-icon></hy-input></label>
           <label class="field-label">Exposure<hy-input id="input-number" type="number" value="1" min="0" max="4" step="0.1"></hy-input></label>
           <label class="field-label">Accent<hy-input id="input-color" type="color" value="#68a8ff"></hy-input></label>
         </div>
@@ -686,7 +687,9 @@ preview.addEventListener('preview-change', event =&gt; console.log(event.detail.
           <output id="input-event">修改后触发 value-change；搜索框回车或点击按钮触发 search</output>
         </div>
       </div>
-      <details class="code"><summary>查看搜索框用法 <span>HTML + JavaScript</span></summary><pre><code>&lt;hy-input type="search" prefix="⌕" suffix="assets" placeholder="Search…" allow-clear&gt;&lt;/hy-input&gt;
+      <details class="code"><summary>查看搜索框用法 <span>HTML + JavaScript</span></summary><pre><code>&lt;hy-input type="search" suffix="assets" placeholder="Search…" allow-clear&gt;
+  &lt;hy-icon slot="prefix" name="search"&gt;&lt;/hy-icon&gt;
+&lt;/hy-input&gt;
 
 &lt;hy-input placeholder="Amount"&gt;
   &lt;span slot="prefix"&gt;¥&lt;/span&gt;
@@ -755,7 +758,7 @@ mentions.addEventListener('mention-select', event =&gt; console.log(event.detail
       <div class="section-heading"><div><h2>QR Code</h2><code>&lt;hy-qr-code&gt;</code></div><p>生成可扫描的二维码，支持中央图片或自定义 icon 插槽，以及尺寸、颜色和留白配置。</p></div>
       <div class="demo-card two-column qr-code-card">
         <div class="preview centered qr-code-stage">
-          <hy-qr-code id="qr-code-live" value="https://haiyuestudio.github.io/UI/" size="220" aria-label="打开 Haiyue UI 组件示例"><svg slot="icon" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="8" fill="#554cc6"/><path d="M10 10v20m20-20v20M10 20h20" fill="none" stroke="#fff" stroke-width="4"/></svg></hy-qr-code>
+          <hy-qr-code id="qr-code-live" value="https://haiyuestudio.github.io/UI/" size="220" aria-label="打开 Haiyue UI 组件示例"><hy-icon slot="icon" size="100cqi" color="var(--accent-strong)" name="grid"></hy-icon></hy-qr-code>
         </div>
         <div class="controls stacked">
           <label>value<input id="qr-code-value" value="https://haiyuestudio.github.io/UI/" /></label>
@@ -778,10 +781,7 @@ defineQRCodeComponents();
 &lt;/hy-qr-code&gt;
 
 &lt;hy-qr-code value="https://example.com"&gt;
-  &lt;svg slot="icon" viewBox="0 0 40 40"&gt;
-    &lt;rect width="40" height="40" rx="8" fill="#554cc6" /&gt;
-    &lt;path d="M10 10v20m20-20v20M10 20h20" stroke="white" stroke-width="4" /&gt;
-  &lt;/svg&gt;
+  &lt;hy-icon slot="icon" size="24" name="grid"&gt;&lt;/hy-icon&gt;
 &lt;/hy-qr-code&gt;</code></pre></details>
       <div class="parameter-strip"><code>value</code><code>size</code><code>color</code><code>background-color</code><code>margin</code><code>error-correction-level</code><code>icon</code><code>slot="icon"</code><code>icon-size</code><code>icon-margin</code><code>status</code><code>qr-render</code><code>qr-error</code><code>qr-icon-error</code></div>
     </section>
@@ -888,10 +888,10 @@ switchControl.addEventListener('checked-change', event =&gt; console.log(event.d
       <div class="section-heading"><div><h2>Tag</h2><code>&lt;hy-tag&gt;</code></div><p>用于分类、筛选和状态标记；支持语义色、自定义颜色、icon、关闭与可选择状态。</p></div>
       <div class="demo-card two-column">
         <div class="preview tag-stage">
-          <hy-tag id="tag-live" variant="primary" label="Featured" icon="✦" value="featured" closable></hy-tag>
+          <hy-tag id="tag-live" variant="primary" label="Featured" value="featured" closable><hy-icon slot="icon" name="star"></hy-icon></hy-tag>
           <div class="tag-examples" aria-label="Tag variants">
             <hy-tag variant="default">Default</hy-tag>
-            <hy-tag variant="success" icon="✓">Synced</hy-tag>
+            <hy-tag variant="success"><hy-icon slot="icon" name="check"></hy-icon>Synced</hy-tag>
             <hy-tag variant="warning">Review</hy-tag>
             <hy-tag variant="error">Failed</hy-tag>
             <hy-tag color="#a78bfa">Custom</hy-tag>
@@ -902,11 +902,11 @@ switchControl.addEventListener('checked-change', event =&gt; console.log(event.d
           <label>variant<select id="tag-variant"><option>default</option><option selected>primary</option><option>success</option><option>warning</option><option>error</option></select></label>
           <label>size<select id="tag-size"><option>small</option><option selected>medium</option><option>large</option></select></label>
           <div class="toggle-row"><label class="toggle"><input id="tag-closable" type="checkbox" checked /><span></span>closable</label><label class="toggle"><input id="tag-checkable" type="checkbox" /><span></span>checkable</label><label class="toggle"><input id="tag-checked" type="checkbox" /><span></span>checked</label></div>
-          <hy-button id="tag-reset" label="Restore tag" icon="↺"></hy-button>
+          <hy-button id="tag-reset" label="Restore tag"><hy-icon slot="icon" name="refresh"></hy-icon></hy-button>
           <output id="tag-event">点击关闭或启用 checkable 后选择标签</output>
         </div>
       </div>
-      <details class="code"><summary>查看用法 <span>HTML</span></summary><pre><code>&lt;hy-tag variant="success" icon="✓" closable&gt;Synced&lt;/hy-tag&gt;
+      <details class="code"><summary>查看用法 <span>HTML</span></summary><pre><code>&lt;hy-tag variant="success" closable&gt;&lt;hy-icon slot="icon" name="check"&gt;&lt;/hy-icon&gt;Synced&lt;/hy-tag&gt;
 &lt;hy-tag variant="primary" checkable checked value="featured"&gt;Featured&lt;/hy-tag&gt;
 &lt;hy-tag color="#a78bfa" size="large"&gt;Custom&lt;/hy-tag&gt;</code></pre></details>
       <div class="parameter-strip"><code>variant</code><code>color</code><code>size</code><code>label</code><code>icon</code><code>closable</code><code>checkable</code><code>checked</code><code>disabled</code><code>tag-close</code><code>checked-change</code></div>
@@ -921,7 +921,7 @@ switchControl.addEventListener('checked-change', event =&gt; console.log(event.d
             <hy-typography lines="2" copyable editable>这是一个可以编辑和复制的文本示例。调整窗口宽度、展开隐藏内容，或点击编辑后修改文本。内容会保存在当前示例状态中。</hy-typography>
             <p>向下滚动时，回顶按钮会出现。它只控制当前示例容器。</p><p>资源条目与审核说明</p><p>操作记录与备注</p><p>已到示例末尾</p>
           </div>
-          <hy-float-button-group inline><hy-float-button id="comparison-guide" inline label="启动分步引导">?</hy-float-button><hy-backtop inline target="#comparison-scroll" visibility-height="16" label="回到示例顶部"></hy-backtop></hy-float-button-group>
+          <hy-float-button-group inline><hy-float-button id="comparison-guide" inline label="启动分步引导"><hy-icon name="help"></hy-icon></hy-float-button><hy-backtop inline target="#comparison-scroll" visibility-height="16" label="回到示例顶部"><hy-icon name="arrow-up"></hy-icon></hy-backtop></hy-float-button-group>
           <hy-tour id="comparison-tour" show-step-markers></hy-tour>
         </article>
       </div>
@@ -1087,9 +1087,9 @@ breadcrumb.separator = '›';</code></pre></details>
       <div class="demo-card two-column carousel-card">
         <div class="preview carousel-stage">
           <hy-carousel id="carousel-live" aria-label="精选项目轮播">
-            <article class="carousel-panel"><small>01 / EXPLORATION</small><div aria-hidden="true">◒</div><h3>Moon garden</h3><p>光与形状，构成一段安静的旅程。</p></article>
-            <article class="carousel-panel"><small>02 / COMPOSITION</small><div aria-hidden="true">✳</div><h3>Night bloom</h3><p>向下一幅风景轻轻滑动。</p></article>
-            <article class="carousel-panel"><small>03 / INSPIRATION</small><div aria-hidden="true">◇</div><h3>Quiet orbit</h3><p>让灵感沿着自己的轨道流动。</p></article>
+            <article class="carousel-panel"><small>01 / EXPLORATION</small><div aria-hidden="true"><hy-icon name="globe"></hy-icon></div><h3>Moon garden</h3><p>光与形状，构成一段安静的旅程。</p></article>
+            <article class="carousel-panel"><small>02 / COMPOSITION</small><div aria-hidden="true"><hy-icon name="star"></hy-icon></div><h3>Night bloom</h3><p>向下一幅风景轻轻滑动。</p></article>
+            <article class="carousel-panel"><small>03 / INSPIRATION</small><div aria-hidden="true"><hy-icon name="location"></hy-icon></div><h3>Quiet orbit</h3><p>让灵感沿着自己的轨道流动。</p></article>
           </hy-carousel>
         </div>
         <div class="controls stacked">
@@ -1219,7 +1219,7 @@ collapse.animationDuration = 250; // milliseconds, 0 = instant</code></pre></det
 
     <section class="component-section" id="context-menu" data-title="Context Menu">
       <div class="section-heading"><div><span class="index">18</span><h2>Context Menu</h2><code>&lt;hy-context-menu&gt;</code></div><p>在指定视口坐标打开；支持鼠标、方向键、Enter、Escape 和焦点管理。</p></div>
-      <div class="demo-card two-column overflow-visible"><div class="preview context-target" id="context-target"><div><span>◇</span><b>Player.controller</b><small>在此区域右键，或点击下方按钮</small></div><hy-button id="context-open" class="native-trigger" label="Open menu"></hy-button><hy-context-menu id="context-live"></hy-context-menu></div><div class="controls stacked"><p class="control-note"><code>openAt(x, y)</code> 会自动约束菜单在可视区域内。</p><output id="context-event">等待打开菜单</output></div></div>
+      <div class="demo-card two-column overflow-visible"><div class="preview context-target" id="context-target"><div><span><hy-icon name="code"></hy-icon></span><b>Player.controller</b><small>在此区域右键，或点击下方按钮</small></div><hy-button id="context-open" class="native-trigger" label="Open menu"></hy-button><hy-context-menu id="context-live"></hy-context-menu></div><div class="controls stacked"><p class="control-note"><code>openAt(x, y)</code> 会自动约束菜单在可视区域内。</p><output id="context-event">等待打开菜单</output></div></div>
     </section>
 
     <section class="component-section" id="countdown" data-title="Countdown">
@@ -1331,8 +1331,12 @@ collapse.animationDuration = 250; // milliseconds, 0 = instant</code></pre></det
       <div class="section-heading"><div><h2>Menu</h2><code>&lt;hy-menu&gt;</code></div><p>侧栏和横向导航，支持多级子菜单、分组、禁用、多选、方向键与文字定位。</p></div>
       <div class="demo-card two-column overflow-visible"><div class="preview form-preview"><hy-menu id="menu-live" aria-label="工作区导航"></hy-menu></div>
       <div class="controls stacked"><label>mode<select id="menu-mode"><option>inline</option><option>vertical</option><option>horizontal</option></select></label><div class="toggle-row"><label class="toggle"><input id="menu-collapsed" type="checkbox" /><span></span>collapsed</label><label class="toggle"><input id="menu-multiple" type="checkbox" /><span></span>multiple</label><label class="toggle"><input id="menu-disabled" type="checkbox" /><span></span>disabled</label></div><output id="menu-event">选择菜单项后显示 key 和 selectedKeys</output></div></div>
-      <details class="code"><summary>查看菜单用法 <span>JavaScript</span></summary><pre><code>menu.items = [
-  { key: 'home', label: '首页', icon: '⌂' },
+      <details class="code"><summary>查看菜单用法 <span>JavaScript</span></summary><pre><code>import { defineIconComponents } from '@haiyue/ui/icon';
+
+defineIconComponents();
+menu.renderIcon = ({ icon }) =&gt; icon ? Object.assign(document.createElement('hy-icon'), { name: icon }) : null;
+menu.items = [
+  { key: 'home', label: '首页', icon: 'home' },
   { key: 'assets', label: '资源', children: [{ key: 'scenes', label: '场景' }] },
 ];
 menu.selectedKeys = ['home'];
@@ -1349,7 +1353,7 @@ menu.addEventListener('menu-select', event =&gt; console.log(event.detail));</co
       <div class="section-heading"><div><h2>Modal</h2><code>&lt;hy-modal&gt;</code></div><p>带默认确认/取消操作的模态窗口，支持异步确认、关闭策略、插槽与焦点恢复。</p></div>
       <div class="demo-card two-column modal-card">
         <div class="preview centered modal-stage">
-          <div class="modal-intro"><span aria-hidden="true">↗</span><h3>A focused moment.</h3><p>编辑项目信息，确认后继续。试试异步提交，观察加载状态。</p><hy-button id="modal-open" label="Open modal" icon="↗"></hy-button></div>
+          <div class="modal-intro"><hy-icon name="external-link"></hy-icon><h3>A focused moment.</h3><p>编辑项目信息，确认后继续。试试异步提交，观察加载状态。</p><hy-button id="modal-open" label="Open modal"><hy-icon slot="icon" name="external-link"></hy-icon></hy-button></div>
           <hy-modal id="modal-live" heading="Publish project" ok-text="Publish" cancel-text="Cancel">
             <div class="modal-form"><p>为即将发布的项目确认一个名称。</p><label>Project name<input value="Moon garden" aria-label="Project name" /></label><label>Description<textarea rows="3" aria-label="Project description">A quiet place for ideas to grow.</textarea></label></div>
           </hy-modal>
@@ -1527,14 +1531,17 @@ progress.status = 'success';</code></pre></details>
         </div>
       </div>
       <details class="code"><summary>查看用法 <span>JavaScript</span></summary><pre><code>import { defineSegmentedComponents } from '@haiyue/ui/segmented';
+import { defineIconComponents } from '@haiyue/ui/icon';
 
 defineSegmentedComponents();
+defineIconComponents();
+segmented.renderIcon = ({ icon }) =&gt; icon ? Object.assign(document.createElement('hy-icon'), { name: icon }) : null;
 segmented.options = [
-  { label: 'Preview', value: 'preview', icon: '◉' },
-  { label: 'Code', value: 'code', icon: '&lt;/&gt;' },
+  { label: 'Preview', value: 'preview', icon: 'eye' },
+  { label: 'Code', value: 'code', icon: 'code' },
   { label: 'Deploy', value: 'deploy', disabled: true }
 ];</code></pre></details>
-      <div class="parameter-strip"><code>options</code><code>value</code><code>size</code><code>block</code><code>disabled</code><code>select()</code><code>value-change</code></div>
+      <div class="parameter-strip"><code>options</code><code>renderIcon</code><code>value</code><code>size</code><code>block</code><code>disabled</code><code>select()</code><code>value-change</code></div>
     </section>
 
     <section class="component-section" id="skeleton" data-title="Skeleton">
@@ -1542,7 +1549,7 @@ segmented.options = [
       <div class="demo-card two-column">
         <div class="preview skeleton-stage">
           <hy-skeleton id="skeleton-live" loading="true" active avatar rows="4" title-width="42%" aria-label="Loading scene summary">
-            <article class="skeleton-content"><span class="panel-icon">◇</span><div><b>Moon Temple</b><p>8 objects · 3 lights · Ready to edit</p></div></article>
+            <article class="skeleton-content"><span class="panel-icon"><hy-icon name="grid"></hy-icon></span><div><b>Moon Temple</b><p>8 objects · 3 lights · Ready to edit</p></div></article>
           </hy-skeleton>
         </div>
         <div class="controls stacked">
@@ -1594,7 +1601,7 @@ steps.items = [
     <section class="component-section" id="tabs" data-title="Tabs">
       <div class="section-heading"><div><span class="index">29</span><h2>Tabs</h2><code>&lt;hy-tabs&gt;</code></div><p>键盘可访问的选项卡列表，面板通过与 value 同名的 slot 关联。</p></div>
       <div class="demo-card">
-        <div class="preview flush"><hy-tabs id="tabs-live" value="scene"><div class="tab-panel" slot="scene"><span class="panel-icon">◇</span><div><b>Scene</b><p>3 objects · 2 lights · 1 camera</p></div></div><div class="tab-panel" slot="assets"><span class="panel-icon">▦</span><div><b>Assets</b><p>Browse models, materials and textures.</p></div></div><div class="tab-panel" slot="settings"><span class="panel-icon">⌁</span><div><b>Settings</b><p>Project-level render and runtime options.</p></div></div></hy-tabs></div>
+        <div class="preview flush"><hy-tabs id="tabs-live" value="scene"><div class="tab-panel" slot="scene"><span class="panel-icon"><hy-icon name="grid"></hy-icon></span><div><b>Scene</b><p>3 objects · 2 lights · 1 camera</p></div></div><div class="tab-panel" slot="assets"><span class="panel-icon"><hy-icon name="folder"></hy-icon></span><div><b>Assets</b><p>Browse models, materials and textures.</p></div></div><div class="tab-panel" slot="settings"><span class="panel-icon"><hy-icon name="settings"></hy-icon></span><div><b>Settings</b><p>Project-level render and runtime options.</p></div></div></hy-tabs></div>
         <div class="controls inline-controls"><span>当前值</span><output id="tabs-event">scene</output></div>
       </div>
       <div class="capability-example">
@@ -1681,7 +1688,7 @@ timeline.items = [
     <section class="component-section" id="toast" data-title="Toast">
       <div class="section-heading"><div><h2>Toast</h2><code>&lt;hy-toast&gt;</code></div><p>用于简短、瞬时的操作反馈；支持五种状态、三个位置、自动关闭、数量上限和持久 loading。</p></div>
       <div class="demo-card two-column">
-        <div class="preview centered toast-actions"><hy-button id="toast-show" label="Show toast"></hy-button><hy-button id="toast-stack" label="Stack messages" icon="≡"></hy-button><hy-button id="toast-clear" label="Clear all" icon="×"></hy-button></div>
+        <div class="preview centered toast-actions"><hy-button id="toast-show" label="Show toast"></hy-button><hy-button id="toast-stack" label="Stack messages"><hy-icon slot="icon" name="list"></hy-icon></hy-button><hy-button id="toast-clear" label="Clear all"><hy-icon slot="icon" name="close"></hy-icon></hy-button></div>
         <div class="controls stacked">
           <label>type<select id="toast-type"><option>success</option><option selected>info</option><option>warning</option><option>error</option><option>loading</option></select></label>
           <label>placement<select id="toast-placement"><option selected>top</option><option>center</option><option>bottom</option></select></label>
@@ -1703,7 +1710,7 @@ toast.clear();</code></pre></details>
     <section class="component-section" id="tooltip" data-title="Tooltip">
       <div class="section-heading"><div><span class="index">33</span><h2>Tooltip</h2><code>&lt;hy-tooltip&gt;</code></div><p>悬停或聚焦时展示辅助文本，支持 12 个方位、延迟和箭头控制。</p></div>
       <div class="demo-card two-column overflow-visible">
-        <div class="preview centered tooltip-stage overflow-visible"><hy-tooltip id="tooltip-live" label="Frame selected object" placement="top" delay="120" arrow><hy-button class="icon-trigger" icon-only aria-label="Frame selected object">⌗</hy-button></hy-tooltip></div>
+        <div class="preview centered tooltip-stage overflow-visible"><hy-tooltip id="tooltip-live" label="Frame selected object" placement="top" delay="120" arrow><hy-button class="icon-trigger" icon-only aria-label="Frame selected object"><hy-icon slot="icon" name="fullscreen"></hy-icon></hy-button></hy-tooltip></div>
         <div class="controls stacked"><label>placement<select id="tooltip-placement"><option>top</option><option>topLeft</option><option>topRight</option><option>bottom</option><option>bottomLeft</option><option>bottomRight</option><option>left</option><option>leftTop</option><option>leftBottom</option><option>right</option><option>rightTop</option><option>rightBottom</option></select></label><label>delay <span id="tooltip-delay-value">120 ms</span><input id="tooltip-delay" type="range" min="0" max="800" step="40" value="120" /></label><div class="toggle-row"><label class="toggle"><input id="tooltip-arrow" type="checkbox" checked /><span></span>arrow</label><label class="toggle"><input id="tooltip-disabled" type="checkbox" /><span></span>disabled</label></div></div>
       </div>
     </section>
@@ -1858,7 +1865,7 @@ hy-virtual-mouse {
       <div class="demo-card two-column">
         <div class="preview watermark-stage">
           <hy-watermark id="watermark-live" content="HAIYUE&#10;PREVIEW" rotate="-22" gap-x="80" gap-y="64" opacity="0.18" aria-label="Preview watermark">
-            <article class="watermark-content"><span class="panel-icon">◇</span><div><b>Moon Temple</b><p>Scene preview · Internal build</p><hy-button class="native-trigger secondary" label="Interactive action"></hy-button></div></article>
+            <article class="watermark-content"><span class="panel-icon"><hy-icon name="grid"></hy-icon></span><div><b>Moon Temple</b><p>Scene preview · Internal build</p><hy-button class="native-trigger secondary" label="Interactive action"></hy-button></div></article>
           </hy-watermark>
         </div>
         <div class="controls stacked">
@@ -1914,7 +1921,7 @@ dropzone.addEventListener('data-drop', event =&gt; {
           <div class="draggable-grid" aria-hidden="true"></div>
           <hy-draggable id="draggable-live" x="24" y="24" bounds="parent" grid="8" handle="[data-drag-handle]" aria-label="可拖拽检查器">
             <article class="draggable-panel">
-              <header data-drag-handle><span>⋮⋮</span><b>Inspector</b><output id="draggable-position">24, 24</output></header>
+              <header data-drag-handle><span><hy-icon name="grip"></hy-icon></span><b>Inspector</b><output id="draggable-position">24, 24</output></header>
               <p>拖动标题栏移动；按钮和表单控件默认不会触发拖拽。</p>
               <button type="button" data-no-drag>Focusable action</button>
             </article>
@@ -2041,11 +2048,11 @@ panel.addEventListener('drag-move', event =&gt; console.log(event.detail));</cod
         <div class="preview masonry-stage">
           <hy-masonry id="masonry-live" min-column-width="140" gap="12" aria-label="灵感卡片瀑布流">
             <article class="masonry-tile"><span>01 · Design</span><h3>Moon garden</h3><p>用柔和的层次勾勒月下花园。</p></article>
-            <article class="masonry-tile"><span>02 · Material</span><div class="masonry-art" aria-hidden="true">◒</div><h3>Soft geometry</h3><p>光、形状与留白。</p></article>
+            <article class="masonry-tile"><span>02 · Material</span><div class="masonry-art" aria-hidden="true"><hy-icon name="globe"></hy-icon></div><h3>Soft geometry</h3><p>光、形状与留白。</p></article>
             <article class="masonry-tile"><span>03 · Notes</span><h3>Small discoveries</h3><p>把日常发现留在这里。不同长度的内容，自然形成错落的节奏。</p></article>
-            <article class="masonry-tile"><span>04 · Color</span><div class="masonry-art short" aria-hidden="true">✳</div><h3>Night bloom</h3></article>
+            <article class="masonry-tile"><span>04 · Color</span><div class="masonry-art short" aria-hidden="true"><hy-icon name="star"></hy-icon></div><h3>Night bloom</h3></article>
             <article class="masonry-tile"><span>05 · Motion</span><h3>Quiet orbit</h3><p>让每一个想法，找到自己的位置。</p></article>
-            <article class="masonry-tile"><span>06 · Collection</span><div class="masonry-art" aria-hidden="true">◇</div><h3>Field studies</h3></article>
+            <article class="masonry-tile"><span>06 · Collection</span><div class="masonry-art" aria-hidden="true"><hy-icon name="location"></hy-icon></div><h3>Field studies</h3></article>
           </hy-masonry>
         </div>
         <div class="controls stacked">
@@ -2169,12 +2176,12 @@ sortable.move(0, 1);</code></pre></details>
     <section class="component-section" id="split" data-title="Split">
       <div class="section-heading"><div><span class="index">42</span><h2>Split</h2><code>&lt;hy-split&gt;</code></div><p>可拖拽、可键盘调整的双面板布局。支持禁用调整，并通过 CSS parts、主题参数和 handle 插槽自定义分隔条。</p></div>
       <div class="demo-card">
-        <div class="preview split-stage"><hy-split id="split-live" direction="horizontal" ratio="0.34" min-first="100" min-second="140" bar-size="6"><div class="split-pane pane-a" slot="first"><span>01</span><b>Hierarchy</b><small>First pane</small></div><span id="split-custom-handle" class="split-grip" slot="handle" hidden>⋮</span><div class="split-pane pane-b" slot="second"><span>02</span><b>Viewport</b><small>Second pane</small></div></hy-split></div>
+        <div class="preview split-stage"><hy-split id="split-live" direction="horizontal" ratio="0.34" min-first="100" min-second="140" bar-size="6"><div class="split-pane pane-a" slot="first"><span>01</span><b>Hierarchy</b><small>First pane</small></div><hy-icon id="split-custom-handle" slot="handle" size="16" hidden name="more-vertical"></hy-icon><div class="split-pane pane-b" slot="second"><span>02</span><b>Viewport</b><small>Second pane</small></div></hy-split></div>
         <div class="controls split-controls"><label>direction<select id="split-direction"><option>horizontal</option><option>vertical</option></select></label><label>ratio <span id="split-ratio-value">0.34</span><input id="split-ratio" type="range" min="0" max="1" step="0.01" value="0.34" /></label><label>bar-size <span id="split-bar-value">6 px</span><input id="split-bar" type="range" min="1" max="18" value="6" /></label><label>拖拽条样式<select id="split-bar-style"><option value="default">默认</option><option value="rounded">圆角 · tokens</option><option value="grip">手柄 · parts / slot</option></select></label><label class="toggle"><input id="split-disabled" type="checkbox" /><span></span>disabled</label><output id="split-event">拖动分隔条或使用方向键</output></div>
       </div>
       <details class="code"><summary>查看禁用与自定义拖拽条 <span>HTML + CSS</span></summary><pre><code>&lt;hy-split id="layout" bar-size="12" disabled&gt;
   &lt;section slot="first"&gt;左侧面板&lt;/section&gt;
-  &lt;span slot="handle"&gt;⋮&lt;/span&gt;
+  &lt;hy-icon slot="handle" name="more-vertical"&gt;&lt;/hy-icon&gt;
   &lt;section slot="second"&gt;右侧面板&lt;/section&gt;
 &lt;/hy-split&gt;
 &lt;style&gt;
@@ -2341,18 +2348,18 @@ panel.addEventListener('window-rect-change', ({ detail }) =&gt; console.log(deta
         <div class="prototype-toolbar">
           <label>模板<select id="prototype-template"><option value="admin">企业中台</option><option value="studio">编辑器工作台</option><option value="campaign">宣传页</option><option value="social">移动社交</option></select></label>
           <div class="prototype-modes" role="group" aria-label="画布模式">
-            <button type="button" data-prototype-mode="edit" aria-pressed="true">编辑</button>
-            <button type="button" data-prototype-mode="preview" aria-pressed="false">预览</button>
+            <hy-tooltip label="编辑" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" data-prototype-mode="edit" aria-label="编辑" aria-pressed="true"><hy-icon name="edit"></hy-icon></button></hy-tooltip>
+            <hy-tooltip label="预览" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" data-prototype-mode="preview" aria-label="预览" aria-pressed="false"><hy-icon name="eye"></hy-icon></button></hy-tooltip>
           </div>
-          <button type="button" id="prototype-fullscreen" aria-pressed="false">全屏</button>
-          <button type="button" id="prototype-export">导出 HTML</button>
+          <hy-tooltip label="全屏" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-fullscreen" aria-label="全屏" aria-pressed="false"><hy-icon name="fullscreen"></hy-icon></button></hy-tooltip>
+          <hy-tooltip class="prototype-export-tip" label="导出 HTML" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-export" aria-label="导出 HTML"><hy-icon name="download"></hy-icon></button></hy-tooltip>
         </div>
         <div class="prototype-tools" id="prototype-add-tools">
           <hy-dropdown id="prototype-add" placement="bottom-start">
-            <button type="button" slot="trigger" aria-haspopup="menu" aria-expanded="false">添加组件 <span aria-hidden="true">▾</span></button>
+            <hy-tooltip slot="trigger" label="添加组件" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" aria-label="添加组件" aria-haspopup="menu" aria-expanded="false"><hy-icon name="plus"></hy-icon></button></hy-tooltip>
           </hy-dropdown>
-          <button type="button" id="prototype-undo" disabled>撤销</button>
-          <button type="button" id="prototype-redo" disabled>重做</button>
+          <hy-tooltip label="撤销" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-undo" aria-label="撤销" disabled><hy-icon name="undo"></hy-icon></button></hy-tooltip>
+          <hy-tooltip label="重做" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-redo" aria-label="重做" disabled><hy-icon name="redo"></hy-icon></button></hy-tooltip>
           <details class="prototype-shortcuts">
             <summary>快捷键</summary>
             <p><kbd>Del</kbd> 删除 · <kbd>↑ ↓ ← →</kbd> 移动（<kbd>Shift</kbd> 加速） · <kbd>Esc</kbd> 取消选中 · <kbd>F</kbd> 全屏</p>
@@ -2365,7 +2372,7 @@ panel.addEventListener('window-rect-change', ({ detail }) =&gt; console.log(deta
             <label>板块<select id="prototype-selection"></select></label>
             <label>标题<input id="prototype-title" type="text" maxlength="80" /></label>
             <label>正文<input id="prototype-text" type="text" maxlength="250" /></label>
-            <button type="button" id="prototype-remove">删除板块</button>
+            <hy-tooltip label="删除板块" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-remove" aria-label="删除板块"><hy-icon name="trash"></hy-icon></button></hy-tooltip>
           </div>
           <div class="prototype-inspector-geometry">
             <label>X<input id="prototype-x" type="number" min="0" /></label>
@@ -2380,7 +2387,7 @@ panel.addEventListener('window-rect-change', ({ detail }) =&gt; console.log(deta
         <output id="prototype-status" aria-live="polite"></output>
       </div>
     </section>
-    <footer class="page-footer"><span>Haiyue UI</span><p>Dependency-free interface primitives for creative tools.</p><a href="#content">回到顶部 ↑</a></footer>
+    <footer class="page-footer"><span>Haiyue UI</span><p>Dependency-free interface primitives for creative tools.</p><a href="#content">回到顶部 <hy-icon name="arrow-up"></hy-icon></a></footer>
   </main>
   </hy-split>
 
@@ -2401,7 +2408,7 @@ panel.addEventListener('window-rect-change', ({ detail }) =&gt; console.log(deta
     </div>
   </hy-modal>
 
-  <div class="command" id="command" hidden><div class="command-backdrop"></div><div class="command-panel" role="dialog" aria-modal="true" aria-label="快速跳转"><hy-input id="command-input" prefix="⌕" placeholder="输入组件名称…" autocomplete="off" aria-label="快速查找组件" allow-clear></hy-input><div id="command-results"></div><small><kbd>↑↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Close</small></div></div>
+  <div class="command" id="command" hidden><div class="command-backdrop"></div><div class="command-panel" role="dialog" aria-modal="true" aria-label="快速跳转"><hy-input id="command-input" placeholder="输入组件名称…" autocomplete="off" aria-label="快速查找组件" allow-clear><hy-icon slot="prefix" name="search"></hy-icon></hy-input><div id="command-results"></div><small><kbd>↑↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Close</small></div></div>
 
   <script type="module" src="./examples.js"></script>
 </body>

@@ -4,6 +4,7 @@ import { HYAnchoredPopup } from './internal/anchored-popup.js';
 import { parsePopupPlacements, readPopupOffset, type HYFloatingPlacement } from './internal/popup-position.js';
 export type HYMenuMode = 'inline' | 'vertical' | 'horizontal';
 export interface HYMenuItem { key: string; label?: string; icon?: string; href?: string; disabled?: boolean; type?: 'item' | 'group' | 'divider'; children?: HYMenuItem[]; }
+export type HYMenuIconRenderer = (item: Readonly<HYMenuItem>) => Node | null | undefined;
 export interface HYMenuSelectDetail { key: string; item: HYMenuItem; selectedKeys: string[]; }
 export interface HYMenuOpenChangeDetail { openKeys: string[]; }
 let menuId = 0;
@@ -13,6 +14,7 @@ export class HYMenu extends HTMLElement {
   private readonly _menu = document.createElement('ul');
   private readonly _id = `hy-menu-${++menuId}`;
   private _items: HYMenuItem[] = [];
+  private _renderIcon: HYMenuIconRenderer | null = null;
   private _entries = new Map<string, MenuEntry>();
   private _popups: HYAnchoredPopup[] = [];
   private _pendingPopups: HYAnchoredPopup[] = [];
@@ -54,6 +56,8 @@ export class HYMenu extends HTMLElement {
   attributeChangedCallback(name: string, previous: string | null, next: string | null): void { if (previous === next) return; if (['items', 'mode', 'collapsed', 'disabled', 'submenu-trigger'].includes(name)) this._clearHoverTimers(); if (name === 'items') { let items: unknown = []; try { items = JSON.parse(next ?? '[]'); } catch { /* Empty invalid input. */ } this._items = normalizeMenu(items); } this._render(); }
   get items(): HYMenuItem[] { return this._items.map(cloneMenuItem); }
   set items(value: HYMenuItem[]) { this._clearHoverTimers(); this._items = normalizeMenu(value); this._render(); }
+  get renderIcon(): HYMenuIconRenderer | null { return this._renderIcon; }
+  set renderIcon(value: HYMenuIconRenderer | null) { this._renderIcon = typeof value === 'function' ? value : null; this._render(); }
   get mode(): HYMenuMode { const value = this.getAttribute('mode'); return value === 'vertical' || value === 'horizontal' ? value : 'inline'; }
   set mode(value: HYMenuMode) { this.setAttribute('mode', value); }
   get collapsed(): boolean { return this.hasAttribute('collapsed'); }
@@ -99,7 +103,9 @@ export class HYMenu extends HTMLElement {
       const button = href ? document.createElement('a') : document.createElement('button'); if (button instanceof HTMLAnchorElement) button.href = href!; else { button.type = 'button'; button.disabled = isDisabled; }
       button.className = 'item'; button.part.add('item'); button.dataset.key = item.key; button.id = `${this._id}-${this._entries.size}`; button.setAttribute('role', this.multiple && !hasChildren ? 'menuitemcheckbox' : 'menuitem'); button.setAttribute('aria-disabled', String(isDisabled)); button.setAttribute('aria-label', item.label ?? item.key); button.tabIndex = -1;
       const selected = this.selectedKeys.includes(item.key); button.classList.toggle('selected', selected); if (this.multiple && !hasChildren) button.setAttribute('aria-checked', String(selected)); else if (selected) button.setAttribute('aria-current', 'page');
-      const icon = document.createElement('span'); icon.className = 'icon'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = item.icon ?? (this.collapsed && parent === null ? (item.label ?? item.key).slice(0, 1) : ''); icon.hidden = !icon.textContent;
+      const icon = document.createElement('span'); icon.className = 'icon'; icon.setAttribute('aria-hidden', 'true');
+      const glyph = this._renderIcon?.(item) ?? item.icon ?? (this.collapsed && parent === null ? (item.label ?? item.key).slice(0, 1) : '');
+      if (glyph) icon.append(glyph); else icon.hidden = true;
       const label = document.createElement('span'); label.className = 'label'; label.textContent = item.label ?? item.key; button.append(icon, label); li.append(button);
       this._entries.set(item.key, { item, parent, disabled: isDisabled, button, list });
       if (hasChildren) {

@@ -400,6 +400,7 @@ export type {
   HYTourPlacement,
   HYTourStep,
   HYTourIndicatorsRenderer,
+  HYTourMarkerRenderer,
   HYTourButtonRenderer,
   HYTourTarget,
 } from './tour.js';
@@ -488,6 +489,7 @@ export type {
   HYTabChangeDetail,
   HYTabCloseDetail,
   HYTabOption,
+  HYTabIconRenderer,
 } from './tabs.js';
 export type {
   HYContextMenuItem,
@@ -582,7 +584,7 @@ export type { HYAlertCloseDetail, HYAlertType } from './alert.js';
 export { defineAnchorComponents, HYAnchor } from './anchor.js';
 export type { HYAnchorChangeDetail, HYAnchorClickDetail, HYAnchorDirection, HYAnchorItem } from './anchor.js';
 export { defineSegmentedComponents, HYSegmented } from './segmented.js';
-export type { HYSegmentedChangeDetail, HYSegmentedOption, HYSegmentedOptionInput, HYSegmentedSize } from './segmented.js';
+export type { HYSegmentedChangeDetail, HYSegmentedIconRenderer, HYSegmentedOption, HYSegmentedOptionInput, HYSegmentedSize } from './segmented.js';
 export { defineMentionsComponents, HYMentions } from './mentions.js';
 export type { HYMentionsOption, HYMentionsChangeDetail, HYMentionsSearchDetail, HYMentionsSelectDetail, HYMentionsPlacement, HYMentionsFilter } from './mentions.js';
 
@@ -608,7 +610,7 @@ export type { HYUploadStatus, HYUploadChangeReason, HYUploadRejectReason, HYUplo
 export { HYAutoComplete, defineAutoCompleteComponents } from './auto-complete.js';
 export type { HYAutoCompleteOption, HYAutoCompleteChangeDetail, HYAutoCompleteSelectDetail, HYAutoCompleteFilter } from './auto-complete.js';
 export { HYMenu, defineMenuComponents } from './menu.js';
-export type { HYMenuItem, HYMenuMode, HYMenuSelectDetail, HYMenuOpenChangeDetail } from './menu.js';
+export type { HYMenuIconRenderer, HYMenuItem, HYMenuMode, HYMenuSelectDetail, HYMenuOpenChangeDetail } from './menu.js';
 export { HYPagination, definePaginationComponents } from './pagination.js';
 export type { HYPaginationChangeDetail, HYPaginationRegion } from './pagination.js';
 export { HYTreeSelect, defineTreeSelectComponents } from './tree-select.js';

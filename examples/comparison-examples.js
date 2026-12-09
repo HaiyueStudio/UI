@@ -1,3 +1,5 @@
+import { exampleIcon } from './example-icons.js';
+
 export function initializeComparisonExamples(imageScenes) {
   const byId = id => document.getElementById(id);
   const table = byId('comparison-table');
@@ -40,7 +42,7 @@ export function initializeComparisonExamples(imageScenes) {
   const tree = byId('comparison-tree');
   tree.data = [{ id: 'workspace', label: '项目', expanded: true, children: [{ id: 'images', label: '图片' }, { id: 'notes', label: '笔记' }] }];
   tree.renderTitle = ({ node, selected }) => `${node.label}${selected ? ' · 当前' : ''}`;
-  tree.renderIcon = ({ hasChildren }) => hasChildren ? '▣' : '▪';
+  tree.renderIcon = ({ hasChildren }) => exampleIcon(hasChildren ? 'folder' : 'file');
   byId('comparison-tree-expand').addEventListener('click', () => tree.expandAll());
   byId('comparison-tree-collapse').addEventListener('click', () => tree.collapseAll());
 
@@ -77,7 +79,9 @@ export function initializeComparisonExamples(imageScenes) {
   byId('comparison-modal-open').addEventListener('click', () => byId('comparison-modal').showModal());
   byId('comparison-tooltip').addEventListener('open-change', event => { event.currentTarget.open = event.detail.open; });
   byId('comparison-dropdown').items = [{ value: 'pin', label: '置顶（保留菜单）', keepOpen: true }, { value: 'details', label: '查看详情' }];
-  byId('comparison-menu').items = [{ key: 'assets', label: '资源', icon: '▣', children: [{ key: 'image', label: '图像' }, { key: 'sound', label: '音频' }] }];
+  const menu = byId('comparison-menu');
+  menu.renderIcon = ({ icon }) => exampleIcon(icon);
+  menu.items = [{ key: 'assets', label: '资源', icon: 'folder', children: [{ key: 'image', label: '图像', icon: 'image' }, { key: 'sound', label: '音频', icon: 'volume' }] }];
   const date = byId('comparison-date');
   date.renderCell = ({ text, date, outside }) => {
     const label = document.createElement('span');
@@ -101,7 +105,9 @@ export function initializeComparisonExamples(imageScenes) {
   const preview = byId('comparison-preview');
   preview.images = imageScenes;
   byId('comparison-preview-open').addEventListener('click', () => preview.show(0));
-  byId('comparison-tabs').options = [{ value: 'detail', label: '详情', icon: '▤' }, { value: 'logs', label: '日志', disabled: true, icon: '◷' }];
+  const tabs = byId('comparison-tabs');
+  tabs.renderIcon = ({ icon }) => exampleIcon(icon);
+  tabs.options = [{ value: 'detail', label: '详情', icon: 'file-text' }, { value: 'logs', label: '日志', disabled: true, icon: 'clock' }];
   byId('comparison-descriptions').items = [
     { key: 'status', label: '状态', value: '待审核', rowSpan: 2, valueStyle: { 'font-weight': '700' } },
     { label: '负责人', value: '小林' }, { label: '范围', value: '项目素材' }, { label: '备注', value: '次日跟进', span: 'filled' },
@@ -118,7 +124,8 @@ export function initializeComparisonExamples(imageScenes) {
   byId('comparison-badge').formatCount = value => Intl.NumberFormat('zh-CN', { notation: 'compact' }).format(value);
   byId('comparison-transfer').options = resources.slice(0, 13);
   const tour = byId('comparison-tour');
-  tour.steps = [{ target: '#comparison-scroll', title: '可编辑文本', description: '编辑或复制示例文字。', marker: '文' }, { target: '#comparison-guide', title: '悬浮操作', description: '回顶按钮只控制指定容器。', marker: '↑' }];
+  tour.markerRenderer = ({ marker }) => exampleIcon(marker);
+  tour.steps = [{ target: '#comparison-scroll', title: '可编辑文本', description: '编辑或复制示例文字。', marker: 'file-text' }, { target: '#comparison-guide', title: '悬浮操作', description: '回顶按钮只控制指定容器。', marker: 'arrow-up' }];
   tour.indicatorsRenderer = (index, count) => `步骤 ${index + 1} / ${count}`;
   tour.buttonRenderer = (_action, label) => label === 'Finish' ? '完成' : label === 'Next' ? '继续' : '返回';
   byId('comparison-guide').addEventListener('action', () => tour.start());

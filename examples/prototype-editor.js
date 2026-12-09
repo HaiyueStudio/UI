@@ -318,7 +318,9 @@ export function initializePrototypeEditor(root) {
     const grip = document.createElement('button');
     grip.type = 'button';
     grip.setAttribute('data-prototype-grip', '');
-    grip.textContent = '⠿';
+    const icon = document.createElement('hy-icon');
+    icon.name = 'grip';
+    grip.append(icon);
     const content = createPrototypeBlock(block, renderData(), true);
     const isContainer = content.classList.contains('prototype-container');
     content.inert = !isContainer;
@@ -612,7 +614,10 @@ export function initializePrototypeEditor(root) {
   function syncFullscreen() {
     const expanded = document.fullscreenElement === surface || surface.hasAttribute('data-fullscreen');
     fullscreen.setAttribute('aria-pressed', String(expanded));
-    fullscreen.textContent = expanded ? '退出全屏' : '全屏';
+    const label = expanded ? '退出全屏' : '全屏';
+    fullscreen.setAttribute('aria-label', label);
+    fullscreen.parentElement.label = label;
+    fullscreen.firstElementChild.name = expanded ? 'fullscreen-exit' : 'fullscreen';
   }
 
   async function toggleFullscreen() {

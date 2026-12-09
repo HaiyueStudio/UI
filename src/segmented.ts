@@ -8,6 +8,7 @@ export interface HYSegmentedOption {
 }
 
 export type HYSegmentedOptionInput = HYSegmentedOption | string | number;
+export type HYSegmentedIconRenderer = (option: HYSegmentedOption) => Node | null | undefined;
 
 export interface HYSegmentedChangeDetail {
   readonly value: string;
@@ -18,6 +19,7 @@ export interface HYSegmentedChangeDetail {
 export class HYSegmented extends HTMLElement {
   private readonly _group = document.createElement('div');
   private _options: HYSegmentedOption[] = [];
+  private _renderIcon: HYSegmentedIconRenderer | null = null;
   private _pendingFocus: string | null = null;
 
   static get observedAttributes(): string[] {
@@ -78,6 +80,8 @@ export class HYSegmented extends HTMLElement {
     this._normalizeValue();
     this._render();
   }
+  get renderIcon(): HYSegmentedIconRenderer | null { return this._renderIcon; }
+  set renderIcon(value: HYSegmentedIconRenderer | null) { this._renderIcon = typeof value === 'function' ? value : null; this._render(); }
   get value(): string { return this.getAttribute('value') ?? ''; }
   set value(value: string) { if (value) this.setAttribute('value', value); else this.removeAttribute('value'); }
   get size(): HYSegmentedSize {
@@ -147,8 +151,11 @@ export class HYSegmented extends HTMLElement {
       button.classList.toggle('selected', option.value === this.value);
       button.disabled = this.disabled || Boolean(option.disabled);
       button.tabIndex = !button.disabled && option.value === tabValue ? 0 : -1;
-      if (option.icon) {
-        const icon = document.createElement('span'); icon.className = 'icon'; icon.part.add('icon'); icon.textContent = option.icon; button.append(icon);
+      const glyph = this._renderIcon?.(option) ?? option.icon;
+      if (glyph) {
+        const icon = document.createElement('span'); icon.className = 'icon'; icon.part.add('icon');
+        if (typeof glyph !== 'string') icon.setAttribute('aria-hidden', 'true');
+        icon.append(glyph); button.append(icon);
       }
       const label = document.createElement('span'); label.className = 'label'; label.part.add('label'); label.textContent = option.label; button.append(label);
       button.addEventListener('click', () => this.select(option.value));

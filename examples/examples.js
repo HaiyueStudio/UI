@@ -9,6 +9,7 @@ import { initializeWorkflowControls } from './workflow-controls.js';
 import { initializeDragDropExamples } from './drag-drop-examples.js';
 import { initializeComparisonExamples } from './comparison-examples.js';
 import { initializePrototypeEditor } from './prototype-editor.js';
+import { exampleIcon } from './example-icons.js';
 
 defineHaiyueUI();
 initializeGalleryThemes();
@@ -333,7 +334,13 @@ command.querySelector('.command-backdrop').addEventListener('click', closeComman
 // Button.
 const buttonLive = byId('button-live');
 byId('button-label').addEventListener('input', event => { buttonLive.setAttribute('label', event.target.value); });
-byId('button-icon').addEventListener('input', event => { buttonLive.icon = event.target.value; });
+const buttonGlyph = buttonLive.querySelector('hy-icon');
+byId('button-icon').addEventListener('change', event => {
+  if (event.target.value) {
+    buttonGlyph.name = event.target.value;
+    if (!buttonGlyph.isConnected) buttonLive.append(buttonGlyph);
+  } else buttonGlyph.remove();
+});
 byId('button-icon-position').addEventListener('change', event => { buttonLive.iconPosition = event.target.value; });
 byId('button-variant').addEventListener('change', event => { buttonLive.variant = event.target.value; });
 byId('button-animated').addEventListener('change', event => { buttonLive.animated = event.target.checked; });
@@ -541,7 +548,8 @@ window.addEventListener('pagehide', () => window.clearTimeout(autoCompleteTimer)
 
 // Menu and standalone pagination.
 const menuLive = byId('menu-live');
-menuLive.items = [{ key: 'home', label: '首页', icon: '⌂' }, { key: 'assets', label: '资源', icon: '▦', children: [{ key: 'scenes', label: '场景' }, { key: 'textures', label: '纹理' }, { key: 'archive', label: '已归档', disabled: true }] }, { key: 'divider', type: 'divider' }, { key: 'settings', label: '设置', icon: '⚙' }];
+menuLive.renderIcon = ({ icon }) => exampleIcon(icon);
+menuLive.items = [{ key: 'home', label: '首页', icon: 'home' }, { key: 'assets', label: '资源', icon: 'grid', children: [{ key: 'scenes', label: '场景' }, { key: 'textures', label: '纹理' }, { key: 'archive', label: '已归档', disabled: true }] }, { key: 'divider', type: 'divider' }, { key: 'settings', label: '设置', icon: 'settings' }];
 menuLive.selectedKeys = ['home'];
 byId('menu-mode').addEventListener('change', event => { menuLive.mode = event.target.value; });
 for (const property of ['collapsed', 'multiple', 'disabled']) byId(`menu-${property}`).addEventListener('change', event => { menuLive[property] = event.target.checked; });
@@ -661,10 +669,11 @@ selectLive.addEventListener('value-change', event => {
 
 // Segmented.
 const segmentedLive = byId('segmented-live');
+segmentedLive.renderIcon = ({ icon }) => exampleIcon(icon);
 segmentedLive.options = [
-  { label: 'Preview', value: 'preview', icon: '◉' },
-  { label: 'Code', value: 'code', icon: '</>' },
-  { label: 'Compare', value: 'compare', icon: '◫' },
+  { label: 'Preview', value: 'preview', icon: 'eye' },
+  { label: 'Code', value: 'code', icon: 'code' },
+  { label: 'Compare', value: 'compare', icon: 'columns' },
   { label: 'Deploy', value: 'deploy', disabled: true },
 ];
 byId('segmented-size').addEventListener('change', event => { segmentedLive.size = event.target.value; });
@@ -742,10 +751,11 @@ byId('watermark-color').addEventListener('input', event => { watermarkLive.color
 
 // Timeline.
 const timelineLive = byId('timeline-live');
+timelineLive.renderDot = item => item.key === 'save' ? exampleIcon('check') : null;
 const timelineItems = [
   { key: 'open', label: '10:18', title: 'Scene opened', description: 'Moon Temple loaded from local project.', status: 'default' },
   { key: 'light', label: '10:21', title: 'Lighting updated', description: 'Moon key light intensity changed.', status: 'info' },
-  { key: 'save', label: '10:24', title: 'Scene saved', description: 'All local changes persisted.', status: 'success', dot: '✓' },
+  { key: 'save', label: '10:24', title: 'Scene saved', description: 'All local changes persisted.', status: 'success' },
   { key: 'build', label: '10:26', title: 'Build completed', description: 'Web target compiled in 1.8 seconds.', status: 'success' },
   { key: 'review', label: '10:27', title: 'Asset warning', description: 'One texture can be optimized.', status: 'warning', color: '#f2b84b' },
 ];
@@ -1130,7 +1140,7 @@ for (const name of ['resize-start', 'resize', 'resize-end']) {
 const splitLive = byId('split-live');
 const splitRatio = byId('split-ratio');
 byId('split-direction').addEventListener('change', event => {
-  splitLive.direction = event.target.value; byId('split-custom-handle').textContent = event.target.value === 'vertical' ? '⋯' : '⋮';
+  splitLive.direction = event.target.value; byId('split-custom-handle').name = event.target.value === 'vertical' ? 'more-horizontal' : 'more-vertical';
 });
 byId('split-disabled').addEventListener('change', event => { splitLive.disabled = event.target.checked; });
 byId('split-bar-style').addEventListener('change', event => {
@@ -1152,25 +1162,26 @@ splitLive.addEventListener('ratio-change', event => {
 
 // Tree.
 const treeLive = byId('tree-live');
+treeLive.renderIcon = ({ node }) => exampleIcon(node.icon);
 const initialTreeData = [
   {
-    id: 'scene', label: 'Scene', icon: '◇', expanded: true, children: [
-      { id: 'camera', label: 'Main Camera', icon: 'C' },
+    id: 'scene', label: 'Scene', icon: 'grid', expanded: true, children: [
+      { id: 'camera', label: 'Main Camera', icon: 'camera' },
       {
-        id: 'lights', label: 'Lights', icon: 'L', expanded: true, children: [
-          { id: 'sun', label: 'Sun', icon: 'D' },
-          { id: 'fill', label: 'Fill Light', icon: 'P' },
+        id: 'lights', label: 'Lights', icon: 'folder', expanded: true, children: [
+          { id: 'sun', label: 'Sun', icon: 'star' },
+          { id: 'fill', label: 'Fill Light', icon: 'eye' },
         ],
       },
       {
-        id: 'player', label: 'Player', icon: 'P', expanded: true, children: [
-          { id: 'mesh', label: 'Character Mesh', icon: 'M' },
-          { id: 'controller', label: 'Player Controller', icon: 'S' },
+        id: 'player', label: 'Player', icon: 'user', expanded: true, children: [
+          { id: 'mesh', label: 'Character Mesh', icon: 'grid' },
+          { id: 'controller', label: 'Player Controller', icon: 'settings' },
         ],
       },
     ],
   },
-  { id: 'environment', label: 'Environment', icon: 'E' },
+  { id: 'environment', label: 'Environment', icon: 'globe' },
 ];
 const resetTree = () => { treeLive.data = structuredClone(initialTreeData); treeLive.selectedIds = []; };
 resetTree();

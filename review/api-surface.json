@@ -2647,6 +2647,13 @@
         ]
       },
       {
+        "name": "HYMenuIconRenderer",
+        "kind": "type",
+        "target": [
+          "src/menu.ts:HYMenuIconRenderer"
+        ]
+      },
+      {
         "name": "HYMenuItem",
         "kind": "type",
         "target": [
@@ -3130,6 +3137,13 @@
         ]
       },
       {
+        "name": "HYSegmentedIconRenderer",
+        "kind": "type",
+        "target": [
+          "src/segmented.ts:HYSegmentedIconRenderer"
+        ]
+      },
+      {
         "name": "HYSegmentedOption",
         "kind": "type",
         "target": [
@@ -3456,6 +3470,13 @@
         "kind": "type",
         "target": [
           "src/tabs.ts:HYTabCloseDetail"
+        ]
+      },
+      {
+        "name": "HYTabIconRenderer",
+        "kind": "type",
+        "target": [
+          "src/tabs.ts:HYTabIconRenderer"
         ]
       },
       {
@@ -3932,6 +3953,13 @@
         "kind": "type",
         "target": [
           "src/tour.ts:HYTourIndicatorsRenderer"
+        ]
+      },
+      {
+        "name": "HYTourMarkerRenderer",
+        "kind": "type",
+        "target": [
+          "src/tour.ts:HYTourMarkerRenderer"
         ]
       },
       {
@@ -6339,6 +6367,13 @@
         ]
       },
       {
+        "name": "HYMenuIconRenderer",
+        "kind": "type",
+        "target": [
+          "src/menu.ts:HYMenuIconRenderer"
+        ]
+      },
+      {
         "name": "HYMenuItem",
         "kind": "type",
         "target": [
@@ -7777,6 +7812,13 @@
         ]
       },
       {
+        "name": "HYSegmentedIconRenderer",
+        "kind": "type",
+        "target": [
+          "src/segmented.ts:HYSegmentedIconRenderer"
+        ]
+      },
+      {
         "name": "HYSegmentedOption",
         "kind": "type",
         "target": [
@@ -7992,6 +8034,13 @@
         ]
       },
       {
+        "name": "HYTabIconRenderer",
+        "kind": "type",
+        "target": [
+          "src/tabs.ts:HYTabIconRenderer"
+        ]
+      },
+      {
         "name": "HYTabOption",
         "kind": "type",
         "target": [
@@ -8091,6 +8140,13 @@
         "kind": "type",
         "target": [
           "src/tour.ts:HYTourIndicatorsRenderer"
+        ]
+      },
+      {
+        "name": "HYTourMarkerRenderer",
+        "kind": "type",
+        "target": [
+          "src/tour.ts:HYTourMarkerRenderer"
         ]
       },
       {
@@ -9480,7 +9536,7 @@
     "src/icon.ts:HY_ICON_NAMES": "cf0b5e742e12b23b025f2a9b41d22a56d692bb0422ef00c7ebe00b33300562e3",
     "src/icon.ts:HYIcon": "8c98b18a758065bc385ff682c2d2216a0febb61062bed93e292b96076b4c9fe4",
     "src/icon.ts:HYIconName": "2a58b0a852313297ca951198f72960e1a6daf18decdfa30ca77215f85ea4aafe",
-    "src/icon.ts:paths": "f70c4d73b58b343339269c2bc846d2c3e220cb6b03af2789dc86252873e6264c",
+    "src/icon.ts:paths": "f19c25b8681def2c0d08742775f5c44a461e6fc4cb46ccb187731de35517f76c",
     "src/icon.ts:sharedNames": "a3631f66dda4ffaf276986b86730aa83c7ac352a3611cfe6275882400edf5bdb",
     "src/image-preview.ts:defineImagePreviewComponents": "0bddeda27aa74933403e56850942009aae83eb2c1ad785d3ad7c7e8e63359e4f",
     "src/image-preview.ts:HYImagePreview": "fc310602cf58af497a8c5b7fbcefea5828b663bb807673866ed9409a73428f5f",
@@ -9605,7 +9661,8 @@
     "src/mentions.ts:HYMentionsSearchDetail": "9507675f42572635b7c6d24eb5ad0ec67a8c02e86dce7d4c34bbd8b5f088cfec",
     "src/mentions.ts:HYMentionsSelectDetail": "f016a92a6e751d06dfcf4c688c8de5f9109e35f8e0cfdd3ddd137e6a2db7ba4c",
     "src/menu.ts:defineMenuComponents": "e56593edbdd49539232e31119ce33b869bf6da92c73fa9188c6a9cdc9431c1a3",
-    "src/menu.ts:HYMenu": "c3fb0e640499ab366a541a754370a9864a38e0b339b4ae8c26e76bc975379f43",
+    "src/menu.ts:HYMenu": "6423c0ac7394921522b348033a7c1c43c6717ff9346ede20a16744ca78139554",
+    "src/menu.ts:HYMenuIconRenderer": "1ba6720d7b43cc29946a32bfebc381f64298791a5d65a760cbba93e7cd26ed24",
     "src/menu.ts:HYMenuItem": "6cddfde287b76acc96c4df7b12c1a08ee1e32931ce0307e23a4fddff63af0495",
     "src/menu.ts:HYMenuMode": "fbfc663def3241a4b720a3a7cd69eee037889d435ed6aabc5b91eb62766d776d",
     "src/menu.ts:HYMenuOpenChangeDetail": "146feab46572d8555ae3e5c362537ed5b66ebad5ca79236bdb4dff6030c52861",
@@ -9673,8 +9730,9 @@
     "src/scrollbar.ts:HYScrollbarLoadResult": "505905eebe7d11b5bc9e2d68c519e958579f52f61ba9cdd54559bc116b468e25",
     "src/scrollbar.ts:HYScrollbarPosition": "9bb9009ca7663b2aa47f829efb749c6f355bc939b42256a3326122dcd097b466",
     "src/segmented.ts:defineSegmentedComponents": "c3db90e562d7595e22cda9fabfa71882a0d129f6ef8f54261da8a1edb8d3592f",
-    "src/segmented.ts:HYSegmented": "f33e1921818a31167f41a3bba373c68288e7a6666f07c4f4b55544f9a0fd3bcb",
+    "src/segmented.ts:HYSegmented": "67177f3a69955ac84c3ea94d937a943146c1d99c4969043efad482b88afc031a",
     "src/segmented.ts:HYSegmentedChangeDetail": "5c1f8ecec20e4d8935a0afa2eeff043fa8d58008d65b06e6f6000b16d9798532",
+    "src/segmented.ts:HYSegmentedIconRenderer": "1ecfe77ee190e532dac8280cbdaad72f5dfeb64a29af06c18c3c3bc3c2421a1b",
     "src/segmented.ts:HYSegmentedOption": "0194aaf54dc10a65e27fc0182372c41e9edea8bc4a01036c7596880bc22514e7",
     "src/segmented.ts:HYSegmentedOptionInput": "c31259239266b60f741cf5e226f119ee9cac9b97efeac6aa4d0efaa4d77a6920",
     "src/segmented.ts:HYSegmentedSize": "34d35e09b7acd9041d7d7ae4abfa9aaf6d3aadd125271bd2b796623f8d04224c",
@@ -9765,8 +9823,9 @@
     "src/tabs.ts:defineTabsComponents": "a2f50ec9859359d3c661555f558d4e0ee15e634e7476cea9c95bc3b5907646f3",
     "src/tabs.ts:HYTabChangeDetail": "503bb7efb5d5365d7c3273ae6baa0e28a115ad7910b1a8a4b2b9a4ac9e98e8b0",
     "src/tabs.ts:HYTabCloseDetail": "c13684203c4020df96835de3131f10d30f9a939fa550f168876af34f253f319d",
+    "src/tabs.ts:HYTabIconRenderer": "238f32f710f01902d1f8201483e4aee4617cbed09f7a7859c4331ed6b0cd036e",
     "src/tabs.ts:HYTabOption": "48335c8090082e202e74fa055000ae0c43209db5c80b818e4be14c53f139c880",
-    "src/tabs.ts:HYTabs": "60f3e4a8bca7a5e8f1b8818675d38e0473704b364b861df80a59a656fa858260",
+    "src/tabs.ts:HYTabs": "cef08490176bbe66bb26affdb066e37f483d3b699325a40ece53fc865611eb2d",
     "src/tag.ts:defineTagComponents": "989802cde9fd1ba41f1c74932d2e72e6759b5d625e9713e3b81d39948bdd665b",
     "src/tag.ts:HYTag": "8295fe79ca824193ae36acc9556b0c79d20ac30d16ab0d6c6c2d762a8f3ecec1",
     "src/tag.ts:HYTagCheckedChangeDetail": "c92d74ba0c148bc5b79976bc9d31f2998d7389a80ee822f9b00c133e98dd1f45",
@@ -9795,13 +9854,14 @@
     "src/tooltip.ts:HYTooltipPlacement": "38981d89cd0b465176ab320dea981c014b18e54b7015b773f8039e623aa004df",
     "src/tooltip.ts:HYTooltipTrigger": "723781589607519e3a94d49e8ffdf12d6797baeb58e5fb51096d625b39fc697c",
     "src/tour.ts:defineTourComponents": "a24441c4f1cb4d68316f834ef3f3c8880dd3547056bb75b4ab5c7c76abdccdb3",
-    "src/tour.ts:HYTour": "9d572a58e32ea08b90ed6e1b12e6d3d4dedd0dafe6914accb0b2feaef3ae0ccc",
+    "src/tour.ts:HYTour": "420add34781ebfe6d7941d166c789b32b0844ebb82807544f7c128df605de94d",
     "src/tour.ts:HYTourButtonRenderer": "72272085d645ec31221bc36e7ee8e0cfddc356d518932582f4379be381b40638",
     "src/tour.ts:HYTourChangeDetail": "faff3d1ffb321ed47f8a1ac46c0daaf3ebd613ec294f3be1264f6e171baff020",
     "src/tour.ts:HYTourCloseDetail": "a274517f7f5b80de2529d5b27be6a7c02ca2f9f3286f139e5feaf6817482bcc9",
     "src/tour.ts:HYTourCloseReason": "9316ceed68340be6e7ca4b0ebd57439f11dc26f9aea19cc56321addfae8f99f1",
     "src/tour.ts:HYTourFinishDetail": "2e3acc1507637d34cea1e1525565fe07c23caf50ed3ea4790509094691e081f5",
     "src/tour.ts:HYTourIndicatorsRenderer": "4e2aca567a8f77d1a7c918a9dfbf88609c0634538c1c932af2f81f09ff306b62",
+    "src/tour.ts:HYTourMarkerRenderer": "09ecb19187a21420f6ca922acc066f763feb75689c0b553ee2b9bab37405fd86",
     "src/tour.ts:HYTourOpenChangeDetail": "d3fb0cb2225d5480a5a2713c574f05dd15434dbb8dac47de89aa55408fef0609",
     "src/tour.ts:HYTourPlacement": "88b23e6f9e0d7899a215242fa49f78c61a0be6882b5b3521b1b2926e9ec72453",
     "src/tour.ts:HYTourStep": "4223aa08e2f7279a2a8459804519cb971dab7ad0063e8600aaa6bb438575823b",

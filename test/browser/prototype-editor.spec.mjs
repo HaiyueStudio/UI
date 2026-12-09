@@ -146,7 +146,8 @@ test('prototype fullscreen keeps editor controls usable and restores its draft',
   const surface = editor.locator('.prototype-editor');
   const fullscreen = editor.locator('#prototype-fullscreen');
   await fullscreen.click();
-  await expect(fullscreen).toHaveText('退出全屏');
+  await expect(fullscreen).toHaveAccessibleName('退出全屏');
+  await expect(fullscreen.locator('hy-icon')).toHaveAttribute('name', 'fullscreen-exit');
   const fillsViewport = () => surface.evaluate(element => {
     const box = element.getBoundingClientRect();
     return box.top <= 1 && box.left <= 1 && box.width >= innerWidth - 2 && box.height >= innerHeight - 2;
@@ -154,7 +155,8 @@ test('prototype fullscreen keeps editor controls usable and restores its draft',
   await expect.poll(fillsViewport).toBe(true);
   await addBlock(editor);
   await fullscreen.click();
-  await expect(fullscreen).toHaveText('全屏');
+  await expect(fullscreen).toHaveAccessibleName('全屏');
+  await expect(fullscreen.locator('hy-icon')).toHaveAttribute('name', 'fullscreen');
   await expect(editor.locator('.prototype-edit-frame')).toHaveCount(6);
 
   await surface.evaluate(element => { element.requestFullscreen = undefined; });
@@ -166,6 +168,27 @@ test('prototype fullscreen keeps editor controls usable and restores its draft',
   await page.keyboard.press('Escape');
   await expect(fullscreen).toHaveAttribute('aria-pressed', 'false');
   await expect(editor.locator('.prototype-edit-frame')).toHaveCount(6);
+});
+
+test('prototype toolbar icons keep accessible names and wait one second to show tooltips', async ({ page }) => {
+  const editor = await openEditor(page);
+  const fullscreen = editor.getByRole('button', { name: '全屏', exact: true });
+  const tip = editor.locator('hy-tooltip[label="全屏"]');
+  await expect(fullscreen.locator('hy-icon')).toBeVisible();
+  await expect(fullscreen).toHaveText('');
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await fullscreen.hover();
+  await page.clock.runFor(999);
+  await expect(tip).not.toHaveAttribute('open', '');
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(100);
+  await expect(tip).not.toHaveAttribute('open', '');
+  await fullscreen.hover();
+  await page.clock.runFor(1000);
+  await expect(tip.getByRole('tooltip')).toHaveText('全屏');
+  await page.mouse.move(0, 0);
+  await expect(tip.getByRole('tooltip')).toBeHidden();
 });
 
 test('prototype templates run real components and export an offline page', async ({ page, context }) => {
@@ -211,8 +234,8 @@ test('prototype templates run real components and export an offline page', async
 
 test('prototype containers accept nested blocks and keep their slots in offline exports', async ({ page, context }) => {
   test.setTimeout(90_000);
-  page.setDefaultTimeout(12_000);
   const editor = await openEditor(page);
+  page.setDefaultTimeout(12_000);
   const canvas = editor.locator('#prototype-viewport');
   const selection = editor.locator('#prototype-selection');
   const metrics = editor.locator('[data-block-id="3"]');

@@ -1,3 +1,5 @@
+export type HYTabIconRenderer = (option: Readonly<HYTabOption>) => Node | null | undefined;
+
 export interface HYTabOption {
   label: string;
   value: string;
@@ -24,6 +26,7 @@ export class HYTabs extends HTMLElement {
   beforeChange: ((next: string, previous: string, signal: AbortSignal) => boolean | void | Promise<boolean | void>) | null = null;
   private readonly _instanceId = `hy-tabs-${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
   private _options: HYTabOption[] = [];
+  private _renderIcon: HYTabIconRenderer | null = null;
   private _reflecting = false;
 
   static get observedAttributes(): string[] {
@@ -163,6 +166,12 @@ export class HYTabs extends HTMLElement {
     this._render();
   }
 
+  get renderIcon(): HYTabIconRenderer | null { return this._renderIcon; }
+  set renderIcon(value: HYTabIconRenderer | null) {
+    this._renderIcon = typeof value === 'function' ? value : null;
+    this._render();
+  }
+
   get value(): string {
     return this.getAttribute('value') ?? '';
   }
@@ -261,9 +270,10 @@ export class HYTabs extends HTMLElement {
       button.setAttribute('aria-controls', panel.id);
       button.tabIndex = option.value === focusValue && !option.disabled ? 0 : -1;
       button.textContent = option.label;
-      if (option.icon) {
+      const glyph = this._renderIcon?.(option) ?? option.icon;
+      if (glyph) {
         const icon = document.createElement('span'); icon.className = 'tab-icon'; icon.part.add('icon');
-        icon.setAttribute('aria-hidden', 'true'); icon.textContent = option.icon;
+        icon.setAttribute('aria-hidden', 'true'); icon.append(glyph);
         button.prepend(icon);
       }
       button.disabled = Boolean(option.disabled);

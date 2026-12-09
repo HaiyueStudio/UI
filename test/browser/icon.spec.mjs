@@ -28,7 +28,7 @@ test('Icon registers explicitly and renders every published SVG name', async ({ 
   expect(result).toMatchObject({ explicit: true, isolated: true, registered: true, catalog: true, blank: [] });
   expect(result.names).toEqual([...new Set(result.names)].sort());
   expect(result.names.length).toBeGreaterThanOrEqual(80);
-  expect(result.names).toEqual(expect.arrayContaining(['arrow-left', 'search', 'plus', 'success', 'folder', 'chart-bar']));
+  expect(result.names).toEqual(expect.arrayContaining(['arrow-left', 'search', 'plus', 'success', 'folder', 'chart-bar', 'fullscreen', 'fullscreen-exit']));
 });
 
 test('Icon styles and labels a glyph and switches between slotted and built-in SVGs', async ({ page }) => {
@@ -109,4 +109,29 @@ test('gallery displays searchable icons and an icon slotted into a Button', asyn
   await expect(demo.locator('#icon-count')).toHaveText('7 个图标');
   await query.fill('nomatch');
   await expect(demo.locator('#icon-count')).toHaveText('没有匹配的图标');
+});
+
+test('gallery uses SVG icons in slots and data-driven controls', async ({ page }) => {
+  await page.goto('/examples/#button');
+  const selector = page.locator('#button-icon');
+  const button = page.locator('#button-live');
+  await expect(button.locator('hy-icon[name="upload"]')).toBeAttached();
+  await selector.selectOption('cloud');
+  await expect(button.locator('hy-icon[name="cloud"]')).toBeAttached();
+  await selector.selectOption('');
+  await expect(button.locator('[part="icon"]')).toBeHidden();
+
+  await expect(page.locator('#tag-live hy-icon[name="star"]')).toBeAttached();
+  await expect(page.locator('#qr-code-live hy-icon[name="grid"]')).toBeVisible();
+  await expect(page.locator('#menu-live').getByRole('menuitem', { name: '首页' }).locator('hy-icon[name="home"]')).toBeAttached();
+  await expect(page.locator('#segmented-live').getByRole('radio', { name: 'Code' }).locator('hy-icon[name="code"]')).toBeAttached();
+  await expect(page.locator('#comparison-tabs').getByRole('tab', { name: '详情' }).locator('hy-icon[name="file-text"]')).toBeAttached();
+  await expect(page.locator('#tree-live hy-icon[name="camera"]')).toBeAttached();
+  await expect(page.locator('#timeline-live hy-icon[name="check"]')).toBeAttached();
+
+  await page.locator('#segmented-live').evaluate(element => {
+    element.renderIcon = null;
+    element.options = [{ label: 'Legacy', value: 'legacy', icon: '✓' }];
+  });
+  await expect(page.locator('#segmented-live [part="icon"]')).toHaveText('✓');
 });

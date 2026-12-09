@@ -71,8 +71,11 @@
 
   <script type="module">
     import { defineTreeComponents } from '../../dist/tree.js';
+    import { defineIconComponents } from '../../dist/icon.js';
+    import { exampleIcon } from '../example-icons.js';
 
     defineTreeComponents();
+    defineIconComponents();
 
     class SceneNodeView extends HTMLElement {
       set node(value) {
@@ -120,18 +123,18 @@
       {
         id: 'scene',
         label: 'Scene',
-        icon: '#',
+        icon: 'grid',
         expanded: true,
         children: [
-          { id: 'camera', label: 'Main Camera', icon: 'C' },
+          { id: 'camera', label: 'Main Camera', icon: 'camera' },
           {
             id: 'lights',
             label: 'Lights',
-            icon: 'L',
+            icon: 'folder',
             expanded: true,
             children: [
-              { id: 'sun', label: 'Directional Light', icon: 'D' },
-              { id: 'fill', label: 'Fill Light', icon: 'P' },
+              { id: 'sun', label: 'Directional Light', icon: 'star' },
+              { id: 'fill', label: 'Fill Light', icon: 'eye' },
             ],
           },
           {
@@ -140,16 +143,17 @@
             renderer: 'scene-node-view',
             kind: 'actor',
             children: [
-              { id: 'weapon', label: 'Weapon', icon: 'W' },
-              { id: 'shadow', label: 'Shadow', icon: 'S' },
+              { id: 'weapon', label: 'Weapon', icon: 'tag' },
+              { id: 'shadow', label: 'Shadow', icon: 'eye-off' },
             ],
           },
         ],
       },
-      { id: 'environment', label: 'Environment', icon: 'E' },
+      { id: 'environment', label: 'Environment', icon: 'globe' },
     ];
 
     const tree = document.getElementById('tree');
+    tree.renderIcon = ({ node }) => exampleIcon(node.icon);
     const log = document.getElementById('log');
     tree.data = structuredClone(initialData);
 
@@ -171,7 +175,7 @@
         {
           id: `runtime-${Date.now()}`,
           label: 'Runtime Added Node',
-          icon: '+',
+          icon: 'plus',
         },
       ];
       writeLog('JSON data replaced');
