@@ -18,8 +18,8 @@ export class HYSwitch extends HTMLElement {
     const style = document.createElement('style');
     style.textContent = `
       :host { display: inline-block; color: var(--hy-text-color, #d8e2f2); font: var(--hy-font-size-sm, 12px)/1.5 var(--hy-font-family, system-ui, sans-serif); }
-      label { display: inline-flex; align-items: center; gap: var(--hy-space-4, 8px); cursor: pointer; }
-      input { position: absolute; width: 1px; height: 1px; opacity: 0; clip-path: inset(50%); }
+      label { position: relative; display: inline-flex; align-items: center; gap: var(--hy-space-4, 8px); cursor: pointer; }
+      input { position: absolute; inset-inline-start: 0; inset-block-start: 50%; width: 1px; height: 1px; margin: 0; opacity: 0; clip-path: inset(50%); }
       .track { position: relative; display: inline-flex; align-items: center; box-sizing: border-box; min-width: 38px; height: 22px; padding: 0 7px 0 24px; border-radius: 999px; background: var(--hy-switch-off-bg, var(--hy-disabled-text-color, #65738a)); color: var(--hy-selected-text-color, #fff); transition: background 120ms; }
       .thumb { position: absolute; inset-inline-start: 3px; top: 3px; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; background: var(--hy-switch-thumb-color, var(--hy-selected-text-color, #fff)); transition: inset-inline-start 120ms; }
       .state { display: inline-flex; align-self: stretch; align-items: center; justify-content: center; font-size: 11px; line-height: 1; white-space: nowrap; }

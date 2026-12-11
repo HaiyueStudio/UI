@@ -21,12 +21,15 @@ initializeWorkflowControls();
 initializeDragDropExamples();
 
 const prototypeSection = document.getElementById('prototype-editor');
-const prototypeObserver = new IntersectionObserver(entries => {
-  if (!entries.some(entry => entry.isIntersecting)) return;
-  prototypeObserver.disconnect();
-  initializePrototypeEditor(prototypeSection);
-}, { rootMargin: '320px' });
-prototypeObserver.observe(prototypeSection);
+if (location.hash === '#prototype-editor') initializePrototypeEditor(prototypeSection);
+else {
+  const prototypeObserver = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    prototypeObserver.disconnect();
+    initializePrototypeEditor(prototypeSection);
+  }, { rootMargin: '320px' });
+  prototypeObserver.observe(prototypeSection);
+}
 
 const byId = id => document.getElementById(id);
 const iconCatalog = byId('icon-catalog');

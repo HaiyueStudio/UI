@@ -9,7 +9,7 @@
   --prototype-accent: #365eaf;
   --prototype-tint: #eaf0ff;
   --prototype-line: #d8e0ec;
-  --prototype-surface: #fff;
+  --prototype-surface: #ffffff;
   --prototype-canvas: #eef2f8;
   --hy-font-family: system-ui, "Microsoft YaHei", sans-serif;
   --hy-text-color: var(--prototype-ink);
@@ -87,7 +87,13 @@
   block-size: var(--block-height);
   margin: 0;
 }
+:is(.prototype-edit-frame, .prototype-layout-item)[data-fill] {
+  inline-size: 100%;
+  block-size: 100%;
+}
+.prototype-layout-item[data-fill] { inset: 0; }
 .prototype-block {
+  --block-background: initial;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -98,12 +104,19 @@
   padding: 10px 12px;
   overflow: auto;
   color: var(--prototype-ink);
-  background: var(--prototype-surface);
+  background: var(--block-background, var(--prototype-surface));
   border: 1px solid var(--prototype-line);
   border-radius: 8px;
 }
 .prototype-block.prototype-container { padding: 0; gap: 0; overflow: hidden; }
-.prototype-container > hy-card { block-size: 100%; --hy-card-bg-color: var(--prototype-surface); }
+.prototype-container > :is(hy-card, hy-tabs, hy-split) {
+  --hy-card-bg-color: var(--block-background, var(--prototype-surface));
+  --hy-panel-bg-color: var(--block-background, var(--prototype-surface));
+  --hy-split-bg-color: var(--block-background, var(--prototype-surface));
+}
+.prototype-container > hy-card { block-size: 100%; }
+.prototype-container[data-block-type="group"] > div { block-size: 100%; }
+.prototype-container[data-block-type="group"] { background: var(--block-background, transparent); border: 0; }
 .prototype-container > hy-card::part(card) {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -111,7 +124,20 @@
   border: 0;
 }
 .prototype-container > hy-card::part(header) { padding: var(--hy-space-4, 8px); }
-.prototype-container > hy-card::part(body) { padding: 0; min-inline-size: 0; min-block-size: 0; }
+.prototype-container > hy-card::part(body) { padding: var(--prototype-card-padding, 0px); min-inline-size: 0; min-block-size: 0; }
+.prototype-block:is([data-block-type="button"], [data-block-type="input"], [data-block-type="image"], [data-block-type="hotspot"]) {
+  padding: 0;
+  align-items: stretch;
+  justify-content: center;
+}
+.prototype-placed-image { inline-size: 100%; block-size: 100%; object-fit: contain; }
+.prototype-block[data-block-type="hotspot"] { background: var(--block-background, transparent); border-style: dashed; text-align: center; }
+.prototype-preview-board .prototype-block[data-block-type="hotspot"] { border-color: transparent; }
+.prototype-preview-board .prototype-block[data-block-type="hotspot"] hy-button { block-size: 100%; }
+.prototype-preview-board .prototype-block[data-block-type="hotspot"] hy-button::part(button) { inline-size: 100%; block-size: 100%; opacity: 0; }
+.prototype-preview-board .prototype-block[data-block-type="hotspot"] hy-button::part(button):focus-visible { opacity: 1; }
+.prototype-dialog { max-inline-size: min(90vw, 400px); padding: 16px; color: var(--prototype-ink); background: var(--prototype-surface); border: 1px solid var(--prototype-line); border-radius: 8px; }
+.prototype-dialog button { margin-block-start: 10px; }
 .prototype-container-region {
   position: relative;
   box-sizing: border-box;
@@ -243,10 +269,10 @@
 .prototype-block.prototype-social-navigation { flex-direction: row; align-items: center; justify-content: space-around; }
 .prototype-output .prototype-preview-board { inline-size: min(100%, var(--prototype-width)); }
 @media (max-width: 700px) {
-  .prototype-output .prototype-preview-board:not([data-prototype="social"]) { display: grid; gap: 8px; block-size: auto; padding: 8px; }
-  .prototype-output .prototype-preview-board:not([data-prototype="social"]) > .prototype-layout-item {
+  .prototype-output .prototype-preview-board:not([data-prototype="social"], :has(> [data-fill])) { display: grid; gap: 8px; block-size: auto; padding: 8px; }
+  .prototype-output .prototype-preview-board:not([data-prototype="social"], :has(> [data-fill])) > .prototype-layout-item {
     position: relative; inset: auto; inline-size: 100%; block-size: var(--block-height);
   }
   .prototype-output .prototype-preview-board [data-block-type="navigation"] { flex-flow: row wrap; align-content: start; }
-  .prototype-output .prototype-preview-board > .prototype-layout-item:has(> [data-block-type="navigation"]) { block-size: auto; }
+  .prototype-output .prototype-preview-board:not(:has(> [data-fill])) > .prototype-layout-item:has(> [data-block-type="navigation"]) { block-size: auto; }
 }

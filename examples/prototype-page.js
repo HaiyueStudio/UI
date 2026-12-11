@@ -40,6 +40,11 @@ export const prototypeComponents = {
   carousel: { title: '图片轮播', width: 480, height: 260, editableText: true }, masonry: { title: '作品瀑布流', width: 520, height: 320 },
   social: { title: '会话与动态', width: 340, height: 416 }, 'social-nav': { title: '移动导航', width: 340, height: 68 },
   text: { title: '文本板块', width: 284, height: 96, editableText: true },
+  button: { title: '按钮', width: 144, height: 48, editableText: true },
+  image: { title: '图片', width: 260, height: 180 },
+  input: { title: '输入框', width: 240, height: 60, editableText: true },
+  hotspot: { title: '交互热点', width: 144, height: 64 },
+  group: { title: '编组', width: 260, height: 180 },
 };
 
 const galleryPhotos = ['锈色座椅', '光影楼梯', '材质研究', '橄榄色角落'];
@@ -326,12 +331,32 @@ const renderers = {
   header: renderHeader, navigation: renderNavigation, metrics: renderMetrics, chart: renderChart, table: renderTable,
   layers: renderLayers, stage: renderStage, properties: renderProperties, carousel: renderCarousel, masonry: renderMasonry,
   social: renderSocial, 'social-nav': renderSocialNav, text: renderText,
+  button(content, item, project) {
+    content.append(button(item.text || item.title, () => project.activate?.(item)));
+  },
+  image(content, item) {
+    const image = node('img', 'prototype-placed-image');
+    image.alt = item.title;
+    if (item.source) { image.src = item.source; content.append(image); }
+    else content.append(node('span', '', item.title));
+  },
+  input(content, item) {
+    const input = node('hy-input');
+    input.placeholder = item.text;
+    input.setAttribute('aria-label', item.title);
+    content.append(input);
+  },
+  hotspot(content, item, project, editing) {
+    const target = editing ? node('span', '', item.title) : button(item.title, () => project.activate?.(item));
+    content.append(target);
+  },
 };
 
 const containerRegions = {
   split: [['first', '左栏'], ['second', '右栏']],
   card: [['body', '内容区']],
   tabs: [['first', '标签一'], ['second', '标签二']],
+  group: [['body', '编组内容']],
 };
 
 export function prototypeRegionLabel(item, region) {
@@ -339,9 +364,14 @@ export function prototypeRegionLabel(item, region) {
   return containerRegions[item.type]?.find(([key]) => key === region)?.[1];
 }
 
+export function setPrototypeBackground(content, color = '') {
+  content.style.setProperty('--block-background', color);
+}
+
 export function createPrototypeBlock(item, project, editing = false) {
   const content = node('div', 'prototype-block');
   content.dataset.blockType = item.type;
+  setPrototypeBackground(content, item.background);
   const regions = containerRegions[item.type];
   if (!regions) {
     renderers[item.type](content, item, project, editing);
@@ -349,7 +379,7 @@ export function createPrototypeBlock(item, project, editing = false) {
   }
 
   content.classList.add('prototype-container');
-  const component = node(`hy-${item.type}`);
+  const component = node(item.type === 'group' ? 'div' : `hy-${item.type}`);
   component.setAttribute('aria-label', item.title);
   if (item.type === 'split') {
     component.direction = item.direction ?? 'horizontal';
@@ -363,10 +393,11 @@ export function createPrototypeBlock(item, project, editing = false) {
     const region = node('div', 'prototype-container-region');
     region.dataset.prototypeRegion = key;
     region.dataset.regionLabel = prototypeRegionLabel(item, key);
-    if (item.type !== 'card') region.slot = key;
+    if (item.type !== 'card' && item.type !== 'group') region.slot = key;
     component.append(region);
   }
   content.append(component);
+  if (item.type === 'card' && item.padding !== undefined) content.style.setProperty('--prototype-card-padding', `${item.padding}px`);
   return content;
 }
 
@@ -394,6 +425,7 @@ export function renderPrototypePage(board, project) {
   const byParent = groupPrototypeBlocks([...project.blocks].sort((a, b) => a.y - b.y || a.x - b.x));
   function layout(item) {
     const container = node('section', 'prototype-layout-item');
+    container.toggleAttribute('data-fill', Boolean(item.fill));
     container.setAttribute('aria-label', item.title);
     container.style.setProperty('--block-x', item.parentId ? `${item.x}px` : `${item.x / project.width * 100}%`);
     container.style.setProperty('--block-y', `${item.y}px`);
@@ -401,11 +433,44 @@ export function renderPrototypePage(board, project) {
     container.style.setProperty('--block-height', `${item.height}px`);
     container.style.setProperty('--block-layer', layers.get(item.id));
     const content = createPrototypeBlock(item, project);
-    for (const child of byParent.get(item.id) ?? []) {
+    for (const child of (byParent.get(item.id) ?? []).filter(block => !block.hidden)) {
       content.firstElementChild.querySelector(`:scope > [data-prototype-region="${child.region}"]`).append(layout(child));
     }
     container.append(content);
     return container;
   }
-  board.replaceChildren(...(byParent.get(undefined) ?? []).map(layout));
+  board.replaceChildren(...(byParent.get(undefined) ?? []).filter(block => !block.hidden).map(layout));
+}
+
+export function renderPrototypeFlow(board, project, start = 'home', onNavigate) {
+  const pages = new Map([['home', project], ...(project.pages ?? []).map(page => [page.id, page])]);
+  const previous = [];
+  let active = pages.has(start) ? start : 'home';
+  let modal;
+  function show(id) {
+    modal?.close();
+    active = id;
+    renderPrototypePage(board, { ...pages.get(id), kind: project.kind, images: project.images, activate });
+    onNavigate?.(id);
+  }
+  function activate(block) {
+    if (block.action === 'page' && pages.has(block.target) && block.target !== active) {
+      previous.push(active);
+      show(block.target);
+    } else if (block.action === 'back' && previous.length) {
+      show(previous.pop());
+    } else if (block.action === 'dialog') {
+      modal?.remove();
+      modal = node('dialog', 'prototype-dialog');
+      modal.setAttribute('aria-label', block.title);
+      const close = node('button', '', '关闭');
+      close.type = 'button';
+      close.addEventListener('click', () => modal.close());
+      modal.append(node('h3', '', block.title), node('p', '', block.actionText), close);
+      modal.addEventListener('close', event => event.currentTarget.remove(), { once: true });
+      board.append(modal);
+      modal.showModal();
+    }
+  }
+  show(active);
 }

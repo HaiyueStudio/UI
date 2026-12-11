@@ -1,5 +1,5 @@
 import { isKeyboardControlEvent } from './keyboard.js';
-import { HYPointerDrag } from './pointer-drag.js';
+import { dragViewportGeometry, HYPointerDrag } from './pointer-drag.js';
 
 export type HYResizableHandle = 'move' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
 export type HYResizableBoundsMode = 'none' | 'parent' | 'viewport';
@@ -258,8 +258,9 @@ export class HYResizable extends HTMLElement {
   private _handlePointerMove(event: PointerEvent): void {
     if (event.pointerId !== this._pointerId) return;
     event.preventDefault();
-    const deltaX = event.clientX - this._pointerX;
-    const deltaY = event.clientY - this._pointerY;
+    const { scaleX, scaleY } = dragViewportGeometry(this);
+    const deltaX = (event.clientX - this._pointerX) / scaleX;
+    const deltaY = (event.clientY - this._pointerY) / scaleY;
     this._applyRect(this._rectFromDelta(this._origin, this._activeHandle, deltaX, deltaY), this._activeHandle, 'pointer');
   }
 
@@ -359,16 +360,19 @@ export class HYResizable extends HTMLElement {
   private _relativeBounds(): { left: number; top: number; right: number; bottom: number } | null {
     if (!this.isConnected) return null;
     const target = this._boundsTarget ?? (this.boundsMode === 'parent' ? this.parentElement : null);
-    const targetRect = target?.getBoundingClientRect();
     const viewport = this.boundsMode === 'viewport' && !this._boundsTarget;
-    const bounds = target && targetRect
-      ? { left: targetRect.left + target.clientLeft, top: targetRect.top + target.clientTop, right: targetRect.left + target.clientLeft + target.clientWidth, bottom: targetRect.top + target.clientTop + target.clientHeight }
+    const bounds = target ? dragViewportGeometry(target)
       : viewport ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight } : null;
     if (!bounds) return null;
     const rect = this.getBoundingClientRect();
-    const baseLeft = rect.left - this._x;
-    const baseTop = rect.top - this._y;
-    return { left: bounds.left - baseLeft, top: bounds.top - baseTop, right: bounds.right - baseLeft, bottom: bounds.bottom - baseTop };
+    const scaleX = rect.width / (this.offsetWidth || 1) || 1;
+    const scaleY = rect.height / (this.offsetHeight || 1) || 1;
+    return {
+      left: (bounds.left - rect.left) / scaleX + this._x,
+      top: (bounds.top - rect.top) / scaleY + this._y,
+      right: (bounds.right - rect.left) / scaleX + this._x,
+      bottom: (bounds.bottom - rect.top) / scaleY + this._y,
+    };
   }
 
   private _resolveHandle(event: Event): HYResizableHandle {
