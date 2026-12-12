@@ -10,11 +10,11 @@ import { initializeDragDropExamples } from './drag-drop-examples.js';
 import { initializeComparisonExamples } from './comparison-examples.js';
 import { initializePrototypeEditor } from './prototype-editor.js';
 import { exampleIcon } from './example-icons.js';
+import { initializeDevicePreview } from './mobile/device-preview.js';
 
 defineHaiyueUI();
 const catalogTabs = document.getElementById('catalog-tabs');
-catalogTabs.options = [{ value: 'pc', label: 'PC 端' }, { value: 'mobile', label: '移动端' }];
-initializeGalleryThemes();
+const galleryThemes = initializeGalleryThemes();
 initializePresentationExamples();
 initializeComponentUpgrades();
 initializeAdvancedControls();
@@ -241,16 +241,49 @@ designSegmented.options = [{ value: 'list', label: '列表' }, { value: 'grid', 
 designSegmented.value = 'list';
 
 // Navigation, filtering and the quick component switcher.
-const navLinks = [...document.querySelectorAll('#component-nav a')];
-const sections = [...document.querySelectorAll('.component-section')];
+const navigation = byId('component-nav');
+const pcNavigation = byId('pc-component-nav');
+const mobileNavigation = byId('mobile-component-nav');
+const navLinks = [...pcNavigation.querySelectorAll('a')];
+const mobileLinks = [...mobileNavigation.querySelectorAll('a')];
+const mobileByHash = new Map(mobileLinks.map(link => [link.hash, link]));
+const sections = [...document.querySelectorAll('#pc-gallery .component-section')];
 const search = byId('component-search');
+const searchField = search.closest('label');
+const galleryChoices = catalogTabs.parentElement;
+const brand = galleryChoices.previousElementSibling;
+const compactSlot = byId('compact-gallery-slot');
+const compactNavigation = byId('compact-component-nav');
+let activeCatalog = 'pc';
+
+function positionGalleryControls() {
+  if (compactGallery.matches) {
+    compactSlot.prepend(galleryChoices);
+    compactNavigation.append(searchField, navigation);
+  } else brand.after(galleryChoices, searchField, navigation);
+}
+compactGallery.addEventListener('change', positionGalleryControls);
+positionGalleryControls();
+function measureCompactControls() {
+  galleryShell.style.setProperty('--gallery-sticky-block-size', `${compactSlot.offsetHeight}px`);
+}
+const compactControlsResize = new ResizeObserver(measureCompactControls);
+compactControlsResize.observe(compactSlot);
+
+function closeCompactNavigation() {
+  if (!compactNavigation.open) return;
+  const restoreFocus = navigation.contains(document.activeElement);
+  compactNavigation.open = false;
+  measureCompactControls();
+  if (restoreFocus) compactNavigation.querySelector('summary').focus({ preventScroll: true });
+}
 
 function filterNavigation(query) {
   const normalized = query.trim().toLocaleLowerCase();
-  for (const link of navLinks) {
+  for (const link of navigation.querySelectorAll('a')) {
     link.hidden = Boolean(normalized) && !link.dataset.name.includes(normalized);
   }
-  for (const label of document.querySelectorAll('.nav-label')) {
+  for (const label of navigation.querySelectorAll('.nav-label')) {
     const links = [];
     let item = label.nextElementSibling;
     while (item && !item.classList.contains('nav-label')) {
@@ -263,10 +296,10 @@ function filterNavigation(query) {
 
 search.addEventListener('input', () => filterNavigation(search.value.toLocaleLowerCase()));
 document.addEventListener('keydown', event => {
-  if (catalogTabs.value !== 'pc') return;
   const editing = event.composedPath().some(node => node instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA|HY-INPUT|HY-SELECT)$/.test(node.tagName));
   if (event.key === '/' && !editing) {
     event.preventDefault();
+    if (compactGallery.matches) compactNavigation.open = true;
     search.focus();
   }
   if ((event.metaKey || event.ctrlKey) && event.key.toLocaleLowerCase() === 'k') {
@@ -289,21 +322,22 @@ let commandIndex = 0;
 
 function getCommandItems() {
   const query = commandInput.value.trim().toLocaleLowerCase();
-  return sections.filter(section => !query || `${section.dataset.title} ${section.id}`.toLocaleLowerCase().includes(query));
+  const items = activeCatalog === 'mobile' ? mobileLinks : sections;
+  return items.filter(item => !query || (item.dataset.name ?? `${item.dataset.title} ${item.id}`).toLocaleLowerCase().includes(query));
 }
 
 function renderCommand() {
   const items = getCommandItems();
   commandIndex = Math.max(0, Math.min(commandIndex, items.length - 1));
-  commandResults.replaceChildren(...items.map((section, index) => {
+  commandResults.replaceChildren(...items.map((item, index) => {
     const button = document.createElement('hy-button');
     button.classList.toggle('active', index === commandIndex);
     const title = document.createElement('span');
     const tag = document.createElement('code');
-    title.textContent = section.dataset.title;
-    tag.textContent = section.dataset.tag ?? `hy-${section.id}`;
+    title.textContent = item.dataset.title ?? item.querySelector('span').textContent;
+    tag.textContent = item.dataset.tag ?? (item.dataset.demo ? item.querySelector('code').textContent : `hy-${item.id}`);
     button.append(title, tag);
-    button.addEventListener('click', () => selectCommand(section));
+    button.addEventListener('click', () => selectCommand(item));
     return button;
   }));
 }
@@ -320,10 +354,15 @@ function closeCommand() {
   command.hidden = true;
 }
 
-function selectCommand(section) {
+function selectCommand(item) {
   closeCommand();
-  section.scrollIntoView({ block: 'start' });
-  history.replaceState(null, '', `#${section.id}`);
+  if (item.dataset.demo) {
+    openMobileLink(item);
+    return;
+  }
+  closeCompactNavigation();
+  item.scrollIntoView({ block: 'start' });
+  history.replaceState(null, '', `#${item.id}`);
 }
 
 commandInput.addEventListener('input', () => { commandIndex = 0; renderCommand(); });
@@ -1337,34 +1376,103 @@ for (const button of document.querySelectorAll('[data-open-window]')) {
   panel.addEventListener('window-close', () => { byId('window-state-result').textContent = `已关闭：${panel.heading}`; });
 }
 
+const pcGallery = byId('pc-gallery');
+const mobileGallery = byId('mobile');
+const deviceHeading = byId('device-preview-heading');
+const devicePreview = initializeDevicePreview(mobileGallery, galleryThemes);
+const catalogButtons = [...catalogTabs.querySelectorAll('[role="tab"]')];
+const contentPane = galleryShell.shadowRoot.querySelector('[part~="second"]');
+const catalogViews = new Map();
 let pcHash = '';
+let mobileHash = '#mobile';
+let currentDemoLink;
 const skipLink = document.querySelector('.skip-link');
+const galleryTop = byId('gallery-top');
 
 function syncCatalogFromLocation() {
-  const mobile = location.hash === '#mobile';
-  const value = mobile ? 'mobile' : 'pc';
-  if (catalogTabs.value !== value) catalogTabs.value = value;
-  skipLink.href = mobile ? '#mobile' : '#content';
-  if (mobile) {
-    catalogTabs.dataset.hyTheme = byId('mobile').dataset.hyTheme;
+  const hash = location.hash;
+  const demo = mobileByHash.get(hash);
+  const showMobile = hash === '#mobile' || Boolean(demo);
+  const next = showMobile ? 'mobile' : 'pc';
+  if (next !== activeCatalog) {
+    catalogViews.set(activeCatalog, { top: contentPane.scrollTop, width: contentPane.clientWidth, query: search.value });
+    const view = catalogViews.get(next);
+    activeCatalog = next;
+    for (const button of catalogButtons) {
+      const active = button.dataset.catalog === next;
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+    }
+    pcGallery.hidden = pcNavigation.hidden = showMobile;
+    mobileGallery.hidden = mobileNavigation.hidden = !showMobile;
+    skipLink.href = galleryTop.href = showMobile ? '#mobile' : '#content';
+    search.value = view?.query ?? '';
+    filterNavigation(search.value);
     closeCommand();
-  } else {
-    delete catalogTabs.dataset.hyTheme;
-    pcHash = location.hash;
+    contentPane.scrollTop = view?.top ?? 0;
+    if (!showMobile && (hash !== pcHash || view?.width !== contentPane.clientWidth)) {
+      byId(hash.slice(1))?.scrollIntoView({ block: 'start' });
+    }
+  }
+  if (showMobile) {
+    mobileHash = hash;
+    if (demo !== currentDemoLink) selectMobileDemo(demo);
+  } else pcHash = hash;
+}
+
+function goToCatalogHash(hash) {
+  if (activeCatalog === 'pc') pcHash = location.hash;
+  const url = new URL(location.href);
+  url.hash = hash;
+  if (url.href !== location.href) history.pushState(null, '', url);
+  syncCatalogFromLocation();
+}
+
+function selectMobileDemo(link) {
+  currentDemoLink?.classList.remove('active');
+  currentDemoLink?.removeAttribute('aria-current');
+  currentDemoLink = link;
+  link?.classList.add('active');
+  link?.setAttribute('aria-current', 'location');
+  deviceHeading.textContent = link ? link.querySelector('span').textContent : '设备预览';
+  devicePreview.show(link?.dataset.demo ?? 'home');
+}
+
+function openMobileLink(link) {
+  if (location.hash === link.hash) selectMobileDemo(link);
+  else goToCatalogHash(link.hash);
+  if (compactGallery.matches) {
+    closeCompactNavigation();
+    devicePreview.reveal();
   }
 }
 
-catalogTabs.addEventListener('tab-change', event => {
-  if (event.composedPath()[0] !== catalogTabs) return;
-  const url = new URL(location.href);
-  if (event.detail.value === 'mobile') {
-    if (url.hash !== '#mobile') pcHash = url.hash;
-    url.hash = 'mobile';
-  } else {
-    url.hash = pcHash;
-  }
-  if (url.href !== location.href) history.pushState(null, '', url);
-  syncCatalogFromLocation();
+for (const link of mobileLinks) link.addEventListener('click', event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  openMobileLink(link);
+});
+pcNavigation.addEventListener('click', event => {
+  if (event.target.closest('a') && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) closeCompactNavigation();
+});
+for (const button of catalogButtons) button.addEventListener('click', () => {
+  if (button.dataset.catalog !== activeCatalog) goToCatalogHash(button.dataset.catalog === 'mobile' ? mobileHash : pcHash);
+});
+catalogTabs.addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  const index = catalogButtons.indexOf(event.target);
+  if (index < 0) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? catalogButtons[0] : event.key === 'End' ? catalogButtons.at(-1)
+    : catalogButtons[(index + (event.key === 'ArrowRight' ? 1 : -1) + catalogButtons.length) % catalogButtons.length];
+  next.click();
+  next.focus({ preventScroll: true });
+});
+for (const link of [skipLink, galleryTop]) link.addEventListener('click', event => {
+  if (activeCatalog !== 'mobile' || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (link === skipLink) mobileGallery.focus({ preventScroll: true });
+  contentPane.scrollTop = 0;
 });
 window.addEventListener('hashchange', syncCatalogFromLocation);
 window.addEventListener('popstate', syncCatalogFromLocation);

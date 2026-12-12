@@ -105,7 +105,7 @@ test('invalid parameters and malformed saved settings cannot break the gallery',
 
 test('skin settings are reachable and fit on mobile screens', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('.mobile-theme-slot .theme-picker')).toBeVisible();
+  await expect(page.locator('.compact-gallery-slot .theme-picker')).toBeVisible();
   await page.locator('.theme-picker [data-theme="custom"]').click();
   await page.locator('#theme-settings-open').click();
   const panel = page.getByRole('dialog', { name: '自定义皮肤', exact: true });

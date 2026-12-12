@@ -42,6 +42,12 @@ test('gallery tabs switch the component lists in place and preserve PC anchors',
   const catalog = page.getByRole('tablist', { name: '示例分类' });
   const pc = catalog.getByRole('tab', { name: 'PC 端' });
   const mobile = catalog.getByRole('tab', { name: '移动端' });
+  const sidebar = page.locator('.sidebar');
+  await expect(sidebar.getByRole('tablist', { name: '示例分类' })).toBeVisible();
+  const skinBounds = await sidebar.locator('.theme-picker').boundingBox();
+  expect((await catalog.boundingBox()).y).toBeGreaterThanOrEqual(skinBounds.y + skinBounds.height);
+  const shell = page.locator('#gallery-shell');
+  await shell.evaluate(element => { element.dataset.testShell = 'original'; });
   await expect(pc).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#component-nav')).toBeVisible();
   await expect(page.locator('#mobile')).toBeHidden();
@@ -49,15 +55,19 @@ test('gallery tabs switch the component lists in place and preserve PC anchors',
   await expect(page).toHaveURL(/\/examples\/#mobile$/u);
   await expect(mobile).toBeFocused();
   await expect(mobile).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#component-nav')).toBeHidden();
-  await expect.poll(() => page.locator('#catalog-tabs').evaluate(element => {
-    const panel = element.querySelector('#mobile');
-    return getComputedStyle(element).backgroundColor === getComputedStyle(panel).backgroundColor;
-  })).toBe(true);
-  await expect(page.getByRole('complementary', { name: '移动组件索引' })).toBeVisible();
+  await expect(shell).toHaveAttribute('data-test-shell', 'original');
+  await expect(page.locator('#component-nav')).toBeVisible();
+  await expect(page.locator('#pc-component-nav')).toBeHidden();
+  await expect(page.locator('#mobile-component-nav')).toBeVisible();
+  await expect(shell.locator('#content > #mobile')).toBeVisible();
+  await page.getByRole('textbox', { name: '筛选组件' }).fill('侧滑');
+  await expect(page.getByRole('link', { name: /SwipeCell/u })).toBeVisible();
+  await expect(page.getByRole('link', { name: /IndexBar/u })).toBeHidden();
+  await page.getByRole('textbox', { name: '筛选组件' }).clear();
   await expect(page.getByRole('heading', { name: '移动端组件', level: 1 })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 700 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await expect(page.locator('#compact-gallery-slot').getByRole('tablist')).toBeVisible();
   const app = page.frameLocator('#device-preview');
   const tabs = app.getByRole('navigation', { name: '工作台页面' });
   const home = tabs.getByRole('button', { name: '工作台' });
@@ -88,7 +98,10 @@ test('the mobile deep link opens its tab and device presets preserve component s
   const viewport = () => app.locator('html').evaluate(element =>
     [element.ownerDocument.defaultView.innerWidth, element.ownerDocument.defaultView.innerHeight]);
   await expect.poll(viewport).toEqual([390, 844]);
-  await page.getByRole('button', { name: /表单输入/u }).click();
+  const compactIndex = page.locator('#compact-component-nav');
+  await compactIndex.locator('summary').click();
+  await page.getByRole('link', { name: /表单输入/u }).click();
+  await expect(page).toHaveURL(/#mobile-form$/u);
   const input = app.getByRole('textbox', { name: '项目名称' });
   await expect(input).toBeVisible();
   await input.fill('保留当前表单');
@@ -106,9 +119,15 @@ test('the mobile deep link opens its tab and device presets preserve component s
   await catalog.getByRole('tab', { name: '移动端' }).click();
   await expect(input).toHaveValue('保留当前表单');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await page.getByRole('button', { name: '切换深色主题' }).click();
+  const skins = page.locator('.theme-picker');
+  await skins.getByRole('button', { name: '月白' }).click();
+  await expect(app.locator('html')).toHaveAttribute('data-hy-theme', 'light');
+  await skins.getByRole('button', { name: '夜阑' }).click();
   await expect(app.locator('html')).toHaveAttribute('data-hy-theme', 'dark');
-  await page.getByRole('button', { name: /按钮与反馈/u }).click();
+  await skins.getByRole('button', { name: '自定义', exact: true }).click();
+  await expect.poll(() => app.locator('html').evaluate(element => getComputedStyle(element).getPropertyValue('--hy-canvas-color').trim())).toBe('#f4e8dc');
+  await compactIndex.locator('summary').click();
+  await page.getByRole('link', { name: /按钮与反馈/u }).click();
   await app.getByRole('button', { name: '打开通用弹窗' }).press('Enter');
   await expect(app.getByRole('dialog', { name: '通用弹窗' })).toBeVisible();
 });

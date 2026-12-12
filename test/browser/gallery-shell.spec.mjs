@@ -83,7 +83,7 @@ test('Haiyue component search filters and clears navigation and command results'
 
 test('gallery navigation lists moved demos under their components and preserves saved anchors', async ({ page }) => {
   const navigation = page.locator('#component-nav');
-  const organization = await navigation.evaluate(nav => {
+  const organization = await navigation.locator('#pc-component-nav').evaluate(nav => {
     const links = [...nav.querySelectorAll('a[href^="#"]')];
     const archivedIds = ['business-controls', 'advanced-controls', 'workflow-controls', 'comparison-medium', 'comparison-low'];
     return {

@@ -228,8 +228,8 @@ test('gallery configures all requested features and keeps category and example o
   await page.locator('label:has(#carousel-autoplay)').click(); await expect(carousel).toHaveJSProperty('autoplay', true);
   await page.locator('#carousel-next').click(); await expect(carousel).toHaveAttribute('index', '1');
   await expect(page.locator('#carousel-event')).toContainText('"index":1');
-  const links = await page.locator('#component-nav a').evaluateAll(links => links.map(link => link.hash.slice(1)));
-  expect(links.slice(links.indexOf('breadcrumb'), links.indexOf('cascader') + 1)).toEqual(['breadcrumb', 'carousel', 'cascader']);
-  expect(await page.locator('.component-section').evaluateAll(sections => sections.map(section => section.id))).toEqual(links);
+  const links = await page.locator('#pc-component-nav a').evaluateAll(links => links.map(link => link.hash.slice(1)));
+  expect(links.slice(links.indexOf('breadcrumb'), links.indexOf('cascader') + 1)).toEqual(['breadcrumb', 'calendar', 'carousel', 'cascader']);
+  expect(await page.locator('#pc-gallery .component-section').evaluateAll(sections => sections.map(section => section.id))).toEqual(links);
   expect(errors).toEqual([]);
 });

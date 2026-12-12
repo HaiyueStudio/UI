@@ -64,9 +64,21 @@ sheet.addEventListener('action-select', event => {
   if (event.detail.value === 'theme') toggleTheme();
 });
 
+const themeTokens = new Set();
+function applyTheme(theme, tokens = {}) {
+  const root = document.documentElement;
+  root.dataset.hyTheme = theme === 'dark' ? 'dark' : 'light';
+  for (const name of themeTokens) root.style.removeProperty(name);
+  themeTokens.clear();
+  for (const [name, value] of Object.entries(tokens)) {
+    root.style.setProperty(name, value);
+    themeTokens.add(name);
+  }
+}
+
 function toggleTheme() {
   const dark = document.documentElement.dataset.hyTheme !== 'dark';
-  document.documentElement.dataset.hyTheme = dark ? 'dark' : 'light';
+  applyTheme(dark ? 'dark' : 'light');
   send('theme', dark);
 }
 
@@ -138,7 +150,7 @@ window.addEventListener('message', event => {
   if (event.origin !== location.origin || event.source !== window.parent || event.data?.source !== 'haiyue-mobile-gallery') return;
   const { type, value } = event.data;
   if (type === 'request-ready') send('ready');
-  else if (type === 'theme') document.documentElement.dataset.hyTheme = value === true ? 'dark' : 'light';
+  else if (type === 'theme' && value) applyTheme(value.theme, value.tokens);
   else if (type === 'demo') {
     if (value === 'actions') sheet.showModal();
     else if (value === 'booking-panel') {

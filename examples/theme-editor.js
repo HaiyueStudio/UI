@@ -105,22 +105,15 @@ export function initializeGalleryThemes() {
       ? overrides['--hy-canvas-color'] ?? defaults['--hy-canvas-color']
       : skin === 'light' ? '#edf8ff' : '#080b21';
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.theme === skin));
+    root.dispatchEvent(new Event('gallery-theme-change'));
   }
-  for (const button of buttons) button.addEventListener('click', () => { setTheme(button.dataset.theme); persist(); });
+  function chooseSkin(next) {
+    setTheme(next);
+    persist();
+  }
+  for (const button of buttons) button.addEventListener('click', () => chooseSkin(button.dataset.theme));
   syncTokens();
   setTheme(skin);
-
-  // Move the same controls into the hero on small screens where the sidebar is hidden.
-  const picker = document.querySelector('.theme-picker');
-  const sidebarHome = document.createComment('theme picker');
-  picker.before(sidebarHome);
-  const mobileHome = document.createElement('div');
-  mobileHome.className = 'mobile-theme-slot';
-  document.querySelector('.hero').prepend(mobileHome);
-  const compact = matchMedia('(max-width: 660px)');
-  const positionPicker = () => compact.matches ? mobileHome.append(picker) : sidebarHome.after(picker);
-  compact.addEventListener('change', positionPicker);
-  positionPicker();
 
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
@@ -237,4 +230,8 @@ export function initializeGalleryThemes() {
     status.textContent = '已恢复陶土初始配置';
   });
   byId('theme-apply').addEventListener('click', () => { setTheme('custom'); persist(); settings.close(); });
+  return {
+    chooseSkin,
+    previewTheme: () => ({ theme: root.dataset.hyTheme, tokens: skin === 'custom' ? { ...defaults, ...overrides } : {} }),
+  };
 }
