@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="../themes/haiyue-light.css" />
   <link rel="stylesheet" href="../themes/haiyue-dark.css" />
   <link rel="stylesheet" href="./examples.css" />
+  <link rel="stylesheet" href="./gallery-platforms.css" />
   <link rel="stylesheet" href="./prototype-page.css" />
   <link rel="stylesheet" href="./prototype-editor.css" />
   <style id="design-skin-css">
@@ -95,6 +96,12 @@
 </head>
 <body>
   <a class="skip-link" href="#content">跳到组件示例</a>
+  <header class="gallery-topbar">
+    <nav class="gallery-platforms" aria-label="示例分类">
+      <a href="./" aria-current="page">PC 端</a>
+      <a href="./mobile/">移动端</a>
+    </nav>
+  </header>
 
   <hy-split id="gallery-shell" class="gallery-shell" direction="horizontal" ratio="0.22" min-first="224" min-second="480" bar-size="5" aria-label="示例导航与内容分栏">
   <aside class="sidebar" slot="first" aria-label="组件导航">

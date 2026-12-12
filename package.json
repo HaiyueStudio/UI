@@ -21,6 +21,17 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./nav-bar": { "types": "./dist/nav-bar.d.ts", "import": "./dist/nav-bar.js" },
+    "./tab-bar": { "types": "./dist/tab-bar.d.ts", "import": "./dist/tab-bar.js" },
+    "./cell": { "types": "./dist/cell.d.ts", "import": "./dist/cell.js" },
+    "./action-sheet": { "types": "./dist/action-sheet.d.ts", "import": "./dist/action-sheet.js" },
+    "./swipe-cell": { "types": "./dist/swipe-cell.d.ts", "import": "./dist/swipe-cell.js" },
+    "./pull-refresh": { "types": "./dist/pull-refresh.d.ts", "import": "./dist/pull-refresh.js" },
+    "./number-keyboard": { "types": "./dist/number-keyboard.d.ts", "import": "./dist/number-keyboard.js" },
+    "./notice-bar": { "types": "./dist/notice-bar.d.ts", "import": "./dist/notice-bar.js" },
+    "./wheel-picker": { "types": "./dist/wheel-picker.d.ts", "import": "./dist/wheel-picker.js" },
+    "./index-bar": { "types": "./dist/index-bar.d.ts", "import": "./dist/index-bar.js" },
+    "./bottom-panel": { "types": "./dist/bottom-panel.d.ts", "import": "./dist/bottom-panel.js" },
     "./alert": {
       "types": "./dist/alert.d.ts",
       "import": "./dist/alert.js"

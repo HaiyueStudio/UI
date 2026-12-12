@@ -61,7 +61,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 
 .gallery-shell {
   width: 100vw;
-  height: 100vh;
+  height: calc(100vh - 50px);
+  height: calc(100dvh - 50px);
   --hy-split-bg-color: transparent;
   --hy-split-pane-bg-color: transparent;
   --hy-split-bar-color: var(--line-soft);

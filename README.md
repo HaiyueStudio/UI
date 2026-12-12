@@ -48,6 +48,49 @@ defineHaiyueUI();
 Because `defineHaiyueUI()` references the complete component set, prefer focused subpaths in bundle-sensitive
 product entry points.
 
+## 移动端组件
+
+左上角可在 [PC 端](./examples/) 和 [移动端](./examples/mobile/) 示例之间切换。移动端包含手机、iPad 预设和横屏模式，预览框缩放时保留内部真实的 CSS 视口和当前组件状态。「通用」页演示输入、选择、表单控件、展示和弹层等跨端组件。移动组件范围参考了 [Vant 移动组件目录](https://vant-ui.github.io/vant/mobile) 和 [Ant Design Mobile 的 TabBar](https://mobile.ant.design/zh/components/tab-bar/)。
+
+| 组件及独立子路径 | 主要接口 |
+| --- | --- |
+| `hy-nav-bar` · `@haiyue/ui/nav-bar` | `heading`、`back`、`safe-area-top`，支持 `start`、`heading`、`end` 插槽和 `back-request` 事件 |
+| `hy-tab-bar` · `@haiyue/ui/tab-bar` | `items`、`value`、`safe-area-bottom`，每项支持 `icon-{value}` 插槽、徽标、圆点、禁用和 `value-change` 事件。应用负责路由及底部定位 |
+| `hy-cell` · `@haiyue/ui/cell` | `label`、`description`、`value`、`arrow`，`clickable` 使用原生按钮语义并发送 `cell-activate`。含交互控件的单元格使用静态模式 |
+| `hy-action-sheet` · `@haiyue/ui/action-sheet` | `actions`、`open`、`showModal()`、`close()`，支持禁用项、危险项和可取消的 `action-select`。用 `controlled` 由应用决定关闭时机 |
+| `hy-swipe-cell` · `@haiyue/ui/swipe-cell` | `actions` 插槽、`open`、`disabled`，支持尾侧滑出、更多操作按钮、Escape、点外部关闭和 `open-change`。用 `data-no-swipe` 保留内部控件的指针操作 |
+| `hy-pull-refresh` · `@haiyue/ui/pull-refresh` | `threshold`、`refreshing`、`requestRefresh()` 和可取消的 `refresh`。用 `--hy-pull-refresh-max-height` 限制列表高度，异步任务完成后设 `refreshing = false` |
+| `hy-number-keyboard` · `@haiyue/ui/number-keyboard` | `decimal`、`disabled`、`safe-area-bottom` 和 `key-input`，通过事件给出数字、小数点、删除或确认 |
+| `hy-notice-bar` · `@haiyue/ui/notice-bar` | `message`、`closable`，提供 `icon`、`action` 插槽和可取消的 `dismiss` |
+| `hy-wheel-picker` · `@haiyue/ui/wheel-picker` | 单列 `options`、`value`、`disabled`，支持原生触摸惯性、滚轮或指针拖动、方向键、Home 和 End。停止滚动后吸附到可用选项并发送 `value-change` |
+| `hy-index-bar` · `@haiyue/ui/index-bar` | 用 `data-index` 标记直属分组，`data-index-label` 提供完整读屏标签。拖过索引或手动滚动列表时同步 `activeIndex` 和 `index-change`，也可调用 `scrollToIndex(index)` |
+| `hy-bottom-panel` · `@haiyue/ui/bottom-panel` | `snapPoints` 定义像素高度，`snapIndex` 从 0 开始。手柄支持拖动、方向键、Home 和 End，提交高度后发送 `snap-change`。内容区独立滚动，开关、遮罩与焦点机制沿用 Modal |
+
+```ts
+import { definePullRefreshComponents, type HYPullRefresh } from '@haiyue/ui/pull-refresh';
+
+definePullRefreshComponents();
+const list = document.querySelector<HYPullRefresh>('hy-pull-refresh')!;
+list.addEventListener('refresh', async () => {
+  try {
+    await reloadItems();
+  } finally {
+    list.refreshing = false;
+  }
+});
+```
+
+### UI 与交互的边界
+
+| 能力 | 复用和迭代方式 |
+| --- | --- |
+| 选中状态与用户提交 | 底部导航使用 `core/selection` 的选项校验和选择事件。列表数据、路由、表单值和业务后果由调用方持有。PC 和移动视图分别决定键盘路径、插槽和布局 |
+| 弹层、焦点和主题 | ActionSheet 复用 Modal 的焦点约束、关闭原因、恢复焦点及滚动锁定。面板外观、安全区、触点大小由移动视图通过 CSS 自定义属性处理 |
+| 指针跟踪和取消 | SwipeCell 复用 `internal/pointer-drag` 的阈值、捕获和取消，下拉刷新也用它处理鼠标。触屏下拉独立判断滚动容器是否到顶，并在确认下拉后接管手势 |
+| 输入、校验和异步数据 | 通用输入、开关、步进器、图片预览、选择、校验和虚拟列表可以沿用现有组件。数字键盘只发送输入意图，精度、长度及提交逻辑由输入方决定 |
+
+滚轮选择器将触摸惯性与吸附交给浏览器，选择提交复用 `core/selection`。索引导航与 PC 的 Anchor 共用滚动定位，底部面板复用 Modal 和指针生命周期。面板手柄负责调整高度，触摸内容区时可继续滚动内容。原生滚动回弹可随浏览器和设备差异独立迭代。 [Ionic Refresher 的原生滚动说明](https://ionicframework.com/docs/api/refresher#native-refreshers)
+
 ## Alert, Anchor, and Segmented
 
 The three components have isolated, side-effect-free entry points and are also included in the opt-in root registration:

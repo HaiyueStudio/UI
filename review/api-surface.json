@@ -6,6 +6,50 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./nav-bar": {
+      "types": "./dist/nav-bar.d.ts",
+      "import": "./dist/nav-bar.js"
+    },
+    "./tab-bar": {
+      "types": "./dist/tab-bar.d.ts",
+      "import": "./dist/tab-bar.js"
+    },
+    "./cell": {
+      "types": "./dist/cell.d.ts",
+      "import": "./dist/cell.js"
+    },
+    "./action-sheet": {
+      "types": "./dist/action-sheet.d.ts",
+      "import": "./dist/action-sheet.js"
+    },
+    "./swipe-cell": {
+      "types": "./dist/swipe-cell.d.ts",
+      "import": "./dist/swipe-cell.js"
+    },
+    "./pull-refresh": {
+      "types": "./dist/pull-refresh.d.ts",
+      "import": "./dist/pull-refresh.js"
+    },
+    "./number-keyboard": {
+      "types": "./dist/number-keyboard.d.ts",
+      "import": "./dist/number-keyboard.js"
+    },
+    "./notice-bar": {
+      "types": "./dist/notice-bar.d.ts",
+      "import": "./dist/notice-bar.js"
+    },
+    "./wheel-picker": {
+      "types": "./dist/wheel-picker.d.ts",
+      "import": "./dist/wheel-picker.js"
+    },
+    "./index-bar": {
+      "types": "./dist/index-bar.d.ts",
+      "import": "./dist/index-bar.js"
+    },
+    "./bottom-panel": {
+      "types": "./dist/bottom-panel.d.ts",
+      "import": "./dist/bottom-panel.js"
+    },
     "./alert": {
       "types": "./dist/alert.d.ts",
       "import": "./dist/alert.js"
@@ -428,6 +472,13 @@
         ]
       },
       {
+        "name": "defineActionSheetComponents",
+        "kind": "value",
+        "target": [
+          "src/action-sheet.ts:defineActionSheetComponents"
+        ]
+      },
+      {
         "name": "defineAffixComponents",
         "kind": "value",
         "target": [
@@ -491,6 +542,13 @@
         ]
       },
       {
+        "name": "defineBottomPanelComponents",
+        "kind": "value",
+        "target": [
+          "src/bottom-panel.ts:defineBottomPanelComponents"
+        ]
+      },
+      {
         "name": "defineBreadcrumbComponents",
         "kind": "value",
         "target": [
@@ -537,6 +595,13 @@
         "kind": "value",
         "target": [
           "src/cascader.ts:defineCascaderComponents"
+        ]
+      },
+      {
+        "name": "defineCellComponents",
+        "kind": "value",
+        "target": [
+          "src/cell.ts:defineCellComponents"
         ]
       },
       {
@@ -743,6 +808,13 @@
         ]
       },
       {
+        "name": "defineIndexBarComponents",
+        "kind": "value",
+        "target": [
+          "src/index-bar.ts:defineIndexBarComponents"
+        ]
+      },
+      {
         "name": "defineInputComponents",
         "kind": "value",
         "target": [
@@ -813,10 +885,31 @@
         ]
       },
       {
+        "name": "defineNavBarComponents",
+        "kind": "value",
+        "target": [
+          "src/nav-bar.ts:defineNavBarComponents"
+        ]
+      },
+      {
+        "name": "defineNoticeBarComponents",
+        "kind": "value",
+        "target": [
+          "src/notice-bar.ts:defineNoticeBarComponents"
+        ]
+      },
+      {
         "name": "defineNotificationComponents",
         "kind": "value",
         "target": [
           "src/notification.ts:defineNotificationComponents"
+        ]
+      },
+      {
+        "name": "defineNumberKeyboardComponents",
+        "kind": "value",
+        "target": [
+          "src/number-keyboard.ts:defineNumberKeyboardComponents"
         ]
       },
       {
@@ -852,6 +945,13 @@
         "kind": "value",
         "target": [
           "src/progress.ts:defineProgressComponents"
+        ]
+      },
+      {
+        "name": "definePullRefreshComponents",
+        "kind": "value",
+        "target": [
+          "src/pull-refresh.ts:definePullRefreshComponents"
         ]
       },
       {
@@ -988,10 +1088,24 @@
         ]
       },
       {
+        "name": "defineSwipeCellComponents",
+        "kind": "value",
+        "target": [
+          "src/swipe-cell.ts:defineSwipeCellComponents"
+        ]
+      },
+      {
         "name": "defineSwitchComponents",
         "kind": "value",
         "target": [
           "src/switch.ts:defineSwitchComponents"
+        ]
+      },
+      {
+        "name": "defineTabBarComponents",
+        "kind": "value",
+        "target": [
+          "src/tab-bar.ts:defineTabBarComponents"
         ]
       },
       {
@@ -1121,6 +1235,13 @@
         ]
       },
       {
+        "name": "defineWheelPickerComponents",
+        "kind": "value",
+        "target": [
+          "src/wheel-picker.ts:defineWheelPickerComponents"
+        ]
+      },
+      {
         "name": "defineWindowComponents",
         "kind": "value",
         "target": [
@@ -1153,6 +1274,27 @@
         "kind": "value",
         "target": [
           "src/virtual-keyboard.ts:HY_VIRTUAL_KEYBOARD_QWERTY_LAYOUT"
+        ]
+      },
+      {
+        "name": "HYActionSheet",
+        "kind": "value",
+        "target": [
+          "src/action-sheet.ts:HYActionSheet"
+        ]
+      },
+      {
+        "name": "HYActionSheetItem",
+        "kind": "type",
+        "target": [
+          "src/action-sheet.ts:HYActionSheetItem"
+        ]
+      },
+      {
+        "name": "HYActionSheetSelectDetail",
+        "kind": "type",
+        "target": [
+          "src/action-sheet.ts:HYActionSheetSelectDetail"
         ]
       },
       {
@@ -1363,6 +1505,20 @@
         "kind": "value",
         "target": [
           "src/border-beam.ts:HYBorderBeam"
+        ]
+      },
+      {
+        "name": "HYBottomPanel",
+        "kind": "value",
+        "target": [
+          "src/bottom-panel.ts:HYBottomPanel"
+        ]
+      },
+      {
+        "name": "HYBottomPanelSnapDetail",
+        "kind": "type",
+        "target": [
+          "src/bottom-panel.ts:HYBottomPanelSnapDetail"
         ]
       },
       {
@@ -1594,6 +1750,13 @@
         "kind": "type",
         "target": [
           "src/cascader.ts:HYCascaderValue"
+        ]
+      },
+      {
+        "name": "HYCell",
+        "kind": "value",
+        "target": [
+          "src/cell.ts:HYCell"
         ]
       },
       {
@@ -2465,6 +2628,20 @@
         ]
       },
       {
+        "name": "HYIndexBar",
+        "kind": "value",
+        "target": [
+          "src/index-bar.ts:HYIndexBar"
+        ]
+      },
+      {
+        "name": "HYIndexBarChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/index-bar.ts:HYIndexBarChangeDetail"
+        ]
+      },
+      {
         "name": "HYInput",
         "kind": "value",
         "target": [
@@ -2710,6 +2887,20 @@
         ]
       },
       {
+        "name": "HYNavBar",
+        "kind": "value",
+        "target": [
+          "src/nav-bar.ts:HYNavBar"
+        ]
+      },
+      {
+        "name": "HYNoticeBar",
+        "kind": "value",
+        "target": [
+          "src/notice-bar.ts:HYNoticeBar"
+        ]
+      },
+      {
         "name": "HYNotification",
         "kind": "value",
         "target": [
@@ -2763,6 +2954,27 @@
         "kind": "type",
         "target": [
           "src/internal/notification.ts:HYNotificationType"
+        ]
+      },
+      {
+        "name": "HYNumberKeyboard",
+        "kind": "value",
+        "target": [
+          "src/number-keyboard.ts:HYNumberKeyboard"
+        ]
+      },
+      {
+        "name": "HYNumberKeyboardInputDetail",
+        "kind": "type",
+        "target": [
+          "src/number-keyboard.ts:HYNumberKeyboardInputDetail"
+        ]
+      },
+      {
+        "name": "HYNumberKeyboardKey",
+        "kind": "type",
+        "target": [
+          "src/number-keyboard.ts:HYNumberKeyboardKey"
         ]
       },
       {
@@ -2889,6 +3101,20 @@
         "kind": "type",
         "target": [
           "src/config-provider.ts:HYPromptResult"
+        ]
+      },
+      {
+        "name": "HYPullRefresh",
+        "kind": "value",
+        "target": [
+          "src/pull-refresh.ts:HYPullRefresh"
+        ]
+      },
+      {
+        "name": "HYPullRefreshDetail",
+        "kind": "type",
+        "target": [
+          "src/pull-refresh.ts:HYPullRefreshDetail"
         ]
       },
       {
@@ -3438,6 +3664,20 @@
         ]
       },
       {
+        "name": "HYSwipeCell",
+        "kind": "value",
+        "target": [
+          "src/swipe-cell.ts:HYSwipeCell"
+        ]
+      },
+      {
+        "name": "HYSwipeCellChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/swipe-cell.ts:HYSwipeCellChangeDetail"
+        ]
+      },
+      {
         "name": "HYSwitch",
         "kind": "value",
         "target": [
@@ -3456,6 +3696,27 @@
         "kind": "type",
         "target": [
           "src/switch.ts:HYSwitchSize"
+        ]
+      },
+      {
+        "name": "HYTabBar",
+        "kind": "value",
+        "target": [
+          "src/tab-bar.ts:HYTabBar"
+        ]
+      },
+      {
+        "name": "HYTabBarChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/tab-bar.ts:HYTabBarChangeDetail"
+        ]
+      },
+      {
+        "name": "HYTabBarItem",
+        "kind": "type",
+        "target": [
+          "src/tab-bar.ts:HYTabBarItem"
         ]
       },
       {
@@ -4439,6 +4700,27 @@
         ]
       },
       {
+        "name": "HYWheelPicker",
+        "kind": "value",
+        "target": [
+          "src/wheel-picker.ts:HYWheelPicker"
+        ]
+      },
+      {
+        "name": "HYWheelPickerChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/wheel-picker.ts:HYWheelPickerChangeDetail"
+        ]
+      },
+      {
+        "name": "HYWheelPickerOption",
+        "kind": "type",
+        "target": [
+          "src/wheel-picker.ts:HYWheelPickerOption"
+        ]
+      },
+      {
         "name": "HYWindow",
         "kind": "value",
         "target": [
@@ -4471,6 +4753,266 @@
         "kind": "type",
         "target": [
           "src/window.ts:HYWindowStateDetail"
+        ]
+      }
+    ],
+    "./nav-bar": [
+      {
+        "name": "defineNavBarComponents",
+        "kind": "value",
+        "target": [
+          "src/nav-bar.ts:defineNavBarComponents"
+        ]
+      },
+      {
+        "name": "HYNavBar",
+        "kind": "value",
+        "target": [
+          "src/nav-bar.ts:HYNavBar"
+        ]
+      }
+    ],
+    "./tab-bar": [
+      {
+        "name": "defineTabBarComponents",
+        "kind": "value",
+        "target": [
+          "src/tab-bar.ts:defineTabBarComponents"
+        ]
+      },
+      {
+        "name": "HYTabBar",
+        "kind": "value",
+        "target": [
+          "src/tab-bar.ts:HYTabBar"
+        ]
+      },
+      {
+        "name": "HYTabBarChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/tab-bar.ts:HYTabBarChangeDetail"
+        ]
+      },
+      {
+        "name": "HYTabBarItem",
+        "kind": "type",
+        "target": [
+          "src/tab-bar.ts:HYTabBarItem"
+        ]
+      }
+    ],
+    "./cell": [
+      {
+        "name": "defineCellComponents",
+        "kind": "value",
+        "target": [
+          "src/cell.ts:defineCellComponents"
+        ]
+      },
+      {
+        "name": "HYCell",
+        "kind": "value",
+        "target": [
+          "src/cell.ts:HYCell"
+        ]
+      }
+    ],
+    "./action-sheet": [
+      {
+        "name": "defineActionSheetComponents",
+        "kind": "value",
+        "target": [
+          "src/action-sheet.ts:defineActionSheetComponents"
+        ]
+      },
+      {
+        "name": "HYActionSheet",
+        "kind": "value",
+        "target": [
+          "src/action-sheet.ts:HYActionSheet"
+        ]
+      },
+      {
+        "name": "HYActionSheetItem",
+        "kind": "type",
+        "target": [
+          "src/action-sheet.ts:HYActionSheetItem"
+        ]
+      },
+      {
+        "name": "HYActionSheetSelectDetail",
+        "kind": "type",
+        "target": [
+          "src/action-sheet.ts:HYActionSheetSelectDetail"
+        ]
+      }
+    ],
+    "./swipe-cell": [
+      {
+        "name": "defineSwipeCellComponents",
+        "kind": "value",
+        "target": [
+          "src/swipe-cell.ts:defineSwipeCellComponents"
+        ]
+      },
+      {
+        "name": "HYSwipeCell",
+        "kind": "value",
+        "target": [
+          "src/swipe-cell.ts:HYSwipeCell"
+        ]
+      },
+      {
+        "name": "HYSwipeCellChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/swipe-cell.ts:HYSwipeCellChangeDetail"
+        ]
+      }
+    ],
+    "./pull-refresh": [
+      {
+        "name": "definePullRefreshComponents",
+        "kind": "value",
+        "target": [
+          "src/pull-refresh.ts:definePullRefreshComponents"
+        ]
+      },
+      {
+        "name": "HYPullRefresh",
+        "kind": "value",
+        "target": [
+          "src/pull-refresh.ts:HYPullRefresh"
+        ]
+      },
+      {
+        "name": "HYPullRefreshDetail",
+        "kind": "type",
+        "target": [
+          "src/pull-refresh.ts:HYPullRefreshDetail"
+        ]
+      }
+    ],
+    "./number-keyboard": [
+      {
+        "name": "defineNumberKeyboardComponents",
+        "kind": "value",
+        "target": [
+          "src/number-keyboard.ts:defineNumberKeyboardComponents"
+        ]
+      },
+      {
+        "name": "HYNumberKeyboard",
+        "kind": "value",
+        "target": [
+          "src/number-keyboard.ts:HYNumberKeyboard"
+        ]
+      },
+      {
+        "name": "HYNumberKeyboardInputDetail",
+        "kind": "type",
+        "target": [
+          "src/number-keyboard.ts:HYNumberKeyboardInputDetail"
+        ]
+      },
+      {
+        "name": "HYNumberKeyboardKey",
+        "kind": "type",
+        "target": [
+          "src/number-keyboard.ts:HYNumberKeyboardKey"
+        ]
+      }
+    ],
+    "./notice-bar": [
+      {
+        "name": "defineNoticeBarComponents",
+        "kind": "value",
+        "target": [
+          "src/notice-bar.ts:defineNoticeBarComponents"
+        ]
+      },
+      {
+        "name": "HYNoticeBar",
+        "kind": "value",
+        "target": [
+          "src/notice-bar.ts:HYNoticeBar"
+        ]
+      }
+    ],
+    "./wheel-picker": [
+      {
+        "name": "defineWheelPickerComponents",
+        "kind": "value",
+        "target": [
+          "src/wheel-picker.ts:defineWheelPickerComponents"
+        ]
+      },
+      {
+        "name": "HYWheelPicker",
+        "kind": "value",
+        "target": [
+          "src/wheel-picker.ts:HYWheelPicker"
+        ]
+      },
+      {
+        "name": "HYWheelPickerChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/wheel-picker.ts:HYWheelPickerChangeDetail"
+        ]
+      },
+      {
+        "name": "HYWheelPickerOption",
+        "kind": "type",
+        "target": [
+          "src/wheel-picker.ts:HYWheelPickerOption"
+        ]
+      }
+    ],
+    "./index-bar": [
+      {
+        "name": "defineIndexBarComponents",
+        "kind": "value",
+        "target": [
+          "src/index-bar.ts:defineIndexBarComponents"
+        ]
+      },
+      {
+        "name": "HYIndexBar",
+        "kind": "value",
+        "target": [
+          "src/index-bar.ts:HYIndexBar"
+        ]
+      },
+      {
+        "name": "HYIndexBarChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/index-bar.ts:HYIndexBarChangeDetail"
+        ]
+      }
+    ],
+    "./bottom-panel": [
+      {
+        "name": "defineBottomPanelComponents",
+        "kind": "value",
+        "target": [
+          "src/bottom-panel.ts:defineBottomPanelComponents"
+        ]
+      },
+      {
+        "name": "HYBottomPanel",
+        "kind": "value",
+        "target": [
+          "src/bottom-panel.ts:HYBottomPanel"
+        ]
+      },
+      {
+        "name": "HYBottomPanelSnapDetail",
+        "kind": "type",
+        "target": [
+          "src/bottom-panel.ts:HYBottomPanelSnapDetail"
         ]
       }
     ],
@@ -9279,6 +9821,10 @@
     ]
   },
   "signatures": {
+    "src/action-sheet.ts:defineActionSheetComponents": "4c70a2fe7c1d32ee9187d13a1cd4785b1b4e939a6fd7e82a543dc842fcda99d4",
+    "src/action-sheet.ts:HYActionSheet": "09d7ef6b1ecf2fe0876da24480524a928f340cc2256a3880b18126d88c58ddc9",
+    "src/action-sheet.ts:HYActionSheetItem": "654f254ce9516ed654b87b128a16b2f200fe71399de586df4577cc29950946b9",
+    "src/action-sheet.ts:HYActionSheetSelectDetail": "9af74c1e4b79d0096193df001a06c2fe9d14e42d515b4a4214d827c4bb065309",
     "src/adapters/web/controls.ts:definePortableWebComponents": "2ec3bcf0762397754166985a7c703b79ff343b742eb70cb11b27eadcc7110723",
     "src/adapters/web/renderer.ts:HYWebRenderer": "d971990be4ddd691961f7ac86d10837fed485afeb92c282cbb1ba9b1db0ed69a",
     "src/adapters/web/types.ts:HYWebDiagnostics": "d95d4adb11a0cdcc67f73776f9acf1f3a675db55a22f0dfa6cb2ad7eee66b3dc",
@@ -9316,6 +9862,9 @@
     "src/badge.ts:HYBadgeStatus": "c4f845c73b00892bb6214ccc18fdc799c1f5778397d402a69d135838f1adcc7e",
     "src/border-beam.ts:defineBorderBeamComponents": "4941740b6444d7e62dc141fdb83426e0f3131fcb3d81f048ff898b00bea25543",
     "src/border-beam.ts:HYBorderBeam": "b46f2201e171ac7d5789a2ba341daf4f16764d4eafca18d25f971495d3c625a2",
+    "src/bottom-panel.ts:defineBottomPanelComponents": "68c576e5e39c6f2f2cdf8faef535b2df55e1f85e62834404b3a07e4ca2315997",
+    "src/bottom-panel.ts:HYBottomPanel": "20a1819a779a5be93eedcbd64b0bfac530c9ec567a7b265dc77ebef83a6967a2",
+    "src/bottom-panel.ts:HYBottomPanelSnapDetail": "5d477f83e2c30c3ef3f0f8ed6446eb4873a5eff5fed45c98b4246ee8255b9ae8",
     "src/breadcrumb.ts:defineBreadcrumbComponents": "d1e6c4e77f49a3db72f057b6f18676d9307088c6c27970a045e827d94ed1cb49",
     "src/breadcrumb.ts:HYBreadcrumb": "38b663f48a1d4ff0a39904de005a70587f752724141222c755ea871b7a0ac765",
     "src/breadcrumb.ts:HYBreadcrumbClickDetail": "884846bcbb2d4c78a37277fdf55fdd0597276a69000e44b19f1ed54ace4d5aa3",
@@ -9356,6 +9905,8 @@
     "src/cascader.ts:HYCascaderOpenChangeDetail": "b78ea8e8bf7c8ac65f632ded8edc9ebf68c3d174c2561702888ebf729ec95970",
     "src/cascader.ts:HYCascaderOption": "365246b591cdd1d86ccf3119aaa5864ef921338fa44dea3e08ae898877c4484a",
     "src/cascader.ts:HYCascaderValue": "25c3a98f7f3168dbfbadc8cdc830b70b0f2a2674b415ba8dd627c2143bba2f4d",
+    "src/cell.ts:defineCellComponents": "a250c6b98e628feb9b797c6271da00572810e8089b831e445f464990366e2184",
+    "src/cell.ts:HYCell": "b5025b18c247fb5395add6ef111ffc7e20f522cce6641feb268df2f1f9e4d045",
     "src/checkbox.ts:defineCheckboxComponents": "f21000b5d0222e0b1dab6ea88f74e3761a3db519a6924644ce856b9d9805d453",
     "src/checkbox.ts:HYCheckbox": "714ebae6831a2ee1c5c55b15001ec3b46b0b96f6fef109fb8a4fc1ed8d4e1457",
     "src/checkbox.ts:HYCheckboxChangeDetail": "6efe0a779e4e8070ea77ac3f436c5431a3aae48a2ff862dd02063bd616f581b2",
@@ -9545,6 +10096,9 @@
     "src/image.ts:HYImageErrorDetail": "7b7a1af4ddd31929622d056300b0008a3f3c4786bacb47f90d86088ca4a412ba",
     "src/image.ts:HYImageLoadDetail": "221a6306be3ab1f064043536f43ab4547fdbd6f610143fe2d92dd2d967275ee5",
     "src/image.ts:HYImageStatus": "119ee0b1cbb722610b5ff1049eb6c0b576b0f855c0284efc8c47970ab987d6aa",
+    "src/index-bar.ts:defineIndexBarComponents": "f5fcc82c89af6f3c2ce2331a68111fc089939d8f8f4e3d9dc98f04d16bc3acd4",
+    "src/index-bar.ts:HYIndexBar": "5b0a9fd0c64015bd68dde40b6ba3ec774734dff1ddb48734efbcbc462dbb26eb",
+    "src/index-bar.ts:HYIndexBarChangeDetail": "fbb0e65a84607e33dd8ff91754f34f9b2f144fdc74550e7fd7d154afec70f013",
     "src/index.ts:defineHaiyueUI": "4f5f495dcecfff02cd5dc717be9f6799bab9b1fa8c9d6cbfb0c10a2443f899d3",
     "src/input-number.ts:defineInputNumberComponents": "fcced8f88ca163da6dd2f10e8d38ef018f20472be7fe82c1514a4c7d047f1bef",
     "src/input-number.ts:HYInputNumber": "a5bf25bf42ca407a87f1e852f165719f3981c15325e2bcec1d345f51b278511a",
@@ -9668,7 +10222,15 @@
     "src/menu.ts:HYMenuOpenChangeDetail": "146feab46572d8555ae3e5c362537ed5b66ebad5ca79236bdb4dff6030c52861",
     "src/menu.ts:HYMenuSelectDetail": "ce7b069aa3f64e23493bcfff2c7ae958851e545acd06ece51b60f8ed2d4a7aa9",
     "src/modal.ts:defineModalComponents": "961f9b8d2580d16f6d3fa97472efef79d6cebcf9afc20d55b16a88fbb4161eb4",
+    "src/nav-bar.ts:defineNavBarComponents": "e857341291f5f262682b21b774b948e6ffd4269bf577c36f4fc27c9afaae8560",
+    "src/nav-bar.ts:HYNavBar": "3d1ed1823d3f5e4796022adda72d8dd22ceeba260c064cf1d5a20a2face4a9f6",
+    "src/notice-bar.ts:defineNoticeBarComponents": "2624bc9eac68b268d3fc169dd3d1e43828d3700f70366c78fa741c7144a030d2",
+    "src/notice-bar.ts:HYNoticeBar": "4921bd7b623f16e49682e9ebe5cf194f9d7cb5ba5d7c6708aa90702390416a8a",
     "src/notification.ts:defineNotificationComponents": "b6a462269101315db5ff17751baf11defdb04139810c2c845eaaf5a80863d983",
+    "src/number-keyboard.ts:defineNumberKeyboardComponents": "e5c08a661f8062727887a7a7154898a0cb551b7ce205f3ec6764be02c9d6ee89",
+    "src/number-keyboard.ts:HYNumberKeyboard": "e726d8f8f5afa8a70c595c0c3163199a2f842adaa4139f9507893fbfe8b1a39b",
+    "src/number-keyboard.ts:HYNumberKeyboardInputDetail": "a7b5bf21ec37ac291805df1a695f3e5ca2db6e635677b4802887ac8c3e176106",
+    "src/number-keyboard.ts:HYNumberKeyboardKey": "ea2c8c33eb2c742ea42761ff2db29338e2f08619cbdf4a03371b592612606bf6",
     "src/page-header.ts:definePageHeaderComponents": "b1c07657a31e9e0c46c1e80b910ab4f9175b16596cbc3c92e8811a8b73903b05",
     "src/page-header.ts:HYPageHeader": "ecfc27061715aae154b58003000b6f9bd27db07268c2511fff66dd27d17138b6",
     "src/pagination.ts:definePaginationComponents": "d9becc113ee4e2417d78f98dfd0351cc18d7bba1056c60edf06808fa3362c939",
@@ -9697,6 +10259,9 @@
     "src/progress.ts:HYProgressSegment": "2cd35a0385c850e73bfc94b4a5f2cfdc7de6ab48539ba79194b6bf11496ce75b",
     "src/progress.ts:HYProgressStatus": "22b0cfad577417d66273cc0480173bb891cfa1c99ccc2103264acb8051ba5c73",
     "src/progress.ts:HYProgressType": "010b1812953d86580fa41459af46a9e5b632f0b63a168814af53608f8d0d273e",
+    "src/pull-refresh.ts:definePullRefreshComponents": "05159c11710ecbbd494a25ffa0a12878cee5a85d2b18e0e2e6b429716e0e2a2e",
+    "src/pull-refresh.ts:HYPullRefresh": "5559217e8705315dd08b5495c1881852e35bfa8b65ba32e146807b9929f52529",
+    "src/pull-refresh.ts:HYPullRefreshDetail": "91a88de9cb1d46ceeeb6222caf6ba14ce2966c51b58af13ccdfb508cf36f0f6f",
     "src/qr-code.ts:defineQRCodeComponents": "8333baae9919f597d07b0cb4c0fa0b6d45d0183a1920af5c691b4deab71a3ed6",
     "src/qr-code.ts:HYQRCode": "7b37f0972d19007a5e270ad0c5c66daca0e6fa74f337ab2d9c044ca19a172947",
     "src/qr-code.ts:HYQRCodeErrorCorrectionLevel": "dda7d0017f241cb6cd42820ebb07bdbb98f6189766cfd9ec94ccbccfa9271ef3",
@@ -9785,10 +10350,17 @@
     "src/steps.ts:HYStepsDirection": "35eea9d6b96afc1cad00e6840635f6331cc60347eec8b553b61c78a5dd5f438d",
     "src/steps.ts:HYStepsSize": "3f16194d5eccbb284c8dbbed2b3dd6bb2d41a06c23c0f54a328eb82c6c77f6ef",
     "src/steps.ts:HYStepStatus": "ac1f08d603d96c8180d129d594a652b9ee3f11bf4e94a2c31126b6ee95bbafde",
+    "src/swipe-cell.ts:defineSwipeCellComponents": "a67748044678802420be998cddbe99ca0365a5af74f394e4446c272e85a35ebd",
+    "src/swipe-cell.ts:HYSwipeCell": "f36e6195dcfb68a94a6935ead6627540e2ceec819827553544c7bf4e050fe77a",
+    "src/swipe-cell.ts:HYSwipeCellChangeDetail": "6ab87935912c1f14de337970825464f043998dec599c822313c7c74319da3897",
     "src/switch.ts:defineSwitchComponents": "3958e2e676b7ca5d60c3d2578660a580fe65e8ebee87151ce27de5cd547d34ea",
     "src/switch.ts:HYSwitch": "f0971a02e98be2aa4d20be8be44ce5fbb57d39af393e1fdbc2203e999802bb63",
     "src/switch.ts:HYSwitchChangeDetail": "9b86c01098c565bc7959964965dd16f3d809efde4632753bd36a8995194941cb",
     "src/switch.ts:HYSwitchSize": "02965607365532187ea7feb56dae77ee8d3767c8d786f57e1e00f55e5eafe773",
+    "src/tab-bar.ts:defineTabBarComponents": "f7c110c796335a00ade7c41f024dd3d9884188e49a6d2949b060567ef76c42fe",
+    "src/tab-bar.ts:HYTabBar": "504ee8f651bc3fa4dbb4beb95ac89f19d7005473b0163f9352ff11d44c95d26e",
+    "src/tab-bar.ts:HYTabBarChangeDetail": "0ef62ef0675eb0ef0c0cdc04ba2ee8b89232f3074829d90470fe8dac80537693",
+    "src/tab-bar.ts:HYTabBarItem": "42de85aeb18a32a00a88caa70489ebf3abb202e1eb62b7f413e3f7b5fd4fd761",
     "src/table.ts:defineTableComponents": "ab5a726d8eeb0266723082489bcaa365cc1836aea150e39a83b332f71e0f528c",
     "src/table.ts:HYTable": "6a9b1a058e3440ecd8a51f25a82db3a306349fecf553fa998306904e20e79af6",
     "src/table.ts:HYTableAlign": "2512e7373e95d0d47806b0e683f8bcb7eade58b84c686eb30d93efa73a67f228",
@@ -9940,6 +10512,10 @@
     "src/virtual-mouse.ts:HYVirtualMouseState": "e1797112e209b6d3a5dfdf0da99e3c5b611ea3b35ee7f13761c5375b6c78b044",
     "src/watermark.ts:defineWatermarkComponents": "b4af6768607ffde8f823c33e1a698a8be87db4295ba6cab331ff172cf7da6dcf",
     "src/watermark.ts:HYWatermark": "76f6b98123419ce861e007a2dbb35b3c8aece5a437fe71df9625c515a6afb5c4",
+    "src/wheel-picker.ts:defineWheelPickerComponents": "10183d06759bbbd8390b955b771b312ace431c5ce6cb5817ed4d398cac4b6f67",
+    "src/wheel-picker.ts:HYWheelPicker": "6f614107add9e592d4e82a0f8421578a980e9fda0122efb45a249b35f4859c04",
+    "src/wheel-picker.ts:HYWheelPickerChangeDetail": "89f37aa38fcbd993d2e151f2dfbd66a95d23597afc891c933e09bb7f5aae5be2",
+    "src/wheel-picker.ts:HYWheelPickerOption": "a8309e6b36ba88440bb6092a0abb96125a4e746b537c45d0cdabbd0252747941",
     "src/window.ts:defineWindowComponents": "df067dd5b887528e850235737de368d4c7185ac8321d20eb7ee184bc6568af7e",
     "src/window.ts:HYWindow": "db81f957f34da39f6ef03dd86ff43a2434d9b6d9f668b15bfe39c07676b15e21",
     "src/window.ts:HYWindowCloseDetail": "1c7ab77961a59df2737997ddd0e8b7077353fbc8e476ff7e2bc38f2779eb4897",

@@ -7,6 +7,8 @@ const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pagesRoot = resolve(repositoryRoot, '.artifacts/pages');
 const examplePages = [
   'examples/index.html',
+  'examples/mobile/index.html',
+  'examples/mobile/workbench.html',
   'examples/checkbox/index.html',
   'examples/radio/index.html',
   'examples/split/index.html',

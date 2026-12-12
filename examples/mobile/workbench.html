@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN" data-hy-locale="zh-CN" data-hy-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Haiyue UI · 移动工作台</title>
+  <link rel="stylesheet" href="../../themes/haiyue-light.css">
+  <link rel="stylesheet" href="../../themes/haiyue-dark.css">
+  <link rel="stylesheet" href="./mobile.css">
+  <script type="module" src="./mobile.js"></script>
+  <script type="module" src="./shared-examples.js"></script>
+</head>
+<body class="workbench">
+  <main class="workbench-main">
+      <section class="preview" aria-label="移动工作台示例">
+        <hy-nav-bar id="navigation" heading="工作台" back safe-area-top>
+          <button type="button" class="icon-action" id="open-actions" slot="end" aria-label="打开操作面板"><hy-icon name="more-horizontal"></hy-icon></button>
+        </hy-nav-bar>
+        <div class="preview-content">
+          <section id="home" aria-label="工作台">
+            <hy-notice-bar id="notice" closable message="维护窗口已安排在周五 20:00。">
+              <hy-icon name="info" slot="icon" aria-hidden="true"></hy-icon>
+            </hy-notice-bar>
+            <div class="section-title"><h2>待办项目</h2><output id="task-status" aria-live="polite"></output></div>
+            <hy-pull-refresh id="tasks">
+              <hy-cell label="移动工作台" description="更新导航与个人主页" value="进行中" arrow clickable></hy-cell>
+              <hy-cell label="素材归档" description="整理本周新增资源" value="待开始" arrow clickable></hy-cell>
+              <hy-cell label="版本发布" description="检查预览站点和发布说明" value="待确认" arrow clickable></hy-cell>
+              <hy-cell label="访问权限" description="复核本周新增成员" value="待审核" arrow clickable></hy-cell>
+            </hy-pull-refresh>
+          </section>
+          <section id="messages" aria-label="消息" hidden>
+            <div class="section-title"><h2>收件箱</h2><span>向左滑动查看操作</span></div>
+            <div class="rows" id="inbox">
+              <hy-swipe-cell actions-label="资源审核的更多操作">
+                <hy-cell label="资源审核" description="林纸提交了一条审核请求" value="09:42" clickable></hy-cell>
+                <button class="row-action" type="button" slot="actions" data-read>已读</button>
+                <button class="row-action danger" type="button" slot="actions" data-remove>移除</button>
+              </hy-swipe-cell>
+              <hy-swipe-cell actions-label="版本快报的更多操作">
+                <hy-cell label="版本快报" description="移动端组件已更新" value="昨天" clickable></hy-cell>
+                <button class="row-action" type="button" slot="actions" data-read>已读</button>
+                <button class="row-action danger" type="button" slot="actions" data-remove>移除</button>
+              </hy-swipe-cell>
+            </div>
+            <output id="message-status" class="demo-status" aria-live="polite"></output>
+          </section>
+          <section id="account" aria-label="账户" hidden>
+            <div class="section-title"><h2>输入金额</h2></div>
+            <label class="amount">金额（元）<input id="amount" inputmode="none" value="0" readonly></label>
+            <hy-number-keyboard id="keypad" decimal aria-label="金额数字键盘" confirm-label="确认金额"></hy-number-keyboard>
+            <output id="amount-status" class="demo-status" aria-live="polite"></output>
+          </section>
+          <section id="contacts" aria-label="通讯录" hidden>
+            <div class="section-title"><h2>通讯录</h2><output id="contact-index" aria-live="polite">A 组</output></div>
+            <hy-index-bar id="directory" aria-label="联系人索引">
+              <section data-index="A" data-index-label="A 组">
+                <h3>A</h3><hy-cell label="安妍" description="产品"></hy-cell><hy-cell label="艾文" description="设计"></hy-cell>
+              </section>
+              <section data-index="B" data-index-label="B 组">
+                <h3>B</h3><hy-cell label="白禾" description="运营"></hy-cell><hy-cell label="柏川" description="开发"></hy-cell>
+              </section>
+              <section data-index="L" data-index-label="L 组">
+                <h3>L</h3><hy-cell label="林纸" description="设计"></hy-cell><hy-cell label="李岸" description="产品"></hy-cell>
+              </section>
+              <section data-index="M" data-index-label="M 组">
+                <h3>M</h3><hy-cell label="马曦" description="质量"></hy-cell><hy-cell label="孟仪" description="运营"></hy-cell>
+              </section>
+              <section data-index="Z" data-index-label="Z 组">
+                <h3>Z</h3><hy-cell label="周汀" description="开发"></hy-cell><hy-cell label="赵宁" description="质量"></hy-cell>
+              </section>
+            </hy-index-bar>
+          </section>
+          <section id="booking" aria-label="预约" hidden>
+            <div class="section-title"><h2>预约时段</h2><output id="booking-status" aria-live="polite">已选 10:00</output></div>
+            <hy-wheel-picker id="booking-time" value="10:00" aria-label="可预约时段"></hy-wheel-picker>
+            <button class="booking-action" type="button" id="open-booking-panel">查看预约详情</button>
+          </section>
+          <section id="shared" aria-label="通用组件" hidden>
+            <div class="shared-grid">
+              <section id="shared-form" class="shared-demo">
+                <h2>表单输入</h2>
+                <div class="shared-label">
+                  <span aria-hidden="true">项目名称</span>
+                  <hy-input id="mobile-shared-input" aria-label="项目名称" value="移动工作台" allow-clear></hy-input>
+                </div>
+                <hy-select id="mobile-shared-select" label="分类" value="design"></hy-select>
+                <div class="shared-field"><span>数量</span><hy-input-number aria-label="数量" value="2" min="1" max="12"></hy-input-number></div>
+                <hy-date-picker aria-label="计划日期" value="2026-12-15" locale="zh-CN"></hy-date-picker>
+                <fieldset><legend>发布范围</legend><hy-radio name="mobile-access" value="team" label="团队" checked></hy-radio><hy-radio name="mobile-access" value="self" label="仅自己"></hy-radio></fieldset>
+                <div class="shared-field"><hy-checkbox label="同时归档"></hy-checkbox><hy-switch label="接收通知" checked></hy-switch></div>
+              </section>
+              <section id="shared-display" class="shared-demo">
+                <h2>展示组件</h2>
+                <hy-card heading="项目进度">
+                  <div class="shared-field"><hy-avatar text="林" alt="林纸"></hy-avatar><hy-badge status="processing" text="进行中"></hy-badge><hy-tag variant="primary">设计</hy-tag></div>
+                  <hy-progress id="mobile-shared-progress" percent="60" aria-label="项目进度"></hy-progress>
+                </hy-card>
+                <hy-range id="mobile-shared-range" min="0" max="100" value="60" show-value aria-label="调整项目进度"></hy-range>
+              </section>
+              <section id="shared-feedback" class="shared-demo">
+                <h2>按钮与反馈</h2>
+                <div class="shared-field">
+                  <hy-button id="mobile-shared-save" label="显示保存提示"></hy-button>
+                  <hy-button id="mobile-shared-open" label="打开通用弹窗"></hy-button>
+                </div>
+              </section>
+            </div>
+          </section>
+        </div>
+        <hy-tab-bar id="tabs" value="home" aria-label="工作台页面" safe-area-bottom>
+          <hy-icon name="home" slot="icon-home"></hy-icon>
+          <hy-icon name="message" slot="icon-messages"></hy-icon>
+          <hy-icon name="user" slot="icon-account"></hy-icon>
+          <hy-icon name="users" slot="icon-contacts"></hy-icon>
+          <hy-icon name="calendar" slot="icon-booking"></hy-icon>
+          <hy-icon name="grid" slot="icon-shared"></hy-icon>
+        </hy-tab-bar>
+      </section>
+    <hy-action-sheet id="actions" heading="页面操作"></hy-action-sheet>
+    <hy-bottom-panel id="booking-panel" heading="预约详情" aria-label="预约详情" show-footer="false">
+      <hy-cell label="时段" id="booking-confirmation" value="10:00"></hy-cell>
+      <hy-cell label="地点" value="协作间 02"></hy-cell>
+      <hy-cell label="时长" value="30 分钟"></hy-cell>
+      <hy-cell label="发起人" value="林纸"></hy-cell>
+      <hy-cell label="参会人" value="项目成员"></hy-cell>
+      <hy-cell label="事项" description="对齐移动端设计与验收安排"></hy-cell>
+      <hy-cell label="准备材料" description="最新原型、交互说明与问题记录"></hy-cell>
+      <hy-cell label="进入方式" description="从工作台打开会议链接"></hy-cell>
+      <hy-cell label="备注" description="如需更改，可返回调整预约时段。"></hy-cell>
+    </hy-bottom-panel>
+    <hy-toast id="mobile-shared-toast" placement="bottom"></hy-toast>
+    <hy-modal id="mobile-shared-modal" heading="通用弹窗"><p>确认后可关闭这条项目提示。</p></hy-modal>
+  </main>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import { safeHref } from './internal/presentation.js';
 import { finiteNumber as readFiniteNumber } from './internal/numbers.js';
+import { scrollToSection, sectionAtOffset } from './internal/scroll-sections.js';
 
 export type HYAnchorDirection = 'vertical' | 'horizontal';
 
@@ -111,13 +112,7 @@ export class HYAnchor extends HTMLElement {
     const behavior: ScrollBehavior = this.smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto';
     this._programmaticHref = href;
     this._setActive(href, true);
-    if (container instanceof HTMLElement) {
-      const top = container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top - this.offsetTop;
-      container.scrollTo({ top, behavior });
-    } else {
-      const top = window.scrollY + target.getBoundingClientRect().top - this.offsetTop;
-      window.scrollTo({ top, behavior });
-    }
+    scrollToSection(target, container, this.offsetTop, behavior);
     this._scheduleScrollEnd();
     return true;
   }
@@ -239,13 +234,8 @@ export class HYAnchor extends HTMLElement {
     const container = this._scrollContainer ?? window;
     const threshold = (container instanceof HTMLElement ? container.getBoundingClientRect().top : 0) + this.offsetTop + this.bounds;
     const candidates = this._flatten().filter(item => !item.disabled).map(item => ({ item, target: this._resolveTarget(item.href) })).filter((entry): entry is { item: HYAnchorItem; target: HTMLElement } => Boolean(entry.target));
-    if (!candidates.length) return;
-    let active = candidates[0]!.item;
-    for (const entry of candidates) {
-      if (entry.target.getBoundingClientRect().top <= threshold) active = entry.item;
-      else break;
-    }
-    this._setActive(active.href, true);
+    const active = sectionAtOffset(candidates, threshold);
+    if (active) this._setActive(active.item.href, true);
   }
 
   private _scheduleScrollEnd(): void {

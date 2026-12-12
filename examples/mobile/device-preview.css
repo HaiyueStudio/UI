@@ -1,0 +1,22 @@
+.gallery-topbar { position: sticky; inset-block-start: 0; z-index: 2; }
+.gallery-topbar .theme { margin-inline-start: auto; min-inline-size: 44px; }
+.mobile-gallery { max-inline-size: 1260px; padding-block-start: clamp(24px, 4vh, 48px); }
+.device-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-block: 20px; }
+.device-controls label { display: grid; gap: 4px; max-inline-size: 100%; color: var(--muted); }
+.device-controls :is(select, button) { min-block-size: 44px; max-inline-size: 100%; border: 1px solid var(--line); border-radius: 8px; padding-inline: 10px; background: var(--surface); color: var(--ink); font: inherit; }
+.device-controls button { cursor: pointer; }
+.device-controls button[aria-pressed="true"] { background: var(--hy-selected-bg-color); color: var(--hy-selected-text-color); }
+.device-controls output { align-self: center; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.device-showcase { display: grid; grid-template-columns: minmax(190px, 270px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.device-showcase .reference h2:not(:first-child) { margin-block-start: 22px; }
+.device-stage { position: sticky; inset-block-start: 62px; min-inline-size: 0; display: grid; place-items: start center; padding: 12px 8px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: color-mix(in srgb, var(--surface) 64%, var(--canvas)); }
+.device-fit { position: relative; inline-size: var(--preview-width, 314px); block-size: var(--preview-height, 660px); max-inline-size: 100%; }
+.device-shell { position: absolute; inset: 0 auto auto 0; inline-size: var(--device-width, 408px); block-size: var(--device-height, 862px); border: 9px solid #202a3b; border-radius: 31px; overflow: hidden; background: var(--surface); box-shadow: inset 0 0 0 1px #475269; transform: scale(var(--device-scale, .76)); transform-origin: top left; }
+.device-shell[data-tablet] { border-radius: 24px; }
+.device-shell iframe { display: block; inline-size: 100%; block-size: 100%; border: 0; background: var(--canvas); color-scheme: normal; }
+@media (max-width: 720px) {
+  .mobile-gallery { max-inline-size: 600px; }
+  .device-showcase { grid-template-columns: minmax(0, 1fr); }
+  .device-stage { position: static; grid-row: 1; }
+  .device-controls output { align-self: end; margin-block-end: 13px; }
+}

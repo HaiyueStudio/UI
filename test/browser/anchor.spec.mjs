@@ -5,6 +5,7 @@ test.beforeEach(async ({ page }) => { await page.goto('/test/browser/anchor.html
 test('renders nested links and scrolls an owned container', async ({ page }) => {
   const anchor = page.locator('#anchor');
   await expect(anchor.locator('[part="link"]')).toHaveCount(3);
+  await anchor.evaluate(element => { element.smooth = false; });
   await anchor.locator('[data-href="#two"]').click();
   await expect.poll(() => page.locator('#scroll').evaluate(element => element.scrollTop)).toBeGreaterThan(150);
   await expect(anchor).toHaveAttribute('active-href', '#two');
