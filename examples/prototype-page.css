@@ -3,13 +3,19 @@
   padding: 16px;
   background: #e9edf3;
 }
+.prototype-page-navigation { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-block-end: 12px; }
+.prototype-page-navigation button, .prototype-action-dialog button { padding: 5px 12px; cursor: pointer; }
+.prototype-page-navigation [aria-current="page"] { font-weight: 650; }
+.prototype-action-dialog { color: var(--prototype-ink); background: var(--prototype-surface); border: 1px solid var(--prototype-line); border-radius: 8px; max-inline-size: min(36rem, 85vw); }
+.prototype-action-dialog::backdrop { background: rgb(0 0 0 / .4); }
+.prototype-action-dialog button { margin-block-start: 12px; }
 .prototype-board {
   --prototype-ink: #192438;
   --prototype-muted: #52627a;
   --prototype-accent: #365eaf;
   --prototype-tint: #eaf0ff;
   --prototype-line: #d8e0ec;
-  --prototype-surface: #ffffff;
+  --prototype-surface: #fff;
   --prototype-canvas: #eef2f8;
   --hy-font-family: system-ui, "Microsoft YaHei", sans-serif;
   --hy-text-color: var(--prototype-ink);
@@ -87,11 +93,6 @@
   block-size: var(--block-height);
   margin: 0;
 }
-:is(.prototype-edit-frame, .prototype-layout-item)[data-fill] {
-  inline-size: 100%;
-  block-size: 100%;
-}
-.prototype-layout-item[data-fill] { inset: 0; }
 .prototype-block {
   --block-background: initial;
   display: flex;
@@ -109,25 +110,15 @@
   border-radius: 8px;
 }
 .prototype-block.prototype-container { padding: 0; gap: 0; overflow: hidden; }
+.prototype-block.prototype-group { overflow: visible; background: var(--block-background, transparent); border: 0; }
+.prototype-layout-item[data-fill] { inset: var(--prototype-fill-inset, 0); inline-size: auto; block-size: auto; }
 .prototype-container > :is(hy-card, hy-tabs, hy-split) {
   --hy-card-bg-color: var(--block-background, var(--prototype-surface));
   --hy-panel-bg-color: var(--block-background, var(--prototype-surface));
   --hy-split-bg-color: var(--block-background, var(--prototype-surface));
 }
-.prototype-container > hy-card { block-size: 100%; }
-.prototype-container[data-block-type="group"] > div { block-size: 100%; }
-.prototype-container[data-block-type="group"] { background: var(--block-background, transparent); border: 0; }
-.prototype-container > hy-card::part(card) {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  block-size: 100%;
-  border: 0;
-}
-.prototype-container > hy-card::part(header) { padding: var(--hy-space-4, 8px); }
-.prototype-container > hy-card::part(body) { padding: var(--prototype-card-padding, 0px); min-inline-size: 0; min-block-size: 0; }
 .prototype-block:is([data-block-type="button"], [data-block-type="input"], [data-block-type="image"], [data-block-type="hotspot"]) {
   padding: 0;
-  align-items: stretch;
   justify-content: center;
 }
 .prototype-placed-image { inline-size: 100%; block-size: 100%; object-fit: contain; }
@@ -136,8 +127,19 @@
 .prototype-preview-board .prototype-block[data-block-type="hotspot"] hy-button { block-size: 100%; }
 .prototype-preview-board .prototype-block[data-block-type="hotspot"] hy-button::part(button) { inline-size: 100%; block-size: 100%; opacity: 0; }
 .prototype-preview-board .prototype-block[data-block-type="hotspot"] hy-button::part(button):focus-visible { opacity: 1; }
-.prototype-dialog { max-inline-size: min(90vw, 400px); padding: 16px; color: var(--prototype-ink); background: var(--prototype-surface); border: 1px solid var(--prototype-line); border-radius: 8px; }
-.prototype-dialog button { margin-block-start: 10px; }
+.prototype-group-body { position: relative; width: 100%; height: 100%; }
+.prototype-group-body > .prototype-container-region { overflow: visible; }
+.prototype-layout-group { pointer-events: none; }
+.prototype-group-body > .prototype-container-region > .prototype-layout-item:not(.prototype-layout-group) { pointer-events: auto; }
+.prototype-container > hy-card { block-size: 100%; --hy-card-bg-color: var(--prototype-surface); }
+.prototype-container > hy-card::part(card) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  block-size: 100%;
+  border: 0;
+}
+.prototype-container > hy-card::part(header) { padding: var(--hy-space-4, 8px); }
+.prototype-container > hy-card::part(body) { padding: 0; min-inline-size: 0; min-block-size: 0; }
 .prototype-container-region {
   position: relative;
   box-sizing: border-box;

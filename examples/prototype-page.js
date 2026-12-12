@@ -40,14 +40,31 @@ export const prototypeComponents = {
   carousel: { title: '图片轮播', width: 480, height: 260, editableText: true }, masonry: { title: '作品瀑布流', width: 520, height: 320 },
   social: { title: '会话与动态', width: 340, height: 416 }, 'social-nav': { title: '移动导航', width: 340, height: 68 },
   text: { title: '文本板块', width: 284, height: 96, editableText: true },
-  button: { title: '按钮', width: 144, height: 48, editableText: true },
+  button: { title: '交互按钮', width: 168, height: 64, editableText: true },
   image: { title: '图片', width: 260, height: 180 },
   input: { title: '输入框', width: 240, height: 60, editableText: true },
   hotspot: { title: '交互热点', width: 144, height: 64 },
-  group: { title: '编组', width: 260, height: 180 },
+  group: { title: '编组', width: 90, height: 48 },
 };
 
 const galleryPhotos = ['锈色座椅', '光影楼梯', '材质研究', '橄榄色角落'];
+export const defaultMetrics = [['访问人数', '12846'], ['在线任务', '84'], ['待审核', '12'], ['已发布', '326']]
+  .map(([label, value]) => ({ label, value }));
+export const defaultColumns = ['名称', '状态', '负责人'].map(label => ({ label }));
+export const defaultRows = [
+  ['春季发布素材', '已发布', '林青'], ['移动端导航方案', '待审核', '陆川'],
+  ['图标组件资源', '草稿', '小满'], ['品牌图片库', '已发布', '林青'],
+  ['数据面板原型', '待审核', '小满'], ['社区活动封面', '草稿', '陆川'],
+];
+export const defaultSlides = item => galleryPhotos.map(label => ({ label, title: item.title, text: item.text }));
+export const defaultTabLabels = ['标签一', '标签二'];
+
+export function prototypeLink(value) {
+  if (!value) return '';
+  try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? url.href : ''; }
+  catch { return ''; }
+}
+
 const contacts = [
   { name: '林纸', initials: '林', message: '周末的设计集市，一起去吗？', time: '09:41', color: 'peach' },
   { name: '陆川', initials: '陆', message: '发你几张工作室的照片。', time: '昨天', color: 'sky' },
@@ -113,7 +130,7 @@ function renderNavigation(content, item) {
 function renderMetrics(content, item) {
   content.append(titleRow(item.title));
   const metrics = node('div', 'prototype-metrics');
-  for (const [label, value] of [['访问人数', '12846'], ['在线任务', '84'], ['待审核', '12'], ['已发布', '326']]) {
+  for (const { label, value } of item.props?.metrics ?? defaultMetrics) {
     const metric = node('hy-statistic');
     metric.setAttribute('label', label);
     metric.setAttribute('value', value);
@@ -145,11 +162,12 @@ function renderChart(content, item) {
 }
 
 function renderTable(content, item) {
-  const rows = [
-    { id: 1, name: '春季发布素材', status: '已发布', owner: '林青' }, { id: 2, name: '移动端导航方案', status: '待审核', owner: '陆川' },
-    { id: 3, name: '图标组件资源', status: '草稿', owner: '小满' }, { id: 4, name: '品牌图片库', status: '已发布', owner: '林青' },
-    { id: 5, name: '数据面板原型', status: '待审核', owner: '小满' }, { id: 6, name: '社区活动封面', status: '草稿', owner: '陆川' },
-  ];
+  const columns = (item.props?.columns ?? defaultColumns).map(({ label }, index) => ({
+    key: `column${index}`, title: label, sortable: index === 0,
+  }));
+  const rows = (item.props?.rows ?? defaultRows).map((row, index) => ({
+    id: index + 1, ...Object.fromEntries(columns.map(({ key }, cell) => [key, row[cell] ?? ''])),
+  }));
   const row = titleRow(item.title);
   const search = node('hy-input', 'prototype-search');
   search.setAttribute('placeholder', '搜索资源');
@@ -157,11 +175,11 @@ function renderTable(content, item) {
   const table = node('hy-table', 'prototype-resource-table');
   table.setAttribute('aria-label', item.title);
   table.pageSize = 3;
-  table.columns = [{ key: 'name', title: '名称', sortable: true }, { key: 'status', title: '状态' }, { key: 'owner', title: '负责人' }];
+  table.columns = columns;
   table.dataSource = rows;
   search.addEventListener('input', () => {
     table.page = 1;
-    table.dataSource = rows.filter(resource => resource.name.includes(search.value.trim()));
+    table.dataSource = rows.filter(resource => columns.some(({ key }) => resource[key].includes(search.value.trim())));
   });
   row.append(search);
   content.append(row, table);
@@ -215,12 +233,12 @@ function renderProperties(content, item) {
   content.append(titleRow(item.title), node('p', '', '场景名称'), name, node('p', '', '太阳颜色'), palette);
 }
 
-function photo(project, index, className = '') {
+function photo(project, index, className = '', slide) {
   const figure = node('div', `prototype-photo ${className}`);
   figure.setAttribute('role', 'img');
-  figure.setAttribute('aria-label', galleryPhotos[index]);
-  figure.dataset.photo = String(index);
-  const url = project.images?.[index];
+  figure.setAttribute('aria-label', slide?.label ?? galleryPhotos[index]);
+  if (!slide?.image && index < galleryPhotos.length) figure.dataset.photo = String(index);
+  const url = slide?.image || project.images?.[index];
   if (url) {
     const image = node('img');
     image.src = url;
@@ -238,11 +256,19 @@ function renderCarousel(content, item, project, editing) {
   carousel.setAttribute('interval', '4200');
   carousel.setAttribute('show-progress', '');
   if (!editing) carousel.setAttribute('autoplay', '');
-  for (const [index, label] of galleryPhotos.entries()) {
+  for (const [index, details] of (item.props?.slides ?? defaultSlides(item)).entries()) {
     const slide = node('div', 'prototype-slide');
     const copy = node('div', 'prototype-hero-copy');
-    copy.append(node('p', 'prototype-photo-label', label), node('h3', '', item.title), node('p', '', item.text));
-    slide.append(photo(project, index), copy);
+    copy.append(node('p', 'prototype-photo-label', details.label), node('h3', '', details.title), node('p', '', details.text));
+    const url = prototypeLink(details.link);
+    if (url) {
+      const link = node('a', '', details.label || '查看详情');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      copy.append(link);
+    }
+    slide.append(photo(project, index, '', details), copy);
     carousel.append(slide);
   }
   content.append(carousel);
@@ -331,14 +357,12 @@ const renderers = {
   header: renderHeader, navigation: renderNavigation, metrics: renderMetrics, chart: renderChart, table: renderTable,
   layers: renderLayers, stage: renderStage, properties: renderProperties, carousel: renderCarousel, masonry: renderMasonry,
   social: renderSocial, 'social-nav': renderSocialNav, text: renderText,
-  button(content, item, project) {
-    content.append(button(item.text || item.title, () => project.activate?.(item)));
-  },
   image(content, item) {
+    if (!item.source) { content.append(node('span', '', item.title)); return; }
     const image = node('img', 'prototype-placed-image');
     image.alt = item.title;
-    if (item.source) { image.src = item.source; content.append(image); }
-    else content.append(node('span', '', item.title));
+    image.src = item.source;
+    content.append(image);
   },
   input(content, item) {
     const input = node('hy-input');
@@ -346,40 +370,43 @@ const renderers = {
     input.setAttribute('aria-label', item.title);
     content.append(input);
   },
-  hotspot(content, item, project, editing) {
-    const target = editing ? node('span', '', item.title) : button(item.title, () => project.activate?.(item));
-    content.append(target);
-  },
 };
 
 const containerRegions = {
   split: [['first', '左栏'], ['second', '右栏']],
   card: [['body', '内容区']],
   tabs: [['first', '标签一'], ['second', '标签二']],
-  group: [['body', '编组内容']],
+  group: [['body', '组内成员']],
 };
 
+export function prototypeRegions(item) {
+  if (item.type === 'tabs') return ['first', 'second'].map((key, index) => [key, item.props?.tabLabels?.[index] || defaultTabLabels[index]]);
+  if (item.type === 'split' && item.direction === 'vertical') return [['first', '上栏'], ['second', '下栏']];
+  return containerRegions[item.type] ?? [];
+}
+
 export function prototypeRegionLabel(item, region) {
-  if (item.type === 'split' && item.direction === 'vertical') return region === 'first' ? '上栏' : '下栏';
-  return containerRegions[item.type]?.find(([key]) => key === region)?.[1];
+  return prototypeRegions(item).find(([key]) => key === region)?.[1];
 }
 
-export function setPrototypeBackground(content, color = '') {
-  content.style.setProperty('--block-background', color);
-}
-
-export function createPrototypeBlock(item, project, editing = false) {
+export function createPrototypeBlock(item, project, editing = false, onAction) {
   const content = node('div', 'prototype-block');
   content.dataset.blockType = item.type;
-  setPrototypeBackground(content, item.background);
-  const regions = containerRegions[item.type];
-  if (!regions) {
-    renderers[item.type](content, item, project, editing);
+  if (item.background) content.style.setProperty('--block-background', item.background);
+  const regions = prototypeRegions(item);
+  if (!regions.length) {
+    renderers[item.type]?.(content, item, project, editing);
+    if (item.action || item.type === 'button' || item.type === 'hotspot') {
+      if (editing && item.type === 'hotspot') content.append(node('span', '', item.title));
+      else content.append(button(item.action?.label || item.text || item.title, event => onAction?.(item.action, event.currentTarget)));
+    }
     return content;
   }
 
   content.classList.add('prototype-container');
-  const component = node(item.type === 'group' ? 'div' : `hy-${item.type}`);
+  const grouped = item.type === 'group';
+  const component = grouped ? node('div', 'prototype-group-body') : node(`hy-${item.type}`);
+  if (grouped) content.classList.add('prototype-group');
   component.setAttribute('aria-label', item.title);
   if (item.type === 'split') {
     component.direction = item.direction ?? 'horizontal';
@@ -393,11 +420,11 @@ export function createPrototypeBlock(item, project, editing = false) {
     const region = node('div', 'prototype-container-region');
     region.dataset.prototypeRegion = key;
     region.dataset.regionLabel = prototypeRegionLabel(item, key);
-    if (item.type !== 'card' && item.type !== 'group') region.slot = key;
+    region.style.setProperty('--prototype-region-padding', `${item.props?.padding ?? 0}px`);
+    if (!grouped && item.type !== 'card') region.slot = key;
     component.append(region);
   }
   content.append(component);
-  if (item.type === 'card' && item.padding !== undefined) content.style.setProperty('--prototype-card-padding', `${item.padding}px`);
   return content;
 }
 
@@ -418,59 +445,55 @@ export function groupPrototypeBlocks(blocks) {
   return byParent;
 }
 
-export function renderPrototypePage(board, project) {
+export function renderPrototypePage(board, project, navigate) {
   setPrototypeBoard(board, project);
   board.classList.add('prototype-preview-board');
   const layers = new Map(project.blocks.map((item, index) => [item.id, index + 1]));
   const byParent = groupPrototypeBlocks([...project.blocks].sort((a, b) => a.y - b.y || a.x - b.x));
-  function layout(item) {
+  function activate(action, trigger) {
+    if (!action) return;
+    if (action.type === 'page') navigate?.(action.page);
+    else if (action.type === 'back') navigate?.('back');
+    else if (action.type === 'tab') {
+      const target = board.querySelector(`[data-preview-block="${action.target}"] > .prototype-container > hy-tabs`);
+      if (!target) return;
+      for (let region = target.closest('[data-prototype-region]'); region; region = region.parentElement.closest('[data-prototype-region]')) {
+        if (region.parentElement.localName === 'hy-tabs') region.parentElement.value = region.dataset.prototypeRegion;
+      }
+      target.value = action.region;
+      target.scrollIntoView({ block: 'nearest' });
+    } else if (action.type === 'dialog') {
+      const dialog = node('dialog', 'prototype-action-dialog');
+      dialog.setAttribute('aria-label', action.title);
+      const close = node('button', '', '关闭');
+      close.type = 'button';
+      close.addEventListener('click', () => dialog.close());
+      dialog.addEventListener('close', () => { dialog.remove(); trigger?.focus(); }, { once: true });
+      dialog.append(node('h3', '', action.title), node('p', '', action.text), close);
+      board.append(dialog);
+      dialog.showModal();
+    }
+  }
+  function layout(item, parent) {
     const container = node('section', 'prototype-layout-item');
+    container.classList.toggle('prototype-layout-group', item.type === 'group');
     container.toggleAttribute('data-fill', Boolean(item.fill));
+    container.dataset.previewBlock = String(item.id);
     container.setAttribute('aria-label', item.title);
-    container.style.setProperty('--block-x', item.parentId ? `${item.x}px` : `${item.x / project.width * 100}%`);
-    container.style.setProperty('--block-y', `${item.y}px`);
-    container.style.setProperty('--block-width', item.parentId ? `${item.width}px` : `${item.width / project.width * 100}%`);
-    container.style.setProperty('--block-height', `${item.height}px`);
+    const padding = parent?.props?.padding ?? 0;
+    container.style.setProperty('--block-x', parent ? `${item.x + padding}px` : `${item.x / project.width * 100}%`);
+    container.style.setProperty('--block-y', `${item.y + padding}px`);
+    container.style.setProperty('--block-width', parent && item.props?.fillWidth ? `max(0px, calc(100% - ${item.x + 2 * padding}px))`
+      : parent ? `${item.width}px` : `${item.width / project.width * 100}%`);
+    container.style.setProperty('--block-height', parent && item.props?.fillHeight ? `max(0px, calc(100% - ${item.y + 2 * padding}px))` : `${item.height}px`);
+    if (item.fill) container.style.setProperty('--prototype-fill-inset', `${padding}px`);
     container.style.setProperty('--block-layer', layers.get(item.id));
-    const content = createPrototypeBlock(item, project);
-    for (const child of (byParent.get(item.id) ?? []).filter(block => !block.hidden)) {
-      content.firstElementChild.querySelector(`:scope > [data-prototype-region="${child.region}"]`).append(layout(child));
+    const content = createPrototypeBlock(item, project, false, activate);
+    for (const child of byParent.get(item.id) ?? []) {
+      if (!child.hidden) content.firstElementChild.querySelector(`:scope > [data-prototype-region="${child.region}"]`).append(layout(child, item));
     }
     container.append(content);
     return container;
   }
-  board.replaceChildren(...(byParent.get(undefined) ?? []).filter(block => !block.hidden).map(layout));
-}
-
-export function renderPrototypeFlow(board, project, start = 'home', onNavigate) {
-  const pages = new Map([['home', project], ...(project.pages ?? []).map(page => [page.id, page])]);
-  const previous = [];
-  let active = pages.has(start) ? start : 'home';
-  let modal;
-  function show(id) {
-    modal?.close();
-    active = id;
-    renderPrototypePage(board, { ...pages.get(id), kind: project.kind, images: project.images, activate });
-    onNavigate?.(id);
-  }
-  function activate(block) {
-    if (block.action === 'page' && pages.has(block.target) && block.target !== active) {
-      previous.push(active);
-      show(block.target);
-    } else if (block.action === 'back' && previous.length) {
-      show(previous.pop());
-    } else if (block.action === 'dialog') {
-      modal?.remove();
-      modal = node('dialog', 'prototype-dialog');
-      modal.setAttribute('aria-label', block.title);
-      const close = node('button', '', '关闭');
-      close.type = 'button';
-      close.addEventListener('click', () => modal.close());
-      modal.append(node('h3', '', block.title), node('p', '', block.actionText), close);
-      modal.addEventListener('close', event => event.currentTarget.remove(), { once: true });
-      board.append(modal);
-      modal.showModal();
-    }
-  }
-  show(active);
+  board.replaceChildren(...(byParent.get(undefined) ?? []).filter(item => !item.hidden).map(item => layout(item)));
 }

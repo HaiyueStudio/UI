@@ -41,6 +41,8 @@ export class HYContextMenu extends HTMLElement {
       }
       .menu {
         box-sizing: border-box;
+        max-block-size: var(--hy-context-menu-max-height, none);
+        overflow: auto;
         min-width: 132px;
         padding: var(--hy-space-2, 4px);
         border: 1px solid var(--hy-border-color, #303746);

@@ -2343,7 +2343,7 @@ panel.addEventListener('window-rect-change', ({ detail }) =&gt; console.log(deta
     </section>
 
     <section class="component-section" id="prototype-editor" data-title="原型编辑器" data-tag="整页示例">
-      <div class="section-heading"><div><h2>原型编辑器</h2></div><p>用手柄移动板块，拖动边缘调整大小。板块可拖入分栏、卡片和标签页，也可拖回画布。预览时可操作组件，导出后可离线打开 HTML。</p></div>
+      <div class="section-heading"><div><h2>原型编辑器</h2></div><p>从模板开始，在图层树中管理板块，在画布上编辑。项目会保存到当前浏览器，也可下载项目文件或导出离线预览。</p></div>
       <div class="prototype-editor">
         <div class="prototype-toolbar">
           <label>模板<select id="prototype-template"><option value="admin">企业中台</option><option value="studio">编辑器工作台</option><option value="campaign">宣传页</option><option value="social">移动社交</option></select></label>
@@ -2352,101 +2352,90 @@ panel.addEventListener('window-rect-change', ({ detail }) =&gt; console.log(deta
             <hy-tooltip label="预览" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" data-prototype-mode="preview" aria-label="预览" aria-pressed="false"><hy-icon name="eye"></hy-icon></button></hy-tooltip>
           </div>
           <hy-tooltip label="全屏" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-fullscreen" aria-label="全屏" aria-pressed="false"><hy-icon name="fullscreen"></hy-icon></button></hy-tooltip>
-          <hy-tooltip class="prototype-export-tip" label="导出 HTML" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-export" aria-label="导出 HTML"><hy-icon name="download"></hy-icon></button></hy-tooltip>
-          <hy-tooltip label="导出项目 JSON" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-save-project" aria-label="导出项目 JSON"><hy-icon name="save"></hy-icon></button></hy-tooltip>
-          <hy-tooltip label="导入项目 JSON" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-load-project" aria-label="导入项目 JSON"><hy-icon name="upload"></hy-icon></button></hy-tooltip>
+          <button type="button" id="prototype-save-project">下载项目</button>
+          <button type="button" id="prototype-load-project">导入项目</button>
           <input id="prototype-project-file" type="file" accept=".json,application/json" hidden />
+          <hy-tooltip class="prototype-export-tip" label="导出 HTML" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-export" aria-label="导出 HTML"><hy-icon name="download"></hy-icon></button></hy-tooltip>
         </div>
-        <div class="prototype-tools" id="prototype-add-tools">
-          <hy-dropdown id="prototype-add" placement="bottom-start">
-            <hy-tooltip slot="trigger" label="添加组件" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" aria-label="添加组件" aria-haspopup="menu" aria-expanded="false"><hy-icon name="plus"></hy-icon></button></hy-tooltip>
-          </hy-dropdown>
-          <hy-tooltip label="撤销" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-undo" aria-label="撤销" disabled><hy-icon name="undo"></hy-icon></button></hy-tooltip>
-          <hy-tooltip label="重做" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-redo" aria-label="重做" disabled><hy-icon name="redo"></hy-icon></button></hy-tooltip>
-          <label>画布宽度（px）<input id="prototype-canvas-width" type="number" min="90" /></label>
-          <label>画布高度（px）<input id="prototype-canvas-height" type="number" min="48" /></label>
-          <hy-switch id="prototype-snap" label="吸附对齐" size="small"></hy-switch>
-          <details class="prototype-shortcuts">
-            <summary>快捷键</summary>
-            <p><kbd>Del</kbd> 删除 · <kbd>↑ ↓ ← →</kbd> 移动（<kbd>Shift</kbd> 加速） · <kbd>Esc</kbd> 取消选中 · <kbd>F</kbd> 全屏</p>
-            <p><kbd>Ctrl / ⌘</kbd> + <kbd>C</kbd> 复制 · <kbd>V</kbd> 粘贴 · <kbd>D</kbd> 创建副本 · <kbd>Z</kbd> 撤销 · <kbd>Shift + Z</kbd> 重做</p>
-            <p><kbd>Shift + F10</kbd> 打开画布菜单</p>
-            <p><kbd>Ctrl</kbd> + 滚轮缩放画布</p>
-            <p>拖动空白处框选 · <kbd>Shift</kbd> 追加 · 按住空格拖动画布</p>
-          </details>
-          <div class="prototype-zoom-controls" role="group" aria-label="画布缩放">
-            <hy-tooltip label="缩小画布" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-zoom-out" aria-label="缩小画布"><hy-icon name="zoom-out"></hy-icon></button></hy-tooltip>
-            <hy-tooltip label="重置缩放" delay="1000" placement="bottom"><button type="button" id="prototype-zoom-reset" aria-label="重置缩放，当前 100%">100%</button></hy-tooltip>
-            <hy-tooltip label="放大画布" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-zoom-in" aria-label="放大画布"><hy-icon name="zoom-in"></hy-icon></button></hy-tooltip>
-            <hy-tooltip label="适应画布" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-fit" aria-label="适应画布"><hy-icon name="expand"></hy-icon></button></hy-tooltip>
-            <hy-tooltip label="适应选区" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-fit-selection" aria-label="适应选区"><hy-icon name="fullscreen"></hy-icon></button></hy-tooltip>
+        <hy-tabs id="prototype-page-tabs" overflow-menu aria-label="原型页面">
+          <button slot="bar-end" type="button" class="prototype-icon-button" id="prototype-add-page" aria-label="新建空白页面">+</button>
+          <div id="prototype-page-panel">
+            <div class="prototype-tools" id="prototype-add-tools">
+              <hy-dropdown id="prototype-add" placement="bottom-start">
+                <hy-tooltip slot="trigger" label="添加组件" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" aria-label="添加组件" aria-haspopup="menu" aria-expanded="false"><hy-icon name="plus"></hy-icon></button></hy-tooltip>
+              </hy-dropdown>
+              <hy-tooltip label="撤销" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-undo" aria-label="撤销" disabled><hy-icon name="undo"></hy-icon></button></hy-tooltip>
+              <hy-tooltip label="重做" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-redo" aria-label="重做" disabled><hy-icon name="redo"></hy-icon></button></hy-tooltip>
+              <label>缩放<select id="prototype-zoom"><option value="fit" selected>适应窗口</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option></select></label>
+              <button type="button" id="prototype-zoom-out" aria-label="缩小画布"><hy-icon name="zoom-out"></hy-icon></button>
+              <button type="button" id="prototype-zoom-in" aria-label="放大画布"><hy-icon name="zoom-in"></hy-icon></button>
+              <button type="button" id="prototype-pan" aria-pressed="false">平移</button>
+              <hy-switch id="prototype-snap" label="吸附对齐" size="small"></hy-switch>
+              <button type="button" id="prototype-fit-selection" aria-label="适应选区"><hy-icon name="fullscreen"></hy-icon></button>
+              <label>排列<select id="prototype-arrange"><option value="">选择操作</option><option value="left">左对齐</option><option value="center-x">水平居中</option><option value="right">右对齐</option><option value="top">顶对齐</option><option value="center-y">垂直居中</option><option value="bottom">底对齐</option><option value="space-x">水平等距</option><option value="space-y">垂直等距</option></select></label>
+              <button type="button" id="prototype-copy-page">复制页面</button>
+              <button type="button" id="prototype-delete-page">删除页面</button>
+              <label>页面名称<input id="prototype-page-title" maxlength="80" /></label>
+              <label>画布宽度（px）<input id="prototype-canvas-width" type="number" min="90" max="4096" /></label>
+              <label>画布高度（px）<input id="prototype-canvas-height" type="number" min="48" max="48000" /></label>
+              <details class="prototype-shortcuts">
+                <summary>快捷键</summary>
+                <p><kbd>Del</kbd> 删除 · <kbd>↑ ↓ ← →</kbd> 移动（<kbd>Shift</kbd> 加速） · <kbd>Esc</kbd> 取消选中 · <kbd>F</kbd> 全屏</p>
+                <p><kbd>Ctrl / ⌘</kbd> + <kbd>C</kbd> 复制 · <kbd>V</kbd> 粘贴 · <kbd>D</kbd> 创建副本 · <kbd>Z</kbd> 撤销 · <kbd>Shift + Z</kbd> 重做</p>
+                <p><kbd>Shift + F10</kbd> 打开画布或图层菜单 · <kbd>Ctrl / ⌘ + G</kbd> 编组 · 加 <kbd>Shift</kbd> 解组</p>
+                <p>拖动空白处框选。按 <kbd>Shift</kbd> 或 <kbd>Ctrl / ⌘</kbd> 点击切换选中。按住 <kbd>空格</kbd> 拖动画布。</p>
+              </details>
+            </div>
+            <div class="prototype-workspace">
+              <details id="prototype-layer-panel" class="prototype-layer-panel" open>
+                <summary>层级结构</summary>
+                <div class="prototype-layer-actions">
+                  <button type="button" id="prototype-layer-visibility">隐藏图层</button>
+                  <button type="button" id="prototype-layer-lock">锁定图层</button>
+                </div>
+                <div id="prototype-layer-tree" aria-label="图层树"></div>
+              </details>
+              <div class="prototype-viewport" id="prototype-viewport" tabindex="0" aria-label="原型画布"></div>
+              <aside class="prototype-inspector" id="prototype-inspector" aria-labelledby="prototype-inspector-title">
+                <div class="prototype-inspector-heading">
+                  <h3 id="prototype-inspector-title">板块属性</h3>
+                  <hy-tooltip label="删除板块" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-remove" aria-label="删除板块"><hy-icon name="trash"></hy-icon></button></hy-tooltip>
+                </div>
+                <div class="prototype-inspector-main">
+                  <label>板块<select id="prototype-selection"></select></label>
+                  <label>标题<input id="prototype-title" type="text" maxlength="80" /></label>
+                  <label>正文<input id="prototype-text" type="text" maxlength="250" /></label>
+                </div>
+                <div class="prototype-inspector-geometry">
+                  <label>X<input id="prototype-x" type="number" min="0" /></label>
+                  <label>Y<input id="prototype-y" type="number" min="0" /></label>
+                  <label>宽度<input id="prototype-width" type="number" min="90" /></label>
+                  <label>高度<input id="prototype-height" type="number" min="48" /></label>
+                  <label>尺寸模式<select id="prototype-sizing"><option value="fixed">固定尺寸</option><option value="fill">撑满容器</option></select></label>
+                  <label>相对容器对齐<select id="prototype-align"><option value="">选择操作</option><option value="left">左对齐</option><option value="center-x">水平居中</option><option value="right">右对齐</option><option value="top">顶部对齐</option><option value="center-y">垂直居中</option><option value="bottom">底部对齐</option></select></label>
+                  <label hidden>分栏方向<select id="prototype-split-direction"><option value="horizontal">左右</option><option value="vertical">上下</option></select></label>
+                </div>
+                <div class="prototype-inspector-heading"><hy-color-picker id="prototype-background" aria-label="背景色"></hy-color-picker><button type="button" id="prototype-background-reset" aria-label="恢复默认背景色"><hy-icon name="reset"></hy-icon></button></div>
+                <details id="prototype-properties"><summary>组件配置</summary><div id="prototype-property-fields"></div></details>
+              </aside>
+            </div>
+            <details id="prototype-connections" class="prototype-layer-panel" hidden>
+              <summary>交互连线</summary>
+              <ul id="prototype-connection-list"></ul>
+            </details>
           </div>
-        </div>
-        <hy-tabs class="prototype-page-tabs" id="prototype-page-tabs" aria-label="原型页面" overflow-menu>
-        <div class="prototype-page-actions" id="prototype-page-actions" slot="bar-end">
-          <hy-tooltip label="添加页面" delay="1000"><button type="button" class="prototype-icon-button" id="prototype-page-add" aria-label="添加页面"><hy-icon name="plus"></hy-icon></button></hy-tooltip>
-          <hy-tooltip label="删除页面" delay="1000"><button type="button" class="prototype-icon-button" id="prototype-page-remove" aria-label="删除页面"><hy-icon name="trash"></hy-icon></button></hy-tooltip>
-        </div>
-        <div class="prototype-workspace" slot="home">
-          <aside class="prototype-layers" id="prototype-layers" aria-label="图层面板">
-            <div class="prototype-layer-actions">
-              <hy-tooltip label="图层置顶" delay="1000"><button type="button" class="prototype-icon-button" id="prototype-layer-top" aria-label="图层置顶"><hy-icon name="arrow-up"></hy-icon></button></hy-tooltip>
-              <hy-tooltip label="图层置底" delay="1000"><button type="button" class="prototype-icon-button" id="prototype-layer-bottom" aria-label="图层置底"><hy-icon name="arrow-down"></hy-icon></button></hy-tooltip>
-            </div>
-            <label>页面名称<input type="text" id="prototype-page-title" maxlength="80" /></label>
-            <h3>图层</h3>
-            <ul id="prototype-layer-list" class="prototype-layer-list"></ul>
-          </aside>
-          <hy-selection-box class="prototype-viewport" id="prototype-viewport" tabindex="0" aria-label="原型画布" cancel="[data-prototype-grip], [part~='handle'], [part~='bar']"></hy-selection-box>
-          <fieldset class="prototype-inspector" id="prototype-inspector">
-            <legend>板块属性</legend>
-            <div class="prototype-inspector-main">
-              <label>板块<select id="prototype-selection"></select></label>
-              <label>标题<input id="prototype-title" type="text" maxlength="80" /></label>
-              <label>正文<input id="prototype-text" type="text" maxlength="250" /></label>
-              <hy-tooltip label="删除板块" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-remove" aria-label="删除板块"><hy-icon name="trash"></hy-icon></button></hy-tooltip>
-            </div>
-            <div class="prototype-inspector-geometry">
-              <label>X<input id="prototype-x" type="number" min="0" /></label>
-              <label>Y<input id="prototype-y" type="number" min="0" /></label>
-              <label>宽度<input id="prototype-width" type="number" min="90" /></label>
-              <label>高度<input id="prototype-height" type="number" min="48" /></label>
-              <label>尺寸模式<select id="prototype-sizing"><option value="fixed">固定尺寸</option><option value="fill">撑满容器</option></select></label>
-              <div class="prototype-inspector-field">
-                <span>对齐</span>
-                <hy-dropdown id="prototype-align" placement="bottom-start">
-                  <hy-tooltip slot="trigger" label="相对容器对齐" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" aria-label="相对容器对齐" aria-haspopup="menu" aria-expanded="false"><hy-icon name="columns"></hy-icon></button></hy-tooltip>
-                </hy-dropdown>
-              </div>
-              <label hidden>分栏方向<select id="prototype-split-direction"><option value="horizontal">左右</option><option value="vertical">上下</option></select></label>
-            </div>
-            <div class="prototype-inspector-appearance">
-              <div class="prototype-inspector-field"><span>背景色</span><hy-color-picker id="prototype-background" aria-label="背景色"></hy-color-picker></div>
-              <hy-tooltip label="恢复默认背景色" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-background-reset" aria-label="恢复默认背景色"><hy-icon name="reset"></hy-icon></button></hy-tooltip>
-            </div>
-            <div id="prototype-batch" class="prototype-inspector-field" hidden>
-              <output id="prototype-selection-count" aria-live="polite"></output>
-              <label>批量操作<select id="prototype-batch-action">
-                <option value="">选择操作</option><option value="left">左对齐</option><option value="center">水平居中</option><option value="right">右对齐</option>
-                <option value="top">顶部对齐</option><option value="middle">垂直居中</option><option value="bottom">底部对齐</option>
-                <option value="distribute-x">水平等距</option><option value="distribute-y">垂直等距</option>
-                <option value="size">统一宽高</option><option value="group">编组</option>
-              </select></label>
-            </div>
-            <label hidden>卡片内边距（px）<input type="number" id="prototype-padding" min="0" /></label>
-            <label hidden>图片文件<input type="file" id="prototype-image" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" /></label>
-            <div id="prototype-interaction" class="prototype-inspector-field" hidden>
-              <label>点击动作<select id="prototype-action"><option value="">无</option><option value="page">跳转页面</option><option value="back">返回上一页</option><option value="dialog">打开弹窗</option></select></label>
-              <label hidden>目标页面<select id="prototype-action-target"></select></label>
-              <label hidden>弹窗内容<input type="text" id="prototype-action-text" maxlength="500" /></label>
-            </div>
-          </fieldset>
-        </div>
         </hy-tabs>
         <hy-context-menu id="prototype-context-menu"></hy-context-menu>
+        <dialog id="prototype-layer-destination" class="prototype-action-dialog" aria-label="移到容器">
+          <form method="dialog">
+            <label>目标容器<select id="prototype-layer-move"></select></label>
+            <button type="button" id="prototype-layer-cancel">取消</button>
+            <button type="submit" value="move">移动</button>
+          </form>
+        </dialog>
         <output id="prototype-status" aria-live="polite"></output>
+        <output id="prototype-draft-status" aria-live="polite"></output>
         <output id="prototype-artwork-status" aria-live="polite"></output>
-        <output id="prototype-save-status" aria-live="polite"></output>
       </div>
     </section>
     <footer class="page-footer"><span>Haiyue UI</span><p>Dependency-free interface primitives for creative tools.</p><a href="#content">回到顶部 <hy-icon name="arrow-up"></hy-icon></a></footer>
