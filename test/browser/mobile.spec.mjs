@@ -36,12 +36,25 @@ async function touchDrag(session, target, dx, dy, fraction = .5) {
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-test('PC and mobile catalogs link both ways and the mobile layout fits a narrow viewport', async ({ page }) => {
-  await page.goto('/examples/');
-  const pc = page.getByRole('navigation', { name: '示例分类' });
-  await expect(pc.getByRole('link', { name: 'PC 端' })).toHaveAttribute('aria-current', 'page');
-  await pc.getByRole('link', { name: '移动端' }).click();
-  await expect(page).toHaveURL(/\/examples\/mobile\/$/u);
+test('gallery tabs switch the component lists in place and preserve PC anchors', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/examples/#input');
+  const catalog = page.getByRole('tablist', { name: '示例分类' });
+  const pc = catalog.getByRole('tab', { name: 'PC 端' });
+  const mobile = catalog.getByRole('tab', { name: '移动端' });
+  await expect(pc).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#component-nav')).toBeVisible();
+  await expect(page.locator('#mobile')).toBeHidden();
+  await pc.press('ArrowRight');
+  await expect(page).toHaveURL(/\/examples\/#mobile$/u);
+  await expect(mobile).toBeFocused();
+  await expect(mobile).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#component-nav')).toBeHidden();
+  await expect.poll(() => page.locator('#catalog-tabs').evaluate(element => {
+    const panel = element.querySelector('#mobile');
+    return getComputedStyle(element).backgroundColor === getComputedStyle(panel).backgroundColor;
+  })).toBe(true);
+  await expect(page.getByRole('complementary', { name: '移动组件索引' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '移动端组件', level: 1 })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 700 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
@@ -56,12 +69,21 @@ test('PC and mobile catalogs link both ways and the mobile layout fits a narrow 
   await expect(messages).toHaveAttribute('aria-current', 'page');
   await app.locator('hy-nav-bar').getByRole('button', { name: '返回' }).click();
   await expect(home).toHaveAttribute('aria-current', 'page');
-  await page.getByRole('link', { name: 'PC 端' }).click();
-  await expect(page).toHaveURL(/\/examples\/$/u);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/examples\/#input$/u);
+  await expect(pc).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#mobile')).toBeHidden();
+  await page.goForward();
+  await expect(mobile).toHaveAttribute('aria-selected', 'true');
+  await mobile.press('ArrowLeft');
+  await expect(page).toHaveURL(/\/examples\/#input$/u);
 });
 
-test('device presets resize the iframe viewport and preserve shared component state', async ({ page }) => {
+test('the mobile deep link opens its tab and device presets preserve component state', async ({ page }) => {
   await page.goto('/examples/mobile/');
+  await expect(page).toHaveURL(/\/examples\/#mobile$/u);
+  const catalog = page.getByRole('tablist', { name: '示例分类' });
+  await expect(catalog.getByRole('tab', { name: '移动端' })).toHaveAttribute('aria-selected', 'true');
   const app = page.frameLocator('#device-preview');
   const viewport = () => app.locator('html').evaluate(element =>
     [element.ownerDocument.defaultView.innerWidth, element.ownerDocument.defaultView.innerHeight]);
@@ -78,6 +100,10 @@ test('device presets resize the iframe viewport and preserve shared component st
   await page.getByRole('button', { name: '横屏' }).click();
   await expect.poll(viewport).toEqual([1180, 820]);
   await expect(page.locator('#device-dimensions')).toHaveText('1180 × 820 CSS px');
+  await expect(input).toHaveValue('保留当前表单');
+  await catalog.getByRole('tab', { name: 'PC 端' }).click();
+  await expect(page.locator('#device-preview')).toBeHidden();
+  await catalog.getByRole('tab', { name: '移动端' }).click();
   await expect(input).toHaveValue('保留当前表单');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.getByRole('button', { name: '切换深色主题' }).click();

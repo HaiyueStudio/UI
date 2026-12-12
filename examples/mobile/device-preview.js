@@ -1,4 +1,6 @@
 const byId = id => document.getElementById(id);
+const gallery = byId('mobile');
+const catalogTabs = gallery.parentElement;
 const size = byId('device-size');
 const rotate = byId('device-rotate');
 const dimensions = byId('device-dimensions');
@@ -13,13 +15,14 @@ let ready = false;
 let pendingDemo;
 
 function fitDevice() {
+  if (!gallery.clientHeight) return;
   const [portraitWidth, portraitHeight] = size.value.split('x').map(Number);
   const [width, height] = landscape ? [portraitHeight, portraitWidth] : [portraitWidth, portraitHeight];
   const outerWidth = width + bezel;
   const outerHeight = height + bezel;
   const availableWidth = Math.max(1, stage.clientWidth - 16);
-  const galleryTop = stage.parentElement.getBoundingClientRect().top + window.scrollY;
-  const availableHeight = Math.max(420, window.innerHeight - galleryTop - 32);
+  const controlsHeight = stage.parentElement.getBoundingClientRect().top - gallery.getBoundingClientRect().top + gallery.scrollTop;
+  const availableHeight = Math.max(420, gallery.clientHeight - controlsHeight - 32);
   const scale = Math.min(1, availableWidth / outerWidth, availableHeight / outerHeight);
   fit.style.setProperty('--preview-width', `${outerWidth * scale}px`);
   fit.style.setProperty('--preview-height', `${outerHeight * scale}px`);
@@ -37,7 +40,9 @@ function send(type, value) {
 }
 
 function applyTheme(dark) {
-  document.documentElement.dataset.hyTheme = dark ? 'dark' : 'light';
+  const colorScheme = dark ? 'dark' : 'light';
+  gallery.dataset.hyTheme = colorScheme;
+  if (catalogTabs.value === 'mobile') catalogTabs.dataset.hyTheme = colorScheme;
   theme.setAttribute('aria-pressed', String(dark));
   theme.setAttribute('aria-label', dark ? '切换浅色主题' : '切换深色主题');
 }
@@ -48,12 +53,13 @@ rotate.addEventListener('click', () => {
   rotate.setAttribute('aria-pressed', String(landscape));
   fitDevice();
 });
-new ResizeObserver(fitDevice).observe(stage);
-window.addEventListener('resize', fitDevice);
+const resize = new ResizeObserver(fitDevice);
+resize.observe(stage);
+resize.observe(gallery);
 fitDevice();
 
 theme.addEventListener('click', () => {
-  const dark = document.documentElement.dataset.hyTheme !== 'dark';
+  const dark = gallery.dataset.hyTheme !== 'dark';
   applyTheme(dark);
   if (ready) send('theme', dark);
 });
@@ -63,7 +69,7 @@ window.addEventListener('message', event => {
   if (event.data.type === 'theme') applyTheme(event.data.value === true);
   if (event.data.type === 'ready') {
     ready = true;
-    send('theme', document.documentElement.dataset.hyTheme === 'dark');
+    send('theme', gallery.dataset.hyTheme === 'dark');
     if (pendingDemo) send('demo', pendingDemo);
     pendingDemo = undefined;
   }

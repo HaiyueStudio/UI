@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../themes/haiyue-light.css" />
   <link rel="stylesheet" href="../themes/haiyue-dark.css" />
   <link rel="stylesheet" href="./examples.css" />
-  <link rel="stylesheet" href="./gallery-platforms.css" />
+  <link rel="stylesheet" href="./mobile/device-preview.css" />
   <link rel="stylesheet" href="./prototype-page.css" />
   <link rel="stylesheet" href="./prototype-editor.css" />
   <style id="design-skin-css">
@@ -96,14 +96,8 @@
 </head>
 <body>
   <a class="skip-link" href="#content">跳到组件示例</a>
-  <header class="gallery-topbar">
-    <nav class="gallery-platforms" aria-label="示例分类">
-      <a href="./" aria-current="page">PC 端</a>
-      <a href="./mobile/">移动端</a>
-    </nav>
-  </header>
-
-  <hy-split id="gallery-shell" class="gallery-shell" direction="horizontal" ratio="0.22" min-first="224" min-second="480" bar-size="5" aria-label="示例导航与内容分栏">
+  <hy-tabs id="catalog-tabs" aria-label="示例分类">
+  <hy-split slot="pc" id="gallery-shell" class="gallery-shell" direction="horizontal" ratio="0.22" min-first="224" min-second="480" bar-size="5" aria-label="示例导航与内容分栏">
   <aside class="sidebar" slot="first" aria-label="组件导航">
     <div class="brand">
       <img class="brand-mark" src="./assets/haiyue-logo.png" width="34" height="34" alt="" />
@@ -2448,6 +2442,61 @@ panel.addEventListener('window-rect-change', ({ detail }) =&gt; console.log(deta
     <footer class="page-footer"><span>Haiyue UI</span><p>Dependency-free interface primitives for creative tools.</p><a href="#content">回到顶部 <hy-icon name="arrow-up"></hy-icon></a></footer>
   </main>
   </hy-split>
+  <section id="mobile" slot="mobile" tabindex="-1" data-hy-theme="light" aria-label="移动端组件">
+    <div class="mobile-gallery">
+    <h1>移动端组件</h1>
+    <div class="device-controls">
+      <label>设备尺寸<select id="device-size">
+        <optgroup label="手机">
+          <option value="360x800">小屏手机 · 360 × 800</option>
+          <option value="375x667">iPhone SE · 375 × 667</option>
+          <option value="390x844" selected>iPhone 13 / 14 · 390 × 844</option>
+          <option value="412x915">Android 大屏 · 412 × 915</option>
+          <option value="430x932">iPhone 15 Pro Max · 430 × 932</option>
+          <option value="440x956">超大屏手机 · 440 × 956</option>
+        </optgroup>
+        <optgroup label="平板">
+          <option value="744x1133">iPad mini · 744 × 1133</option>
+          <option value="820x1180">iPad Air 11″ · 820 × 1180</option>
+          <option value="1024x1366">iPad Air 13″ · 1024 × 1366</option>
+        </optgroup>
+      </select></label>
+      <button type="button" id="device-rotate" aria-pressed="false">横屏</button>
+      <button type="button" id="theme" aria-pressed="false" aria-label="切换深色主题">主题</button>
+      <output id="device-dimensions" aria-live="polite">390 × 844 CSS px</output>
+    </div>
+    <div class="device-showcase">
+      <aside class="reference" aria-label="移动组件索引">
+        <h2>移动端组件</h2>
+        <ul>
+          <li><button type="button" data-demo="home">NavBar / TabBar<span>页头与底部导航</span></button></li>
+          <li><button type="button" data-demo="home">Cell / NoticeBar<span>列表行与通知</span></button></li>
+          <li><button type="button" data-demo="home">PullRefresh<span>下拉刷新</span></button></li>
+          <li><button type="button" data-demo="messages">SwipeCell<span>侧滑操作</span></button></li>
+          <li><button type="button" data-demo="account">NumberKeyboard<span>数字键盘</span></button></li>
+          <li><button type="button" data-demo="actions">ActionSheet<span>操作面板</span></button></li>
+          <li><button type="button" data-demo="contacts">IndexBar<span>字母索引</span></button></li>
+          <li><button type="button" data-demo="booking">WheelPicker<span>滚轮选择</span></button></li>
+          <li><button type="button" data-demo="booking-panel">BottomPanel<span>可拖拽底部面板</span></button></li>
+        </ul>
+        <h2>跨端通用组件</h2>
+        <ul>
+          <li><button type="button" data-demo="shared-form">表单输入<span>输入框、下拉选择、步进器、单选、多选、开关、滑块、日期</span></button></li>
+          <li><button type="button" data-demo="shared-display">展示组件<span>头像、徽标、标签、卡片、进度</span></button></li>
+          <li><button type="button" data-demo="shared-feedback">按钮与反馈<span>Button、Toast、Modal</span></button></li>
+        </ul>
+      </aside>
+      <section class="device-stage" aria-label="设备预览">
+        <div class="device-fit" id="device-fit">
+          <div class="device-shell" id="device-shell">
+            <iframe id="device-preview" title="移动组件预览" src="./mobile/workbench.html" loading="lazy" width="390" height="844"></iframe>
+          </div>
+        </div>
+      </section>
+    </div>
+    </div>
+  </section>
+  </hy-tabs>
 
   <hy-modal id="theme-settings" heading="自定义皮肤" width="480" data-hy-theme="light">
     <div class="theme-editor-intro"><span class="theme-editor-eyebrow">THEME STUDIO</span><p>以陶土为起点，调出你的界面风格。修改实时预览，自动保存在当前浏览器。</p></div>
@@ -2469,5 +2518,6 @@ panel.addEventListener('window-rect-change', ({ detail }) =&gt; console.log(deta
   <div class="command" id="command" hidden><div class="command-backdrop"></div><div class="command-panel" role="dialog" aria-modal="true" aria-label="快速跳转"><hy-input id="command-input" placeholder="输入组件名称…" autocomplete="off" aria-label="快速查找组件" allow-clear><hy-icon slot="prefix" name="search"></hy-icon></hy-input><div id="command-results"></div><small><kbd>↑↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Close</small></div></div>
 
   <script type="module" src="./examples.js"></script>
+  <script type="module" src="./mobile/device-preview.js"></script>
 </body>
 </html>

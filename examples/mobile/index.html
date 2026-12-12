@@ -1,75 +1,14 @@
 <!doctype html>
-<html lang="zh-CN" data-hy-locale="zh-CN" data-hy-theme="light">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="0; url=../#mobile">
+  <link rel="canonical" href="../#mobile">
   <title>Haiyue UI · 移动端组件</title>
-  <link rel="stylesheet" href="../../themes/haiyue-light.css">
-  <link rel="stylesheet" href="../../themes/haiyue-dark.css">
-  <link rel="stylesheet" href="../gallery-platforms.css">
-  <link rel="stylesheet" href="./mobile.css">
-  <link rel="stylesheet" href="./device-preview.css">
-  <script type="module" src="./device-preview.js"></script>
 </head>
 <body>
-  <header class="gallery-topbar">
-    <nav class="gallery-platforms" aria-label="示例分类">
-      <a href="../">PC 端</a>
-      <a href="./" aria-current="page">移动端</a>
-    </nav>
-    <a class="brand" href="../"><img src="../assets/haiyue-logo.png" alt="" width="25" height="25">Haiyue UI</a>
-    <button type="button" class="theme" id="theme" aria-label="切换深色主题" aria-pressed="false">主题</button>
-  </header>
-  <main class="mobile-gallery">
-    <header class="page-title"><h1>移动端组件</h1></header>
-    <div class="device-controls">
-      <label>设备尺寸<select id="device-size">
-        <optgroup label="手机">
-          <option value="360x800">小屏手机 · 360 × 800</option>
-          <option value="375x667">iPhone SE · 375 × 667</option>
-          <option value="390x844" selected>iPhone 13 / 14 · 390 × 844</option>
-          <option value="412x915">Android 大屏 · 412 × 915</option>
-          <option value="430x932">iPhone 15 Pro Max · 430 × 932</option>
-          <option value="440x956">超大屏手机 · 440 × 956</option>
-        </optgroup>
-        <optgroup label="平板">
-          <option value="744x1133">iPad mini · 744 × 1133</option>
-          <option value="820x1180">iPad Air 11″ · 820 × 1180</option>
-          <option value="1024x1366">iPad Air 13″ · 1024 × 1366</option>
-        </optgroup>
-      </select></label>
-      <button type="button" id="device-rotate" aria-pressed="false">横屏</button>
-      <output id="device-dimensions" aria-live="polite">390 × 844 CSS px</output>
-    </div>
-    <div class="device-showcase">
-      <aside class="reference" aria-label="移动组件索引">
-        <h2>移动端组件</h2>
-        <ul>
-          <li><button type="button" data-demo="home">NavBar / TabBar<span>页头与底部导航</span></button></li>
-          <li><button type="button" data-demo="home">Cell / NoticeBar<span>列表行与通知</span></button></li>
-          <li><button type="button" data-demo="home">PullRefresh<span>下拉刷新</span></button></li>
-          <li><button type="button" data-demo="messages">SwipeCell<span>侧滑操作</span></button></li>
-          <li><button type="button" data-demo="account">NumberKeyboard<span>数字键盘</span></button></li>
-          <li><button type="button" data-demo="actions">ActionSheet<span>操作面板</span></button></li>
-          <li><button type="button" data-demo="contacts">IndexBar<span>字母索引</span></button></li>
-          <li><button type="button" data-demo="booking">WheelPicker<span>滚轮选择</span></button></li>
-          <li><button type="button" data-demo="booking-panel">BottomPanel<span>可拖拽底部面板</span></button></li>
-        </ul>
-        <h2>跨端通用组件</h2>
-        <ul>
-          <li><button type="button" data-demo="shared-form">表单输入<span>输入框、下拉选择、步进器、单选、多选、开关、滑块、日期</span></button></li>
-          <li><button type="button" data-demo="shared-display">展示组件<span>头像、徽标、标签、卡片、进度</span></button></li>
-          <li><button type="button" data-demo="shared-feedback">按钮与反馈<span>Button、Toast、Modal</span></button></li>
-        </ul>
-      </aside>
-      <section class="device-stage" aria-label="设备预览">
-        <div class="device-fit" id="device-fit">
-          <div class="device-shell" id="device-shell">
-            <iframe id="device-preview" title="移动组件预览" src="./workbench.html" width="390" height="844"></iframe>
-          </div>
-        </div>
-      </section>
-    </div>
-  </main>
+  <p><a href="../#mobile">打开移动端组件示例</a></p>
+  <script>location.replace(new URL('../#mobile', location.href));</script>
 </body>
 </html>

@@ -50,7 +50,7 @@ product entry points.
 
 ## 移动端组件
 
-左上角可在 [PC 端](./examples/) 和 [移动端](./examples/mobile/) 示例之间切换。移动端包含手机、iPad 预设和横屏模式，预览框缩放时保留内部真实的 CSS 视口和当前组件状态。「通用」页演示输入、选择、表单控件、展示和弹层等跨端组件。移动组件范围参考了 [Vant 移动组件目录](https://vant-ui.github.io/vant/mobile) 和 [Ant Design Mobile 的 TabBar](https://mobile.ant.design/zh/components/tab-bar/)。
+组件示例用 Tab 切换 [PC 端](./examples/) 和 [移动端](./examples/#mobile) 列表。移动端包含手机、iPad 预设和横屏模式，预览框缩放时保留内部真实的 CSS 视口和当前组件状态。「通用」页演示输入、选择、表单控件、展示和弹层等跨端组件。移动组件范围参考了 [Vant 移动组件目录](https://vant-ui.github.io/vant/mobile) 和 [Ant Design Mobile 的 TabBar](https://mobile.ant.design/zh/components/tab-bar/)。
 
 | 组件及独立子路径 | 主要接口 |
 | --- | --- |

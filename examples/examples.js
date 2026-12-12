@@ -12,6 +12,8 @@ import { initializePrototypeEditor } from './prototype-editor.js';
 import { exampleIcon } from './example-icons.js';
 
 defineHaiyueUI();
+const catalogTabs = document.getElementById('catalog-tabs');
+catalogTabs.options = [{ value: 'pc', label: 'PC 端' }, { value: 'mobile', label: '移动端' }];
 initializeGalleryThemes();
 initializePresentationExamples();
 initializeComponentUpgrades();
@@ -261,6 +263,7 @@ function filterNavigation(query) {
 
 search.addEventListener('input', () => filterNavigation(search.value.toLocaleLowerCase()));
 document.addEventListener('keydown', event => {
+  if (catalogTabs.value !== 'pc') return;
   const editing = event.composedPath().some(node => node instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA|HY-INPUT|HY-SELECT)$/.test(node.tagName));
   if (event.key === '/' && !editing) {
     event.preventDefault();
@@ -1333,3 +1336,36 @@ for (const button of document.querySelectorAll('[data-open-window]')) {
   panel.addEventListener('window-activate', () => { byId('window-state-result').textContent = `当前窗口：${panel.heading}`; });
   panel.addEventListener('window-close', () => { byId('window-state-result').textContent = `已关闭：${panel.heading}`; });
 }
+
+let pcHash = '';
+const skipLink = document.querySelector('.skip-link');
+
+function syncCatalogFromLocation() {
+  const mobile = location.hash === '#mobile';
+  const value = mobile ? 'mobile' : 'pc';
+  if (catalogTabs.value !== value) catalogTabs.value = value;
+  skipLink.href = mobile ? '#mobile' : '#content';
+  if (mobile) {
+    catalogTabs.dataset.hyTheme = byId('mobile').dataset.hyTheme;
+    closeCommand();
+  } else {
+    delete catalogTabs.dataset.hyTheme;
+    pcHash = location.hash;
+  }
+}
+
+catalogTabs.addEventListener('tab-change', event => {
+  if (event.composedPath()[0] !== catalogTabs) return;
+  const url = new URL(location.href);
+  if (event.detail.value === 'mobile') {
+    if (url.hash !== '#mobile') pcHash = url.hash;
+    url.hash = 'mobile';
+  } else {
+    url.hash = pcHash;
+  }
+  if (url.href !== location.href) history.pushState(null, '', url);
+  syncCatalogFromLocation();
+});
+window.addEventListener('hashchange', syncCatalogFromLocation);
+window.addEventListener('popstate', syncCatalogFromLocation);
+syncCatalogFromLocation();

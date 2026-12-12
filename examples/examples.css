@@ -59,10 +59,26 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 .skip-link:focus { transform: translateY(0); }
 
+#catalog-tabs {
+  block-size: 100vh;
+  block-size: 100dvh;
+  grid-template-rows: 44px minmax(0, 1fr);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+#catalog-tabs:not(:defined) > [slot="mobile"] { display: none; }
+#catalog-tabs[value="mobile"] { background: var(--hy-canvas-color); }
+#catalog-tabs::part(bar) {
+  inline-size: max-content;
+  margin-inline-start: var(--hy-space-4, 8px);
+  --hy-control-height-sm: 40px;
+  --hy-tabs-bar-bg-color: transparent;
+  --hy-panel-bg-color: var(--hy-surface-elevated-color, var(--panel-2));
+}
 .gallery-shell {
-  width: 100vw;
-  height: calc(100vh - 50px);
-  height: calc(100dvh - 50px);
+  width: 100%;
+  height: 100%;
   --hy-split-bg-color: transparent;
   --hy-split-pane-bg-color: transparent;
   --hy-split-bar-color: var(--line-soft);
