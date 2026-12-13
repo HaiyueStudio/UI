@@ -10,6 +10,7 @@ export class HYNoticeBar extends HTMLElement {
   private readonly _text: HTMLElement;
   private readonly _rotation: HTMLSlotElement;
   private _motion?: MediaQueryList;
+  private _connectedDocument: Document | undefined;
   private readonly _message: HTMLSlotElement;
   private readonly _close: HTMLButtonElement;
   private _stopLocale: (() => void) | undefined;
@@ -98,6 +99,7 @@ export class HYNoticeBar extends HTMLElement {
   }
 
   connectedCallback(): void {
+    this._connectedDocument = this.ownerDocument;
     upgradeProperties(this, 'scrollable', 'scrollSpeed', 'paused', 'scrollDelay', 'wrap', 'pauseOnHover', 'interval', 'transition', 'messages');
     this._motion = this.ownerDocument.defaultView!.matchMedia('(prefers-reduced-motion: reduce)');
     this._motion.addEventListener('change', this._showCurrent);
@@ -110,8 +112,11 @@ export class HYNoticeBar extends HTMLElement {
   disconnectedCallback(): void {
     this._resize.disconnect();
     this._motion?.removeEventListener('change', this._showCurrent);
-    this.ownerDocument.removeEventListener('visibilitychange', this._visibility);
-    this.ownerDocument.defaultView?.clearTimeout(this._delayTimer);
+    // During adoption ownerDocument may already point at the receiving frame.
+    this._connectedDocument?.removeEventListener('visibilitychange', this._visibility);
+    this._connectedDocument?.defaultView?.clearTimeout(this._delayTimer);
+    this._connectedDocument = undefined;
+    this._delayTimer = 0;
     this._stopLocale?.();
     this._stopLocale = undefined;
   }
@@ -165,7 +170,7 @@ export class HYNoticeBar extends HTMLElement {
   restart(): void {
     this._index = 0;
     this._showCurrent();
-    const view = this.ownerDocument.defaultView;
+    const view = this._connectedDocument?.defaultView;
     view?.clearTimeout(this._delayTimer);
     this._ticker.removeAttribute('data-waiting');
     if (!view || !this.scrollable || !this.isConnected) return;

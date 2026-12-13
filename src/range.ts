@@ -195,7 +195,7 @@ export class HYRange extends HTMLElement {
   set min(value: number) { this.setAttribute('min', String(finiteOr(value, DEFAULT_MIN))); }
 
   get max(): number {
-    const value = Number(this.getAttribute('max'));
+    const value = Number(this.getAttribute('max') ?? Number.NaN);
     return Number.isFinite(value) && (value > this.min || (this.controlled && value === this.min)) ? value : Math.max(DEFAULT_MAX, this.min + DEFAULT_MAX);
   }
   set max(value: number) {
@@ -341,15 +341,29 @@ export class HYRange extends HTMLElement {
   private _onPointerDown = (event: PointerEvent): void => {
     if (this.disabled || this._dragSession || event.defaultPrevented) return;
     const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('.handle') : null;
-    const handle = this._resolvePointerHandle(target?.dataset.handle, this._valueFromPointer(event));
+    let last = this._valueFromPointer(event);
+    const handle = this._resolvePointerHandle(target?.dataset.handle, last);
     const initial = this._serializedValue();
     const session = {};
     if (!this._drag.start(event, this._stage, {
       start: () => true,
-      move: move => this._commitValue(this._valueFromPointer(move), handle, true),
-      end: (_, cancelled) => {
+      move: move => {
+        last = this._valueFromPointer(move);
+        this._commitValue(last, handle, true);
+      },
+      end: (up, cancelled) => {
         this._setActiveHandle(handle, false);
         if (this._dragSession !== session) return;
+        if (!cancelled) {
+          // Some browsers coalesce the last movement into pointerup.
+          const final = this._valueFromPointer(up);
+          if (final !== last) {
+            const previous = this._serializedValue();
+            this._commitValue(final, handle, false);
+            if (previous !== this._serializedValue()) this._dispatchValueEvent('value-input', handle);
+            if (this._dragSession !== session) return;
+          }
+        }
         this._dragSession = null;
         if (cancelled && this.controlled) this._dispatchValueEvent('value-cancel', handle);
         else if (initial !== this._serializedValue()) this._dispatchValueEvent('value-change', handle);
@@ -359,7 +373,10 @@ export class HYRange extends HTMLElement {
     this._dragSession = session;
     this._setActiveHandle(handle, true);
     (handle === 'lower' ? this._lowerHandle : this._upperHandle).focus();
-    if (this._dragSession === session) this._commitValue(this._valueFromPointer(event), handle, true);
+    if (this._dragSession === session) {
+      last = this._valueFromPointer(event);
+      this._commitValue(last, handle, true);
+    }
   };
 
   private _onKeyDown = (event: KeyboardEvent): void => {
@@ -368,6 +385,7 @@ export class HYRange extends HTMLElement {
     const next = this._keyboardValue(event.key, this._valueForHandle(handle));
     if (next === null) return;
     event.preventDefault();
+    this._stopDrag();
     this._commitValue(next, handle, true);
     this._dispatchValueEvent('value-change', handle);
   };

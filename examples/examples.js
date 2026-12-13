@@ -8,6 +8,7 @@ import { initializeBusinessControls } from './business-controls.js';
 import { initializeWorkflowControls } from './workflow-controls.js';
 import { initializeDragDropExamples } from './drag-drop-examples.js';
 import { initializeComparisonExamples } from './comparison-examples.js';
+import { nightMessages } from './barrage-demo.js';
 import { exampleIcon } from './example-icons.js';
 import { initializeMobileNavigation } from './mobile/catalog.js';
 import { initializeDevicePreview } from './mobile/device-preview.js';
@@ -624,6 +625,32 @@ initializeComparisonExamples(imageScenes);
 byId('image-preview-open').addEventListener('click', () => imagePreviewLive.show(Number(byId('image-preview-index').value)));
 byId('image-preview-thumbnails').addEventListener('click', event => { const button = event.target.closest('[data-preview-index]'); if (button) imagePreviewLive.show(Number(button.dataset.previewIndex)); });
 for (const name of ['open-change', 'preview-change']) imagePreviewLive.addEventListener(name, event => writeEvent(byId('image-preview-event'), name, { open: imagePreviewLive.open, index: event.detail.index }));
+
+const ellipsis = byId('ellipsis-live');
+byId('ellipsis-content').value = ellipsis.content;
+byId('ellipsis-content').oninput = event => { ellipsis.content = event.target.value; };
+byId('ellipsis-rows').oninput = event => { if (event.target.validity.valid && event.target.value) ellipsis.rows = event.target.valueAsNumber; };
+byId('ellipsis-position').onchange = event => { ellipsis.position = event.target.value; };
+byId('ellipsis-dots').oninput = event => { ellipsis.dots = event.target.value; };
+byId('ellipsis-width').oninput = event => { ellipsis.style.width = event.target.value + '%'; };
+byId('ellipsis-expandable').onchange = event => {
+  ellipsis.expandable = event.target.checked;
+  if (!ellipsis.expandable) ellipsis.expanded = false;
+};
+
+const barrage = byId('barrage-live');
+barrage.items = nightMessages();
+byId('barrage-default').oninput = event => { barrage.color = event.target.value; };
+byId('barrage-highlight').oninput = event => { barrage.items = nightMessages(event.target.value); };
+byId('barrage-paused').onchange = event => { barrage.paused = event.target.checked; };
+for (const [control, property, scale, suffix] of [
+  ['size', 'fontSize', 1, ' px'], ['rows', 'rows', 1, ''], ['duration', 'duration', 1000, ' 秒'],
+]) {
+  byId('barrage-' + control).oninput = event => {
+    barrage[property] = event.target.valueAsNumber * scale;
+    byId('barrage-' + control + '-value').textContent = event.target.value + suffix;
+  };
+}
 
 // Signature.
 const signature = byId('signature-live');

@@ -4,7 +4,7 @@ import { dragTargetAllowed, dragViewportGeometry, HYPointerDrag } from './intern
 import { upgradeProperties } from './internal/upgrade-properties.js';
 
 export interface HYPullRefreshDetail { readonly source: 'pull' | 'button' | 'api'; }
-type Pull = { readonly id: number; readonly x: number; readonly y: number; claimed: boolean };
+type Pull = { readonly id: number; readonly x: number; readonly y: number; readonly controller: AbortController; claimed: boolean };
 
 /** Refresh by pulling down from the top of the scroll area or pressing the refresh button. */
 export class HYPullRefresh extends HTMLElement {
@@ -51,8 +51,6 @@ export class HYPullRefresh extends HTMLElement {
     this._viewport.addEventListener('pointerdown', this._pointerDown);
     this._viewport.addEventListener('touchstart', this._touchStart, { passive: true });
     this._viewport.addEventListener('touchmove', this._touchMove, { passive: false });
-    this._viewport.addEventListener('touchend', this._touchEnd, { passive: true });
-    this._viewport.addEventListener('touchcancel', this._touchEnd, { passive: true });
   }
 
   connectedCallback(): void {
@@ -186,10 +184,8 @@ export class HYPullRefresh extends HTMLElement {
   }
 
   private _releaseTouch(): void {
-    if (!this._touch) return;
+    this._touch?.controller.abort();
     this._touch = undefined;
-    this.ownerDocument.removeEventListener('touchstart', this._watchTouches, true);
-    this.ownerDocument.defaultView?.removeEventListener('blur', this._cancelTouch);
   }
 
   private _watchTouches = (event: TouchEvent): void => {
@@ -218,9 +214,17 @@ export class HYPullRefresh extends HTMLElement {
     this._scale = dragViewportGeometry(this._viewport).scaleY;
     const touch = event.touches[0]!;
     this._revision++;
-    this._touch = { id: touch.identifier, x: touch.clientX, y: touch.clientY, claimed: false };
-    this.ownerDocument.addEventListener('touchstart', this._watchTouches, { passive: true, capture: true });
-    this.ownerDocument.defaultView?.addEventListener('blur', this._cancelTouch);
+    this._releaseTouch();
+    const controller = new AbortController();
+    this._touch = { id: touch.identifier, x: touch.clientX, y: touch.clientY, controller, claimed: false };
+    const options = { passive: true, capture: true, signal: controller.signal };
+    this.ownerDocument.addEventListener('touchstart', this._watchTouches, options);
+    this.ownerDocument.defaultView?.addEventListener('blur', this._cancelTouch, { signal: controller.signal });
+    // The original target keeps receiving touchend even after a list replaces it.
+    const target = event.composedPath()[0] ?? this._viewport;
+    const finish = (end: Event) => this._touchEnd(end as TouchEvent);
+    target.addEventListener('touchend', finish, options);
+    target.addEventListener('touchcancel', finish, options);
   };
 
   private _touchMove = (event: TouchEvent): void => {
@@ -245,7 +249,9 @@ export class HYPullRefresh extends HTMLElement {
     const touch = [...event.changedTouches].find(touch => touch.identifier === origin.id);
     if (!touch) return;
     this._releaseTouch();
-    this._end(!origin.claimed || event.type === 'touchcancel' || event.touches.length > 0, touch.clientY - origin.y);
+    const cancelled = !origin.claimed || event.type === 'touchcancel' || event.touches.length > 0
+      || !event.composedPath().includes(this._viewport);
+    this._end(cancelled, touch.clientY - origin.y);
   };
 }
 

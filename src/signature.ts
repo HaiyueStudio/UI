@@ -27,6 +27,8 @@ export class HYSignature extends HTMLElement {
   private readonly _future: Stroke[] = [];
   private _current: Stroke | null = null;
   private _observer?: ResizeObserver;
+  private _resizeWindow: Window | null = null;
+  private _paperColor = 'transparent';
   private _stopLocale?: () => void;
   private _scale = 1;
 
@@ -71,7 +73,8 @@ export class HYSignature extends HTMLElement {
     this._stopLocale = watchLocale(this, () => this._sync());
     this._observer = new ResizeObserver(this._resize);
     this._observer.observe(this._canvas);
-    this.ownerDocument.defaultView?.addEventListener('resize', this._resize);
+    this._resizeWindow = this.ownerDocument.defaultView;
+    this._resizeWindow?.addEventListener('resize', this._resize);
     this._sync();
     this._resize();
   }
@@ -79,7 +82,8 @@ export class HYSignature extends HTMLElement {
   disconnectedCallback(): void {
     this._drag.cancel();
     this._observer?.disconnect();
-    this.ownerDocument.defaultView?.removeEventListener('resize', this._resize);
+    this._resizeWindow?.removeEventListener('resize', this._resize);
+    this._resizeWindow = null;
     this._stopLocale?.();
   }
 
@@ -120,7 +124,8 @@ export class HYSignature extends HTMLElement {
     output.width = this._canvas.width;
     output.height = this._canvas.height;
     const ctx = output.getContext('2d')!;
-    ctx.fillStyle = getComputedStyle(this._canvas).backgroundColor;
+    this._rememberPaperColor();
+    ctx.fillStyle = this._paperColor;
     ctx.fillRect(0, 0, output.width, output.height);
     for (const stroke of this._strokes) this._paint(ctx, stroke);
     return output.toDataURL('image/png');
@@ -133,9 +138,16 @@ export class HYSignature extends HTMLElement {
     }));
   }
 
+  private _rememberPaperColor(): void {
+    // Detached elements no longer resolve theme variables. Assigning an empty
+    // fillStyle would leave the canvas default of opaque black in place.
+    if (this.isConnected) this._paperColor = getComputedStyle(this._canvas).backgroundColor || this._paperColor;
+  }
+
   private _sync(): void {
     this._canvas.style.color = CSS.supports('color', this.penColor) ? this.penColor : '';
     this._canvas.style.backgroundColor = CSS.supports('color', this.backgroundColor) ? this.backgroundColor : '';
+    this._rememberPaperColor();
     this._canvas.setAttribute('aria-label', this.getAttribute('aria-label') || this.placeholder || hyText(this, 'Sign here'));
     this._hint.textContent = this.placeholder;
     this._undo.textContent = hyText(this, 'Undo');
@@ -163,6 +175,7 @@ export class HYSignature extends HTMLElement {
   }
 
   private _changed(action: HYSignatureChangeDetail['action']): void {
+    this._rememberPaperColor();
     this._updateButtons();
     this.dispatchEvent(new CustomEvent<HYSignatureChangeDetail>('signature-change', {
       detail: { action, strokeCount: this._strokes.length }, bubbles: true, composed: true,

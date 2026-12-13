@@ -1,6 +1,8 @@
 // Keep edits in the fragment so requests for the static page never include field values.
 const limit = 48 * 1024;
 export const qrCapacity = 2300;
+// A code near the encoder limit is too dense to scan in a narrow preview.
+const compactThreshold = 960;
 
 async function transform(bytes, stream) {
   const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
@@ -27,14 +29,16 @@ export async function previewURL(src, key, edits, { skin, overrides }, allowComp
   let bytes = new TextEncoder().encode(JSON.stringify([key, edits, overrides]));
   if (bytes.length > limit) throw new RangeError('Preview data too large');
   let version = 'v1';
-  // Prefer a portable fragment whenever it fits the QR, even if this desktop can compress.
+  // Keep short fragments portable. The desktop also offers a plain link for compressed codes.
   const encodedLength = url.href.length + 4 + Math.ceil(bytes.length * 4 / 3);
-  if (allowCompression && encodedLength > qrCapacity && typeof CompressionStream === 'function') {
-    const compressed = await transform(bytes, new CompressionStream('deflate'));
-    if (compressed.length < bytes.length) {
-      bytes = compressed;
-      version = 'z1';
-    }
+  if (allowCompression && encodedLength > compactThreshold && typeof CompressionStream === 'function') {
+    try {
+      const compressed = await transform(bytes, new CompressionStream('deflate'));
+      if (compressed.length < bytes.length) {
+        bytes = compressed;
+        version = 'z1';
+      }
+    } catch { /* Retain the uncompressed link when compression is unavailable or exceeds the limit. */ }
   }
   const data = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
   url.hash = version + '.' + data;
@@ -53,13 +57,16 @@ export async function readPreviewState(hash, key, fields) {
   const [demo, edits, overrides] = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   if (demo !== key || !Array.isArray(edits) || edits.length > fields.length) throw new Error('Invalid preview');
   const seen = new Set();
-  for (const [index, value] of edits) {
+  for (const edit of edits) {
+    if (!Array.isArray(edit) || edit.length !== 2) throw new Error('Invalid preview edit');
+    const [index, value] = edit;
     const field = fields[index];
     if (!Number.isInteger(index) || !field || seen.has(index)
       || (typeof value !== typeof field.fallback && !field.acceptsSnapshot?.(value))
       || (typeof value === 'number' && !Number.isFinite(value))
       || (field.choices && !field.choices.includes(value))) throw new Error('Invalid preview field');
     seen.add(index);
+    if (field.decodeSnapshot) edit[1] = field.decodeSnapshot(value);
   }
   return { edits, overrides };
 }

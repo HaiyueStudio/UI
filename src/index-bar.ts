@@ -63,7 +63,7 @@ export class HYIndexBar extends HTMLElement {
       <div class="caption" part="caption" hidden></div>
       <div class="layout" part="layout">
         <div class="viewport" part="viewport" role="region" tabindex="0"><slot></slot><div class="spacer" aria-hidden="true"></div></div>
-        <nav class="rail" part="rail"></nav>
+        <nav class="rail" part="rail" data-no-pull data-no-panel-drag></nav>
         <span part="indicator" class="indicator" hidden aria-hidden="true"></span>
       </div>`;
     this._viewport = root.querySelector('.viewport')!;

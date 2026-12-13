@@ -1,5 +1,6 @@
 import { demo, disabled, text, toggle, property, cssNumber, modal, trigger, number, choice, sizes, optionData, cssColor } from './settings.js';
 import { HY_ICON_NAMES } from '../../dist/icon.js';
+import { nightMessages } from '../barrage-demo.js';
 
 function setupIcon(icon, index) {
   if (!index) return;
@@ -56,7 +57,46 @@ function setupQuantity(group) {
   update(0);
 }
 
+function rangeConstraint(name, label, fallback) {
+  return {
+    ...property(name, label, fallback),
+    write(range, value) {
+      range[name] = value;
+      // Bounds and step can normalize the other values without a user drag.
+      range.dispatchEvent(new Event('demo-sync'));
+    },
+  };
+}
+
 export const basics = {
+  'text-ellipsis': demo('文本省略', [
+    { ...property('content', '文本内容', ''), multiline: true },
+    property('rows', '保留行数', 2), choice('position', '省略位置', ['end', 'start', 'middle']),
+    property('dots', '省略符号', '…'), property('expandable', '允许展开', true),
+    property('expandText', '展开文字', '展开'), property('collapseText', '收起文字', '收起'),
+    { ...toggle('expanded', '展开状态'), selection: true },
+  ], 'rows="2" expand-text="阅读全文" collapse-text="收起"',
+  '沿海岸往北走，穿过松林就能看见白色的灯塔。日落前，渔船陆续回到港口，海面上映着一条金色的路。等天色完全暗下来，抬头还能看到远处山脊上的第一颗星。', [
+    ['单行 · 保留末尾', 'position="start" expandable="false"', '海岸观察站 / 冬季航拍素材 / 灯塔与渔港 / 2026-12-13 现场记录'],
+    ['中间省略', 'position="middle" expandable="false"', '海岸观察站_冬季航拍素材_灯塔与渔港_高分辨率原片_2026-12-13_最终剪辑.mov'],
+  ], target => target.addEventListener('expand-change', () => target.dispatchEvent(new Event('demo-sync')))),
+  barrage: demo('弹幕', [
+    property('fontSize', '字号（px）', 18), text('color', '默认颜色'),
+    { label: '“前方高能！”颜色', fallback: '', validate: true,
+      read: target => target.items[1].color,
+      write(target, value) {
+        if (!CSS.supports('color', value)) return '请输入有效颜色';
+        target.items = nightMessages(value);
+      } },
+    property('rows', '行数', 3), property('duration', '每轮时长（ms）', 12000), toggle('paused', '暂停滚动'),
+  ], 'class="night-sky" color="#ffffff" font-size="18"', '', [
+    ['单行弹幕', 'class="night-sky" rows="1" color="#c3edf8" duration="20000"'],
+    ['混合字号与颜色', 'class="night-sky" rows="2" color="#ffffff"'],
+  ], (target, index) => {
+    target.items = index === 2
+      ? ['星空直播', { text: '山顶见！', color: '#ffda84', fontSize: 26 }, '准备出发', { text: '晚风刚刚好', color: '#8ff4d9', fontSize: 20 }]
+      : nightMessages();
+  }),
   alert: demo('警告提示', [text('message', '提示文字'), text('description', '说明'),
     choice('type', '类型', ['info', 'success', 'warning', 'error']), toggle('show-icon', '显示图标'), toggle('closable', '允许关闭')],
     'type="info" message="项目进度仅对团队成员可见" show-icon', '',
@@ -198,7 +238,7 @@ export const basics = {
         result.removeAttribute('src');
       });
     }),
-  range: demo('滑块', [property('min', '最小值', 0), property('max', '最大值', 100), property('step', '步长', 1), toggle('show-value', '显示数值'),
+  range: demo('滑块', [rangeConstraint('min', '最小值', 0), rangeConstraint('max', '最大值', 100), rangeConstraint('step', '步长', 1), toggle('show-value', '显示数值'),
     { ...property('value', '数值', 60), selection: true }, toggle('range', '区间模式'),
     { ...number('lower-value', '下限', 20), selection: true, read: range => range.lowerValue },
     { ...number('upper-value', '上限', 75), selection: true, read: range => range.upperValue }, disabled(),

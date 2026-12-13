@@ -1,5 +1,6 @@
 import { hyLocale, hyText, watchLocale } from './locale.js';
 import { HYValueField } from './value-field.js';
+import { upgradeProperties } from './upgrade-properties.js';
 import { HYAnchoredPopup } from './anchored-popup.js';
 import { normalizePickerRange, readPickerRange } from './picker-range.js';
 import { addCalendarMonths, addDays, addMonths, calendarDays, localDate, parseISODate, parseISOWeek, toISODate, toISOWeek } from './date-grid.js';
@@ -178,6 +179,11 @@ export class HYDatePicker extends HTMLElement {
 
   private _stopLocale: (() => void) | null = null;
   connectedCallback(): void {
+    // Replay pre-definition assignments before capturing the default form value.
+    upgradeProperties(this, 'picker', 'range', 'multiple', 'needConfirm', 'dualPanel', 'unlinkPanels',
+      'editable', 'disabled', 'clearable', 'placeholder', 'locale', 'weekStart', 'min', 'max',
+      'value', 'values', 'multipleValues', 'disabledDate', 'disabledTime',
+      'formatOptions', 'presets', 'renderCell', 'viewDate', 'open');
     this._stopLocale?.();
     this._stopLocale = watchLocale(this, () => this._render());
     this._syncAttributes();
@@ -194,7 +200,10 @@ export class HYDatePicker extends HTMLElement {
     if ((name === 'min' || name === 'max') && this._pending && !this._validPending(this._pending)) this._pending = null;
     if (this._rangeStart && (name === 'min' || name === 'max') && !this._isAllowed(this._rangeStart)) this._rangeStart = '';
     // Adding a time to a popup's list must not jump back to its initial month.
-    if (name === 'view-date' || this.open && (['open', 'picker', 'dual-panel', 'unlink-panels', 'min', 'max', 'value', 'range-value'].includes(name)
+    if (this.open && (name === 'min' || name === 'max')) {
+      this._viewDate = this._boundedView(this._viewDate);
+      this._endViewDate = this._boundedView(this._endViewDate);
+    } else if (name === 'view-date' || this.open && (['open', 'picker', 'dual-panel', 'unlink-panels', 'value', 'range-value'].includes(name)
       || this.inlinePanel && ['range', 'multiple', 'multiple-value'].includes(name))) this._setViewFromValue();
     this._render();
     if (name === 'open') { this._dispatchOpenChange(); }
@@ -276,7 +285,7 @@ export class HYDatePicker extends HTMLElement {
   setCustomValidity(message: string): void { this._field.setError(message); this._render(); }
   formDisabledCallback(disabled: boolean): void {
     this._field.disabled = disabled;
-    if (disabled) this.open = false;
+    if (disabled) { this._discardDraft(); this.open = false; }
     this._render();
   }
   formResetCallback(): void { this._field.reset(); this._render(); }
@@ -396,17 +405,20 @@ export class HYDatePicker extends HTMLElement {
       this._rangeStart = ''; this._draft = []; this._render(); this.focus();
     } else { this.open = false; this._trigger.focus(); }
   }
-  private _setViewFromValue(): void {
-    let source = parseISODate(this.getAttribute('view-date') ?? '') ?? this._preferredDate();
+  private _boundedView(source: Date): Date {
     // Bounds are calendar dates even when the selected value uses a period or week token.
+    if (source.getFullYear() > 9999) source = localDate(9999, 11, 1);
     const min = parseISODate(this.min.slice(0, 10));
     const max = parseISODate(this.max.slice(0, 10));
     if (min && source < min) source = min;
     if (max && source > max) source = max;
-    this._viewDate = this._panelStart(source);
+    return this._panelStart(source);
+  }
+  private _setViewFromValue(): void {
+    this._viewDate = this._boundedView(parseISODate(this.getAttribute('view-date') ?? '') ?? this._preferredDate());
     const end = this.range ? this.values?.[1] : undefined;
     const endDate = this.picker === 'datetime' ? parseISODate(end?.slice(0, 10)) : this._parseValue(end);
-    this._endViewDate = endDate && this._panelStart(endDate) > this._viewDate ? this._panelStart(endDate) : addMonths(this._viewDate, this._panelMonths);
+    this._endViewDate = this._boundedView(endDate && this._panelStart(endDate) > this._viewDate ? endDate : addMonths(this._viewDate, this._panelMonths));
   }
   private _panelStart(date: Date): Date {
     if (this.picker === 'year') return localDate(date.getFullYear() - date.getFullYear() % 12, 0, 1);
@@ -649,7 +661,8 @@ export class HYDatePicker extends HTMLElement {
     const monthMode = this.picker === 'month';
     const quarterMode = this.picker === 'quarter';
     const format = new Intl.DateTimeFormat(this.locale, { month: 'short' });
-    for (let index = 0; index < (quarterMode ? 4 : 12); index++) {
+    const count = quarterMode ? 4 : monthMode ? 12 : Math.min(12, 10000 - year);
+    for (let index = 0; index < count; index++) {
       const value = this._cellValue(monthMode || quarterMode
         ? localDate(year, quarterMode ? index * 3 : index, 1)
         : localDate(year - year % 12 + index, 0, 1));

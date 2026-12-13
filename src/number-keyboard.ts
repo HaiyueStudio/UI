@@ -108,15 +108,18 @@ export class HYNumberKeyboard extends HTMLElement {
     this._bindings = new AbortController();
     const { signal } = this._bindings;
     const target = this.target;
+    const observe = this.open && target?.isConnected && target.ownerDocument === this.ownerDocument;
     if (target) {
       const show = () => {
+        // A pre-bound input may have joined the document while the popup stayed open.
+        if (this.open && !observe && target.isConnected && target.ownerDocument === this.ownerDocument) this._connectPopup();
         if (!this._restoringFocus && !this.disabled && this._editable(target)) this._changeOpen(true, 'target');
       };
       target.addEventListener('focus', show, { signal });
       target.addEventListener('click', show, { signal });
     }
     if (!this.open) return;
-    if (target?.isConnected && target.ownerDocument === this.ownerDocument) {
+    if (target && observe) {
       // A field can be unmounted independently of a shared popup, including from a shadow tree.
       const ancestors = new Set<Node>();
       const observer = new MutationObserver(records => {

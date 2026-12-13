@@ -69,7 +69,9 @@ export class HYWheelPicker extends HTMLElement {
   private _rowHeight = 0;
   private _stopLocale: (() => void) | undefined;
   private _suppressClick = false;
-  private _touching = false;
+  private readonly _touches = new Set<number>();
+  private get _touching(): boolean { return this._touches.size > 0; }
+  private _pressed = false;
 
   static get observedAttributes(): string[] {
     return ['value', 'disabled', 'aria-label', 'inertia', 'inertia-duration', 'visible-rows', 'readonly',
@@ -137,21 +139,25 @@ export class HYWheelPicker extends HTMLElement {
       this._scheduleSettle();
     }, { passive: true });
     this._viewport.addEventListener('scrollend', () => this._settle());
-    this._viewport.addEventListener('touchstart', () => {
+    this._viewport.addEventListener('touchstart', event => {
       if (this._custom) return;
-      this._touching = true;
+      // targetTouches excludes fingers on sibling rows. Track touches by column.
+      if (event.changedTouches?.length) {
+        for (const touch of Array.from(event.changedTouches)) this._touches.add(touch.identifier);
+      } else this._touches.add(-1);
       this._clearTimer();
     }, { passive: true });
-    this._viewport.addEventListener('touchend', event => {
-      if (this._custom || event.targetTouches.length) return;
-      this._touching = false;
-      this._scheduleSettle();
-    }, { passive: true });
-    this._viewport.addEventListener('touchcancel', () => {
-      if (this._custom) { this._drag.cancel(); return; }
-      this._touching = false;
-      this._align();
-    }, { passive: true });
+    const release = (event: TouchEvent) => {
+      const cancelled = event.type === 'touchcancel';
+      if (this._custom) { if (cancelled) this._drag.cancel(); return; }
+      if (event.changedTouches?.length) {
+        for (const touch of Array.from(event.changedTouches)) this._touches.delete(touch.identifier);
+      } else if (!event.targetTouches?.length) this._touches.clear();
+      if (this._touching) return;
+      if (cancelled) this._align(); else this._scheduleSettle();
+    };
+    this._viewport.addEventListener('touchend', release, { passive: true });
+    this._viewport.addEventListener('touchcancel', release, { passive: true });
   }
 
   connectedCallback(): void {
@@ -162,7 +168,7 @@ export class HYWheelPicker extends HTMLElement {
   }
 
   disconnectedCallback(): void {
-    this._drag.cancel(); this._stopInertia(); this._resize.disconnect(); this._clearTimer(); this._rowHeight = 0; this._touching = false;
+    this._drag.cancel(); this._stopInertia(); this._resize.disconnect(); this._clearTimer(); this._rowHeight = 0; this._touches.clear();
     this._stopLocale?.(); this._stopLocale = undefined;
   }
 
@@ -228,14 +234,12 @@ export class HYWheelPicker extends HTMLElement {
 
   private _renderOptions(): void {
     const revision = ++this._renderRevision;
-    const selected = this.value;
     const rows: HTMLElement[] = [];
     for (const [index, option] of this._options.entries()) {
       const row = this.ownerDocument.createElement('div');
       row.className = 'option'; row.id = `option-${index}`; row.part.add('option');
       row.setAttribute('role', 'option');
       row.setAttribute('aria-label', option.label);
-      row.setAttribute('aria-selected', String(option.value === selected));
       row.setAttribute('aria-disabled', String(Boolean(option.disabled)));
       // Keep the hit target and snap geometry flat even when the visible face tilts.
       const face = this.ownerDocument.createElement('span');
@@ -255,6 +259,11 @@ export class HYWheelPicker extends HTMLElement {
       row.append(face);
       rows.push(row);
     }
+    // Renderers can change the selection without replacing the option tree.
+    const selected = this.value;
+    rows.forEach((row, index) => row.setAttribute('aria-selected', String(this._options[index]!.value === selected)));
+    // The old rows no longer bubble touchend to the viewport after replacement.
+    this._touches.clear();
     this._list.replaceChildren(...rows);
   }
 
@@ -284,7 +293,7 @@ export class HYWheelPicker extends HTMLElement {
   set showToolbar(value: boolean) { this.toggleAttribute('show-toolbar', value); }
   private get _interacting(): boolean {
     if (this._columns.length) return [...this._columnsView.children].some(child => (child as HYWheelPicker)._interacting);
-    return this._touching || this._viewport.hasAttribute('data-dragging');
+    return this._touching || this._pressed;
   }
   confirm(): boolean {
     // Preflight every column before settling any of them. A second finger may press Confirm.
@@ -395,7 +404,7 @@ export class HYWheelPicker extends HTMLElement {
     this._viewport.setAttribute('aria-readonly', String(this.readOnly));
     if (multi) this._syncColumns(); else this._syncToolbar();
     this._viewport.toggleAttribute('data-custom', this._custom);
-    if (this._custom) this._touching = false;
+    if (this._custom) this._touches.clear();
     this._label();
     const value = this.value;
     const selected = this._options.findIndex(option => option.value === value);
@@ -432,7 +441,7 @@ export class HYWheelPicker extends HTMLElement {
 
   private _resizeWheel(): void {
     if (!this._viewport.clientHeight) {
-      this._drag.cancel(); this._stopInertia(); this._rowHeight = 0; this._touching = false; return;
+      this._drag.cancel(); this._stopInertia(); this._rowHeight = 0; this._touches.clear(); return;
     }
     const height = this._measureRow();
     if (height !== this._rowHeight) {
@@ -465,7 +474,7 @@ export class HYWheelPicker extends HTMLElement {
 
   private _scheduleSettle(): void {
     this._clearTimer();
-    if (!this._inertiaFrame && !this._touching && !this._viewport.hasAttribute('data-dragging') && !this.disabled) {
+    if (!this._inertiaFrame && !this._interacting && !this.disabled) {
       this._settleTimer = this.ownerDocument.defaultView?.setTimeout(() => this._settle(), 150) ?? 0;
     }
   }
@@ -478,7 +487,7 @@ export class HYWheelPicker extends HTMLElement {
 
   private _settle(): void {
     this._clearTimer();
-    if (this._inertiaFrame || !this._rowHeight || this._touching || this.disabled || !this._viewport.clientHeight || this._viewport.hasAttribute('data-dragging')) return;
+    if (this._inertiaFrame || !this._rowHeight || this._interacting || this.disabled || !this._viewport.clientHeight) return;
     this._choose(this._nearest(this._viewport.scrollTop), 'pointer');
   }
 
@@ -529,37 +538,55 @@ export class HYWheelPicker extends HTMLElement {
     this._inertiaFrame = view.requestAnimationFrame(tick);
   }
 
-  private _click = (event: MouseEvent): void => {
-    if (this._suppressClick || this.disabled) return;
-    const row = event.composedPath().find(node => node instanceof Element && node.parentElement === this._list);
-    const index = [...this._list.children].indexOf(row as Element);
+  private _chooseRow(row: EventTarget | undefined): void {
+    const index = row instanceof Element ? [...this._list.children].indexOf(row) : -1;
     if (index >= 0 && !this._options[index]?.disabled) this._choose(index, 'pointer');
+  }
+  private _click = (event: MouseEvent): void => {
+    if ((this._suppressClick && event.detail) || this.disabled || this._interacting) return;
+    this._chooseRow(event.composedPath().find(node => node instanceof Element && node.parentElement === this._list));
   };
 
   private _begin = (origin: PointerEvent): void => {
+    if (!this.isConnected || this._pressed || !origin.isPrimary) return;
     this._suppressClick = false;
     if (origin.defaultPrevented || (origin.pointerType === 'touch' && !this._custom) || this.disabled || this.readOnly || this.loading || !this._selection) return;
     const offset = this._viewport.scrollTop;
     const { scaleY } = dragViewportGeometry(this._viewport);
+    const row = origin.composedPath().find(node => node instanceof Element && node.parentElement === this._list);
+    let dragging = Boolean(this._inertiaFrame);
     let sample = origin;
     let last = origin;
     const move = (event: PointerEvent) => {
+      if (!dragging) {
+        if (Math.hypot(event.clientX - origin.clientX, event.clientY - origin.clientY) < 6) return;
+        dragging = true;
+        this._viewport.setAttribute('data-dragging', '');
+      }
       if (event.timeStamp - sample.timeStamp > 100) sample = last;
       last = event;
       this._viewport.scrollTop = offset + (origin.clientY - event.clientY) / scaleY;
     };
-    this._drag.start(origin, this._viewport, {
+    const started = this._drag.start(origin, this._viewport, {
       start: () => {
+        // Reserve the gesture immediately. Its first threshold crossing may be on release.
+        this._pressed = true;
         this._suppressClick = true;
         this._clearTimer();
-        this._viewport.setAttribute('data-dragging', '');
+        if (dragging) this._viewport.setAttribute('data-dragging', '');
         this._stopInertia();
         return true;
       },
       move,
       end: (event, cancelled) => {
         // A browser may coalesce the final movement into pointerup.
-        if (!cancelled && event.clientY !== last.clientY) move(event);
+        this._pressed = false;
+        if (!cancelled && (event.clientY !== last.clientY || !dragging)) move(event);
+        if (!cancelled && !dragging) {
+          // Capturing pointerdown can suppress the compatibility click on WebKit.
+          this._chooseRow(row);
+          return;
+        }
         const from = this._viewport.scrollTop;
         this._viewport.removeAttribute('data-dragging');
         if (cancelled) this._align();
@@ -569,7 +596,8 @@ export class HYWheelPicker extends HTMLElement {
           this._coast(from, Math.max(-2, Math.min(2, speed)));
         }
       },
-    }, this._inertiaFrame ? 0 : 6);
+    });
+    if (started && origin.pointerType === 'mouse') this._viewport.focus({ preventScroll: true });
   };
 
   private _keydown = (event: KeyboardEvent): void => {

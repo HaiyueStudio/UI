@@ -1,0 +1,17 @@
+hy-barrage.night-sky {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  min-height: 208px;
+  padding-block: 22px 52px;
+  box-sizing: border-box;
+  border-radius: var(--hy-radius-lg, 12px);
+  background:
+    radial-gradient(ellipse 72% 30% at 18% 118%, #10243b 99%, transparent 100%),
+    radial-gradient(ellipse 80% 34% at 88% 116%, #193852 99%, transparent 100%),
+    radial-gradient(circle at 74% calc(100% - 32px), #ffebbd 16px, transparent 17px),
+    linear-gradient(165deg, #0e1833, #244369 62%, #b99a97);
+  --hy-barrage-row-gap: 14px;
+  text-shadow: 0 1px 3px #091830;
+}
+.preview.barrage-preview { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr); padding: 16px; }

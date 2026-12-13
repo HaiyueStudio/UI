@@ -1,5 +1,6 @@
 // Shared by standard modals and image viewers without importing either component.
-const locks = new WeakMap<Document, { stack: Set<HTMLElement>; value: string; priority: string }>();
+type Axis = { property: string; value: string; priority: string };
+const locks = new WeakMap<Document, { stack: Set<HTMLElement>; axes: Axis[] }>();
 
 /** The top dialog owns history handling until its exit transition completes. */
 export function topModal(document: Document): HTMLElement | undefined {
@@ -11,17 +12,23 @@ export function enterModal(host: HTMLElement): () => void {
   const style = document.documentElement.style;
   let state = locks.get(document);
   if (!state) {
-    state = { stack: new Set(), value: style.getPropertyValue('overflow'), priority: style.getPropertyPriority('overflow') };
+    // The shorthand is empty for a single axis or mixed priorities.
+    const axes = ['overflow-x', 'overflow-y'].map(property => ({
+      property, value: style.getPropertyValue(property), priority: style.getPropertyPriority(property),
+    }));
+    state = { stack: new Set(), axes };
     locks.set(document, state);
+    style.setProperty('overflow', 'hidden');
   }
   state.stack.add(host);
-  style.setProperty('overflow', 'hidden');
   return () => {
     if (!state.stack.delete(host) || state.stack.size) return;
     locks.delete(document);
     // Do not overwrite application changes made while the modal was open.
-    if (style.getPropertyValue('overflow') !== 'hidden' || style.getPropertyPriority('overflow')) return;
-    if (state.value) style.setProperty('overflow', state.value, state.priority);
-    else style.removeProperty('overflow');
+    for (const { property, value, priority } of state.axes) {
+      if (style.getPropertyValue(property) !== 'hidden' || style.getPropertyPriority(property)) continue;
+      if (value) style.setProperty(property, value, priority);
+      else style.removeProperty(property);
+    }
   };
 }

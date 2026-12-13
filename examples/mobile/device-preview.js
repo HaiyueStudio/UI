@@ -12,6 +12,8 @@ export function initializeDevicePreview(gallery, themes) {
   const frame = gallery.querySelector('#device-preview');
   const share = gallery.querySelector('#device-qr');
   const code = share.querySelector('hy-qr-code');
+  let qrExtent = 0;
+  code.addEventListener('qr-render', event => { qrExtent = event.detail.moduleCount + code.margin * 2; });
   const link = share.querySelector('a');
   const status = share.querySelector('small');
   const edits = new Map();
@@ -36,7 +38,11 @@ export function initializeDevicePreview(gallery, themes) {
     for (const [index, initial] of selections) {
       const field = demo.fields[index];
       const current = field.read(sample);
-      if (current !== initial || edits.has(index)) values.push([index, field.snapshot?.(sample) ?? current]);
+      // A replacement data set can have a different first item even when the user
+      // returns to the original selection. Capture it after the data on replay.
+      if (current !== initial || edits.has(index) || (field.snapshot && edits.size)) {
+        values.push([index, field.snapshot?.(sample) ?? current]);
+      }
     }
     code.hidden = true;
     link.removeAttribute('href');
@@ -55,10 +61,11 @@ export function initializeDevicePreview(gallery, themes) {
         status.textContent = '配置超出二维码容量，请复制下方链接或精简参数。';
         return;
       }
-      const size = href.length > 500 ? 352 : href.length > 170 ? 256 : 184;
+      code.value = href;
+      // Keep dense codes aligned to whole CSS pixels where the viewport permits.
+      const size = href.length > 500 ? Math.max(352, qrExtent * 3) : href.length > 170 ? 256 : 184;
       share.style.setProperty('--hy-popover-width', (size + 34) + 'px');
       code.size = size;
-      code.value = href;
       code.hidden = false;
       status.textContent = [excluded ? '已排除密码值' : values.length ? '已包含当前参数' : '',
         compressed ? '不支持解压的手机请复制下方链接' : ''].filter(Boolean).join('，');
@@ -129,10 +136,12 @@ export function initializeDevicePreview(gallery, themes) {
       // Replay the last successful edit per field in order (e.g. options before selection).
       edits.delete(index);
       edits.set(index, value);
-      // Never retain a password in replay history, even when switching back to plain text.
-      for (const key of edits.keys()) {
-        if (demo.fields[key].share?.(sample) === false) edits.set(key, undefined);
-      }
+      // Only a safe fallback may replace a suppressed field when it becomes shareable again.
+      demo.fields.forEach((field, key) => {
+        if (!field.share) return;
+        if (!field.share(sample)) edits.set(key, undefined);
+        else if (edits.has(key) && edits.get(key) === undefined) edits.set(key, field.fallback);
+      });
       updateShare();
     })));
     fields.closest('aside').scrollTop = 0;

@@ -254,6 +254,8 @@
       "types": "./dist/rate.d.ts",
       "import": "./dist/rate.js"
     },
+    "./text-ellipsis": { "types": "./dist/text-ellipsis.d.ts", "import": "./dist/text-ellipsis.js" },
+    "./barrage": { "types": "./dist/barrage.d.ts", "import": "./dist/barrage.js" },
     "./signature": { "types": "./dist/signature.d.ts", "import": "./dist/signature.js" },
     "./range": {
       "types": "./dist/range.d.ts",

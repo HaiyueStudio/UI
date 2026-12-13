@@ -28,6 +28,11 @@ export class HYPointerDrag {
       view.addEventListener('pointerdown', next => {
         if (next.pointerType === 'touch' && next.pointerId !== event.pointerId) this._finish(true);
       }, { capture: true, signal });
+      // A second pointerdown can belong to a child frame. The first touch's
+      // document still receives the full touch list for the gesture.
+      view.addEventListener('touchstart', next => {
+        if (next.touches.length > 1) this._finish(true);
+      }, { capture: true, passive: true, signal });
     }
     const activate = (): boolean => {
       if (!callbacks.start(session.origin) || this._session !== session || !target.isConnected) {

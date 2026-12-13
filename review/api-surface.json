@@ -302,6 +302,14 @@
       "types": "./dist/rate.d.ts",
       "import": "./dist/rate.js"
     },
+    "./text-ellipsis": {
+      "types": "./dist/text-ellipsis.d.ts",
+      "import": "./dist/text-ellipsis.js"
+    },
+    "./barrage": {
+      "types": "./dist/barrage.d.ts",
+      "import": "./dist/barrage.js"
+    },
     "./signature": {
       "types": "./dist/signature.d.ts",
       "import": "./dist/signature.js"
@@ -540,6 +548,13 @@
         "kind": "value",
         "target": [
           "src/badge.ts:defineBadgeComponents"
+        ]
+      },
+      {
+        "name": "defineBarrageComponents",
+        "kind": "value",
+        "target": [
+          "src/barrage.ts:defineBarrageComponents"
         ]
       },
       {
@@ -1152,6 +1167,13 @@
         ]
       },
       {
+        "name": "defineTextEllipsisComponents",
+        "kind": "value",
+        "target": [
+          "src/text-ellipsis.ts:defineTextEllipsisComponents"
+        ]
+      },
+      {
         "name": "defineTimelineComponents",
         "kind": "value",
         "target": [
@@ -1520,6 +1542,20 @@
         "kind": "type",
         "target": [
           "src/badge.ts:HYBadgeStatus"
+        ]
+      },
+      {
+        "name": "HYBarrage",
+        "kind": "value",
+        "target": [
+          "src/barrage.ts:HYBarrage"
+        ]
+      },
+      {
+        "name": "HYBarrageItem",
+        "kind": "type",
+        "target": [
+          "src/barrage.ts:HYBarrageItem"
         ]
       },
       {
@@ -4054,6 +4090,27 @@
         "kind": "type",
         "target": [
           "src/tag.ts:HYTagVariant"
+        ]
+      },
+      {
+        "name": "HYTextEllipsis",
+        "kind": "value",
+        "target": [
+          "src/text-ellipsis.ts:HYTextEllipsis"
+        ]
+      },
+      {
+        "name": "HYTextEllipsisChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/text-ellipsis.ts:HYTextEllipsisChangeDetail"
+        ]
+      },
+      {
+        "name": "HYTextEllipsisPosition",
+        "kind": "type",
+        "target": [
+          "src/text-ellipsis.ts:HYTextEllipsisPosition"
         ]
       },
       {
@@ -7936,6 +7993,59 @@
         ]
       }
     ],
+    "./text-ellipsis": [
+      {
+        "name": "defineTextEllipsisComponents",
+        "kind": "value",
+        "target": [
+          "src/text-ellipsis.ts:defineTextEllipsisComponents"
+        ]
+      },
+      {
+        "name": "HYTextEllipsis",
+        "kind": "value",
+        "target": [
+          "src/text-ellipsis.ts:HYTextEllipsis"
+        ]
+      },
+      {
+        "name": "HYTextEllipsisChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/text-ellipsis.ts:HYTextEllipsisChangeDetail"
+        ]
+      },
+      {
+        "name": "HYTextEllipsisPosition",
+        "kind": "type",
+        "target": [
+          "src/text-ellipsis.ts:HYTextEllipsisPosition"
+        ]
+      }
+    ],
+    "./barrage": [
+      {
+        "name": "defineBarrageComponents",
+        "kind": "value",
+        "target": [
+          "src/barrage.ts:defineBarrageComponents"
+        ]
+      },
+      {
+        "name": "HYBarrage",
+        "kind": "value",
+        "target": [
+          "src/barrage.ts:HYBarrage"
+        ]
+      },
+      {
+        "name": "HYBarrageItem",
+        "kind": "type",
+        "target": [
+          "src/barrage.ts:HYBarrageItem"
+        ]
+      }
+    ],
     "./signature": [
       {
         "name": "defineSignatureComponents",
@@ -10012,6 +10122,9 @@
     "src/badge.ts:HYBadgeRemoveDetail": "b409aa9669240699827bde2c35fb411b5ae3136b9ef989ae04e38ea1e6cbd6c7",
     "src/badge.ts:HYBadgeSize": "5957e04585dd722b5aab46940117676b7534ae0af8a1877960636ad1fc2d4bef",
     "src/badge.ts:HYBadgeStatus": "c4f845c73b00892bb6214ccc18fdc799c1f5778397d402a69d135838f1adcc7e",
+    "src/barrage.ts:defineBarrageComponents": "17511fe6b4e0c740dc3d9cd4d04d9939fff4cdb87ab971ca7e384637775eb73a",
+    "src/barrage.ts:HYBarrage": "c3bf4a7e772f89ea4c1a69d93bd9296470ec32f30bc5da02d692769e15b88503",
+    "src/barrage.ts:HYBarrageItem": "ddc610a64c339347e675b29f5288fadba3bc0e585f09ed3df684a446ac837069",
     "src/border-beam.ts:defineBorderBeamComponents": "4941740b6444d7e62dc141fdb83426e0f3131fcb3d81f048ff898b00bea25543",
     "src/border-beam.ts:HYBorderBeam": "b46f2201e171ac7d5789a2ba341daf4f16764d4eafca18d25f971495d3c625a2",
     "src/bottom-panel.ts:defineBottomPanelComponents": "68c576e5e39c6f2f2cdf8faef535b2df55e1f85e62834404b3a07e4ca2315997",
@@ -10563,6 +10676,10 @@
     "src/tag.ts:HYTagCloseDetail": "939017121965228ae2ef868ce4fb57d6d8a33556d57cefe8fc698bc6702ba88f",
     "src/tag.ts:HYTagSize": "70d74bdee75d28ac688929dd74704f48142952e944230415a8568c5e9bcaaf29",
     "src/tag.ts:HYTagVariant": "fb34f8aa321a777340a2e4bf93b765f1b5176b4cb7876301106fc87b8214574e",
+    "src/text-ellipsis.ts:defineTextEllipsisComponents": "19c9ab2703082ae11f3ad28a31752e9ab563f9f92584be92fdd1581e08d3121c",
+    "src/text-ellipsis.ts:HYTextEllipsis": "0b744c019e828942e58c85244803acc9ea6eef53236ea062066ade037ac7daea",
+    "src/text-ellipsis.ts:HYTextEllipsisChangeDetail": "f7366ca399b4dd7bc81cfecb9a0cb16a891451eb1dcc2d6cc3d1c7b8dbdf0d4f",
+    "src/text-ellipsis.ts:HYTextEllipsisPosition": "1aec3a6ce1f78026af155e7061ab90049155ec9a16459396d22609e1a768dcbc",
     "src/time-picker.ts:defineTimePickerComponents": "d690991f42b0e9ac2dfc99055f9bd9317a968baf73b30317311dea79122482b6",
     "src/time-picker.ts:HYTimePicker": "40e068611bbb81993d5b2f8a29f702775812570edf4b82058829b93b332fdd68",
     "src/time-picker.ts:HYTimePickerChangeDetail": "a4a4cf7baa7f7a98f087253594d24c8ddfedf1ddda107c55d23ff6212b521942",

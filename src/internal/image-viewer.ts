@@ -1,6 +1,7 @@
 import { hyIconSvg } from '../portable/icons.js';
 import { previewPaths } from './preview-icons.js';
 import { enterModal } from './modal-stack.js';
+import { bindButtonTap } from './button-tap.js';
 
 const actions = [
   ['previous', 'chevron-left', 'Previous image'], ['next', 'chevron-right', 'Next image'],
@@ -38,6 +39,7 @@ export class HYImageViewer {
   private readonly _pointers = new Map<number, PointerEvent>();
   private _single: { start: PointerEvent; onImage: boolean; axis?: 'x' | 'y' } | null = null;
   private _lastTap: PointerEvent | null = null;
+  private readonly _cancelToolbarTap: () => void;
   private _slide: Animation | null = null;
   private _pinch: { distance: number; zoom: number; cx: number; cy: number; x: number; y: number } | null = null;
   private _maskDown = false;
@@ -51,7 +53,7 @@ export class HYImageViewer {
       .toolbar button { display: grid; place-items: center; height: 36px; width: 36px; padding: 0; border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-sm, 4px); color: var(--hy-text-color, #d8e2f2); background: var(--hy-surface-elevated-color, #202733); cursor: pointer; touch-action: manipulation; font: inherit; }
       .toolbar :is(svg, hy-icon) { width: 18px; height: 18px; --hy-icon-size: 18px; pointer-events: none; }
       .toolbar button:hover:not(:disabled) { background: var(--hy-hover-bg-color, #273241); } .toolbar button:disabled { opacity: .4; cursor: default; } .toolbar button:focus-visible { outline: 2px solid var(--hy-focus-border-color, #79a8ff); outline-offset: 1px; }
-      .stage { position: relative; display: grid; place-items: center; flex: 1 1 auto; min-height: 0; min-width: 0; overflow: hidden; touch-action: none; }
+      .stage { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; flex: 1 1 auto; min-height: 0; min-width: 0; overflow: hidden; touch-action: none; }
       .image-host { display: contents; } .preview-image { display: block; max-width: calc(100vw - 48px); max-height: calc(100vh - 120px); max-height: calc(100dvh - 120px); object-fit: contain; user-select: none; transform-origin: center; }
       :host([checkerboard]:not([checkerboard="false"])) .preview-image {
         --_tile: calc(2 * var(--hy-image-preview-checker-size, 10px));
@@ -59,7 +61,7 @@ export class HYImageViewer {
         background-size: var(--_tile) var(--_tile);
       }
       .viewer.zoomed .preview-image { cursor: grab; } .viewer.dragging .preview-image { cursor: grabbing; } .viewer-status { position: absolute; padding: 12px; color: var(--hy-image-preview-text-color, var(--hy-selected-text-color, #fff)); }
-      .caption { flex: 0 0 auto; text-align: center; padding: 4px; overflow-wrap: anywhere; } [hidden] { display: none !important; }
+      .caption { flex: 0 0 auto; max-height: 33%; overflow: auto; overscroll-behavior: contain; text-align: center; padding: 4px; overflow-wrap: anywhere; } [hidden] { display: none !important; }
       @media (max-width: 480px) { .toolbar { gap: 3px; } .toolbar button { width: clamp(29px, calc((100vw - 84px) / 8), 40px); height: 40px; } }
     `;
     this.dialog.className = 'viewer'; this.dialog.part.add('preview'); this.dialog.setAttribute('aria-label', 'Image preview');
@@ -81,7 +83,7 @@ export class HYImageViewer {
     this._stage.className = 'stage'; this._stage.part.add('stage'); this._imageHost.className = 'image-host'; this._status.className = 'viewer-status'; this._status.part.add('preview-status'); this._status.setAttribute('role', 'status'); this._caption.className = 'caption'; this._caption.part.add('caption');
     this._stage.append(this._imageHost, this._status); this.dialog.append(toolbar, this._stage, this._caption); root.append(style, this.dialog);
     toolbar.addEventListener('click', event => { const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-action]') : null; if (button && !button.disabled) this._act(button.dataset.action!); });
-    this._bindResetTap(this._buttons.get('reset')!);
+    this._cancelToolbarTap = bindButtonTap(toolbar);
     this.dialog.addEventListener('cancel', event => { event.preventDefault(); this.close(); });
     this.dialog.addEventListener('close', () => { if (!this.dialog.open && this._open) this.close(); });
     this.dialog.addEventListener('keydown', event => {
@@ -89,7 +91,7 @@ export class HYImageViewer {
       else if (!event.ctrlKey && !event.metaKey && !event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) { event.preventDefault(); event.stopPropagation(); this.navigate(event.key === 'ArrowLeft' ? -1 : 1); }
     });
     this.dialog.addEventListener('wheel', event => {
-      if (!this._open) return;
+      if (!this._open || event.composedPath().includes(this._caption)) return;
       event.preventDefault();
       if (!this._options.wheelZoom || !event.deltaY || !event.composedPath().includes(this._stage)) return;
       this._endGesture();
@@ -112,29 +114,6 @@ export class HYImageViewer {
   }
   get open(): boolean { return this._open; }
   get index(): number { return this._index; }
-
-  // Immediately after a pinch Chromium can drop the compatibility click if the
-  // next swipe starts first. Complete an unambiguous reset tap on touchend.
-  private _bindResetTap(button: HTMLButtonElement): void {
-    let start: Touch | undefined;
-    button.addEventListener('touchstart', event => {
-      start = event.touches.length === 1 ? event.touches[0] : undefined;
-    }, { passive: true });
-    const matches = (touch: Touch | undefined): boolean => !!touch && !!start &&
-      touch.identifier === start.identifier && Math.hypot(touch.clientX - start.clientX, touch.clientY - start.clientY) < 8;
-    button.addEventListener('touchmove', event => {
-      if (event.touches.length !== 1 || !matches(event.touches[0])) start = undefined;
-    }, { passive: true });
-    button.addEventListener('touchcancel', () => { start = undefined; });
-    button.addEventListener('contextmenu', () => { start = undefined; });
-    button.addEventListener('touchend', event => {
-      const tap = matches(event.changedTouches[0]);
-      start = undefined;
-      if (!tap || event.touches.length || !this._open || !event.cancelable || event.defaultPrevented) return;
-      event.preventDefault();
-      button.click();
-    }, { passive: false });
-  }
 
   configure(options: HYImageViewerOptions): void {
     if (options.initialZoom !== this._options.initialZoom) { this._endGesture(); this._zoom = options.initialZoom; }
@@ -345,6 +324,7 @@ export class HYImageViewer {
   }
 
   private _endGesture(): void {
+    this._cancelToolbarTap();
     this._slide?.cancel();
     this._slide = null;
     if (this._image) this._image.style.translate = '';

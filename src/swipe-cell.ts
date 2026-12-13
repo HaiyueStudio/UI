@@ -15,6 +15,7 @@ export class HYSwipeCell extends HTMLElement {
   private readonly _startToggle: HTMLButtonElement;
   private readonly _toggle: HTMLButtonElement;
   private readonly _slot: HTMLSlotElement;
+  private readonly _contentSlot: HTMLSlotElement;
   private readonly _drag = new HYPointerDrag();
   private readonly _resize = new ResizeObserver(() => {
     if (!this._slide.hasAttribute('data-dragging')) this._position(this._offset());
@@ -68,6 +69,7 @@ export class HYSwipeCell extends HTMLElement {
     this._actions = root.querySelector('#actions')!;
     this._leading = root.querySelector('#leading')!;
     this._slot = root.querySelector('slot[name="actions"]')!;
+    this._contentSlot = root.querySelector('.content slot')!;
     this._toggle = root.querySelector('[part=toggle]')!;
     this._startToggle = root.querySelector('[part=start-toggle]')!;
     root.addEventListener('slotchange', () => { this._cancelDelete(); this._drag.cancel(); this._sync(); });
@@ -226,14 +228,16 @@ export class HYSwipeCell extends HTMLElement {
   private _begin = (origin: PointerEvent): void => {
     this._suppressClick = false;
     if (origin.defaultPrevented || this.disabled || this._deleteSession ||
-        !dragTargetAllowed(origin, this, '', '[data-no-swipe],input,textarea,select,[contenteditable],.toggle')) return;
+        !dragTargetAllowed(origin, this, '', 'hy-swipe-cell,[data-no-swipe],input,textarea,select,[contenteditable],.toggle')) return;
     const width = this._actions.offsetWidth;
     const leading = this._leading.offsetWidth;
     const action = this._slot.assignedElements().find(item => item.matches('[data-swipe-delete]'));
     const rowKey = this.rowKey;
     // For unkeyed rows also reject obvious in-place content changes while a guard is pending.
-    const originalText = !rowKey && this.swipeToDelete ? this.textContent : null;
-    const sameRow = () => this.rowKey === rowKey && (rowKey !== '' || this.textContent === originalText);
+    // Loading feedback in either action slot is independent of the record.
+    const recordText = () => this._contentSlot.assignedNodes().map(node => node.textContent).join('');
+    const originalText = !rowKey && this.swipeToDelete ? recordText() : null;
+    const sameRow = () => this.rowKey === rowKey && (rowKey !== '' || recordText() === originalText);
     const canDelete = () => this.isConnected && !this.hidden && this.swipeToDelete && !this.disabled &&
       (!action || action.assignedSlot === this._slot && action.hasAttribute('data-swipe-delete') &&
         !action.matches(':disabled, [disabled], [hidden], [aria-disabled="true"]'));

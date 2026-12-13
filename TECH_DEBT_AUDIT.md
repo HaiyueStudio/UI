@@ -2,6 +2,138 @@
 
 本文件记录 `D:\HaiyueStudio\UI` 独立仓库历次技术债审查，最新轮次在前。
 
+## 第十二轮复审 · a2dc7ec · 2026-12-13
+
+### 修复复核 · 2026-12-13
+
+第十二轮的 4 项高优先级、19 项中优先级、7 项低优先级均已按原复现条件修复。四个 `mobile-r12-*-extra.spec.mjs` 文件新增 31 项回归，Chromium 和 WebKit 各通过 31 项。R12-23 分别验证压缩和无压缩两种路径。以下按修复后路径列出证据，后文的复现和行号保留自提交 `a2dc7ec`。
+
+| 优先级 | 编号 | 修复及验证 | 回归文件（test/browser 下） |
+|---|---|---|---|
+| 高 | R12-01、02 | `src/swipe-cell.ts:228–244` 排除嵌套行，`src/internal/pointer-drag.ts:26–35` 捕获跨框架的多触点。验证内行只删除一次，第二指加入后两种释放顺序均不删。 | mobile-r12-gestures-extra.spec.mjs |
+| 高 | R12-03 | `src/internal/date-picker.ts:182–189` 在表单快照之前依次回放模式和值，覆盖弹出与内联两种形态的单选、多选、范围、清空和 reset。 | mobile-r12-input-extra.spec.mjs |
+| 高 | R12-04 | `src/bottom-panel.ts:62–64,337–342` 在高度受限时释放手柄和标题的纵向滚动。Chromium 从可见标题触摸上滑并点击确认，未触发高度变化。 | mobile-r12-overlay-extra.spec.mjs |
+| 中 | R12-05 至 09 | `src/swipe-cell.ts:234–244` 只比较默认内容，`src/pull-refresh.ts:211–255` 跟踪原始目标，`src/index-bar.ts:66` 声明手势归属，`src/range.ts:197–199,341–390` 合并抬手位置并处理键盘接管。追加受控滑块省略 max 和显式等值的区分测试。 | mobile-r12-gestures-extra.spec.mjs |
+| 中 | R12-10 至 13 | `src/wheel-picker.ts:142–160,294–305,541–602` 按列追踪触点并从按下开始阻止提前确认。`src/internal/date-picker.ts:203–207,408–421` 保留合法日期草稿和视图，`src/number-keyboard.ts:111–122` 补绑离线目标。 | mobile-r12-input-extra.spec.mjs |
+| 中 | R12-14 至 17 | `src/internal/image-viewer.ts:55–64` 约束舞台和长说明。`src/bottom-panel.ts:112–120,220–231,302–342` 检查顶层、额外触点和原高度，验证拖图不带动面板、双指不关闭、吸附点合并或拆分不跳高。 | mobile-r12-overlay-extra.spec.mjs |
+| 中 | R12-18 至 20 | `src/internal/modal-stack.ts:13–33` 分轴保存和还原样式，`src/internal/button-tap.ts:6–34` 只接受明确的单指轻触，`src/signature.ts:127–150,178` 记住连接期间解析的纸张背景。验证多层滚动锁、复位和离线 PNG 像素。 | mobile-r12-overlay-extra.spec.mjs |
+| 中 | R12-21 至 23 | `examples/mobile/device-preview.js:33–69` 在数据后回放滚轮选择并按码元数调整尺寸，`examples/mobile/mobile-demos.js:147–168` 区分旧字符串和新数组，`examples/mobile/preview-state.js:24–65` 对长链接尝试压缩，保留原始链接。实际解码 1580 字符示例在三种视口的码图和禁用压缩时的桌面码图。 | mobile-r12-qr-extra.spec.mjs |
+| 低 | R12-24、28 | `src/notice-bar.ts:101–120` 和 `src/signature.ts:76–86` 在跨文档迁移时解除原窗口的计时器和监听，测试移入 iframe 后再次移除。 | mobile-r12-gestures-extra.spec.mjs、mobile-r12-overlay-extra.spec.mjs |
+| 低 | R12-25 至 27 | `src/wheel-picker.ts:262–267` 以渲染后的选择同步 ARIA。`src/internal/date-picker.ts:286–290,664–669` 统一禁用时的草稿清理，末页仅列出有效年份。 | mobile-r12-input-extra.spec.mjs |
+| 低 | R12-29、30 | `examples/mobile/device-preview.js:132–145` 从密码模式退出只回放安全空值，`examples/mobile/shared-demos.js:60–69` 约束变化后回读端点。检查参数面板、预览和手机回放值。 | mobile-r12-qr-extra.spec.mjs |
+
+#### 验证边界
+
+- 本轮按引擎、文件和用例名去重，取每条测试的最终复测结果。Chromium 159 项通过，WebKit 57 项通过、5 项依赖 Chromium CDP 的旧用例跳过。两端都执行了全部 35 项新增测试。其他用例按改动范围选择，未运行仓库全量浏览器测试。
+- 构建、严格类型检查、146 项 Node 测试、118 个 API 入口、发布包及 12 个示例页面校验通过。按包含 Barrage、TextEllipsis 及内部轻触处理模块的实测包体更新基线，保留原有容量预留。
+
+- TextEllipsis 的独立入口、行数和省略位置、组合字素、换行、容器尺寸、键盘、触摸和分享回放由 `test/browser/mobile-text-ellipsis-extra.spec.mjs` 覆盖，两种引擎各 4 项通过。
+- Chromium 通过 CDP 注入连续触摸和多指。WebKit 使用真实点击、轻触、键盘及合成触摸事件覆盖状态转换。R12-04 在 WebKit 验证手势未被拦截后模拟正文滚动。上一轮 R10-28 的系统边缘返回和回弹仍待 iOS 真机验收。
+- 复用相同文字和 DOM 的列表记录仍建议传稳定的 `row-key`。离线签名使用连接期间最近一次解析到的背景。无法扫码或手机缺少解压能力时可直接使用未压缩链接。
+
+### 原审查摘要
+
+- 复核 `2dac6e5..a2dc7ec` 的 48 个文件。上轮 38 个条目中，37 个原始场景保持 RESOLVED，R10-28 保持 PARTIAL。这里的 RESOLVED 只覆盖原复现条件，扩展场景按新编号追踪。
+- 本轮记录 30 个有证据的边界问题，其中 High 4 个、Medium 19 个、Low 7 个。这些编号均为本轮首次列出，包含修复路径的副作用、历史遗漏和 Signature 新功能。不能把 30 个问题全部归因于本次提交。
+- 首先处理两种可能误删的操作。嵌套行会同时点击内外两次删除，第二指落入 iframe 时也不能阻止删除，见 R12-01、02。
+- 延迟注册的日期面板可提交已清空的旧时间。小尺寸面板即使可用脚本滚动，触摸仍可能够不到确认按钮，见 R12-03、04。
+- 新增或扩大影响的边界包括未设置行标识时误拦合法删除、改变日期边界后视图回跳、图片复位误触、预览关闭后丢失单轴滚动样式和旧滚轮链接无法打开，见 R12-05、12、18、19、22。
+- 原有回归与弹幕新增测试均按最终复测结果统计。未连接 iOS 真机，不能据桌面 WebKit 推断系统手势已通过。原始 CR 完成后的修复情况见本轮顶部。
+
+### 架构与取证
+
+Web 组件通过 `src/index.ts:64–66,756` 显式注册。手势跟踪由 `src/internal/pointer-drag.ts:18–74` 处理，依赖原生滚动的 PullRefresh 与 BottomPanel 保留触摸监听。两类事件的目标和传播范围不同。弹层栈以文档为单位维护顺序和滚动锁，见 `src/internal/modal-stack.ts:2–26`。这与 `docs/portable-ui.md:3`、`docs/web-adapter.md:3` 和现有 ADR 中 Web 与无 DOM 核心的分工一致。
+
+示例在 iframe 中创建组件，通过面板记录编辑，再以片段把允许分享的数据传给独立页面，见 `examples/mobile/device-preview.js:29–65,116–136`、`examples/mobile/preview.html:34–61`。编辑记录、实际组件值和重放时的数据源可能不同。复核时分别检查了面板、片段和还原后的可见结果。以下源码行号均指 `a2dc7ec`，示例新增 Barrage 后行号会后移。
+
+已查阅上轮报告、README、清单、架构文档及 ADR，检查最近 200 条历史（实际 88 条）和半年变更统计。排除 vendor 后实现、示例、脚本和测试约 7.14 万行。按体量和修改次数各取前 20，交集包括 examples/index.html、examples/examples.js、examples/examples.css、src/table.ts、src/tree.ts、src/index.ts、test/ui-surface.test.mjs。本轮只追踪提交及相关调用路径。
+
+### 原始发现与当前状态
+
+S 为局部修改，M 为需要跨状态或组件配合。未特别说明的复现使用 Chromium。CDP 指原生触摸注入，手工构造的指针事件另行标注。
+
+| ID | 类别 | 文件与行号 | 严重度 | 工作量 | 复现与影响 | 建议和回归断言 |
+|---|---|---|---|---|---|---|
+| R12-01 RESOLVED | 嵌套误删 | `src/swipe-cell.ts:226–229,248–255,275–278`、`src/internal/pointer-drag.ts:36–46` | High | S | 两层可删除行，阈值 85。内行单指从 235 滑至 180 再到 95，内外各触发一次删除。Chromium CDP 和两引擎合成指针均得到 inner、outer 两次点击。 | 外层在开始前排除路径上的内层 SwipeCell。验证内行触发一次，外行请求和点击均为零。 |
+| R12-02 RESOLVED | 跨文档多指 | `src/internal/pointer-drag.ts:26–30`、`src/swipe-cell.ts:248–250,275–278`、`test/browser/mobile-r11-gestures-extra.spec.mjs:206–233` | High | S | R11-01 同文档用例通过。CDP 首指 235→180，第二指落在同源 iframe 内，一起移至 95、115 再松手，仍触发删除。第二次 pointerdown 留在子文档，父侧 TouchEvent 已有两个触点。 | 在当前会话补被动捕获 touchstart，发现多触点立即失效并清理。覆盖越过阈值前后与两种松手顺序。 |
+| R12-03 RESOLVED | 表单旧值 | `src/internal/date-picker.ts:180–186,231–251,442–446`、`test/browser/mobile-r11-input-extra.spec.mjs:13–43` | High | S | 历史遗漏。先挂载 required 多选 datetime 面板，定义前赋 multipleValues 为 2026-03-01T12:00，注册后赋空数组。两引擎 requestSubmit 都触发一次提交，JS 读空数组，FormData 仍是原时间。 | 初次连接在表单同步前按模式和值的顺序升级自有属性。测试注册前赋值、清空、重置和重挂。 |
+| R12-04 RESOLVED | 确认不可达 | `src/bottom-panel.ts:51–62,93–95,291`、`test/browser/mobile-r11-overlay-extra.spec.mjs:73–87` | High | M | 390×844，三个高度均 96，开 drag-header，标题重复 45 次 title。确认键 y≈975。CDP 从可见标题 y830 上滑 200，产生 10 次高度变化，scrollTop 仍为零。现有用例用脚本滚到页脚。 | 整体溢出时让标题区域可以纵向滚动。测试只能从屏内坐标滑动，最终能触到并点击确认键。 |
+| R12-05 RESOLVED | 未设键的兼容性 | `src/swipe-cell.ts:206–213,232–236`、`test/browser/mobile-r11-gestures-extra.spec.mjs:236–265` | Medium | S | 新的 textContent 比较包含操作槽。未设 row-key，beforeDelete 只将按钮 Delete 改成 Checking…，返回 true 后合法删除被吞掉。设键或保持按钮文案则正常。 | 未设键时仅比较默认内容槽，动作按钮仍单独检查身份。覆盖加载文案变化与真实记录替换。 |
+| R12-06 RESOLVED | 下拉残留 | `src/pull-refresh.ts:51–55,188–193,215–223,242–248` | Medium | M | CDP 下拉过阈值，只替换触点所在子项，松手事件留在离线节点。组件仍有 data-pulling 和 34.8px 位移，监听未释放。R11-12 只覆盖宿主卸载。 | 跟踪原始触摸目标的结束和取消。目标移出后清理且不刷新，验证下一次下拉可用。 |
+| R12-07 RESOLVED | 索引与刷新 | `src/index-bar.ts:56,66,264–295`、`src/pull-refresh.ts:150–152` | Medium | S | 下拉阈值 24，内嵌 A 至 K 索引，从 A 下拖 136px。CDP 记录切换到 C、E，同时刷新一次。 | 索引轨标记 data-no-pull 和 data-no-panel-drag。在两类父容器验证只发索引事件。 |
+| R12-08 RESOLVED | 滑块末帧 | `src/range.ts:347–355`、`test/browser/mobile-r11-gestures-extra.spec.mjs:71–97` | Medium | S | 按在 10%，移到 20%，抬手坐标 80%。重构后的结束回调仍忽略末点，提交 20。 | 正常结束先应用最后坐标并去重，取消不得采纳末点。测试单值、区间及受控模式。 |
+| R12-09 RESOLVED | 重复提交 | `src/range.ts:347–355,365–373` | Medium | S | 鼠标按在 10% 拖到 20%，保持按下并按键盘右方向键，再松鼠标。依次收到输入 10、20、21，随后两次 value-change 均为 21。 | 键盘接管时结束旧指针会话，统一提交，断言只产生一次最终变更。 |
+| R12-10 RESOLVED | 滚轮多指 | `src/wheel-picker.ts:140–153,285–291`、`test/browser/mobile-r11-input-extra.spec.mjs:98–114` | Medium | S | CDP 在默认滚轮第 1、2 行分别按下，先抬第一指。touches 为 1，targetTouches 为 0，此时 confirm 返回 true 并接受 1。现有测试只派发空 targetTouches。 | 以标识追踪该列全部触点。覆盖同列不同选项与不同列，最后一指松开前禁止确认。 |
+| R12-11 RESOLVED | 滚轮起拖 | `src/wheel-picker.ts:285–291,539–572`、`src/internal/pointer-drag.ts:41–50,68–74` | Medium | M | 无惯性模式按在 160，移到 158 未跨启动阈值，此时确认成功，抬手到 72 仍为 1。移至 140 的对照组拒绝提前确认并停在 3。 | 区分已按下、已起拖和点击。抬手才跨过阈值时补算位移，取消不补算。 |
+| R12-12 RESOLVED | 日期视图回跳 | `src/internal/date-picker.ts:194–198,399–406,416–420,722` | Medium | S | 新增 min/max 重定位。弹出框初值 2026-01-15T07:00，翻到 2027 年选 1 月 16 日，再设不冲突的 min=2025-01-01。日历回到 2026 年，编辑器仍显示 2027 年且无选中高亮。 | 优先约束正在浏览的视图，保留合法草稿。测试放宽和收紧两种边界。 |
+| R12-13 RESOLVED | 键盘观察链 | `src/number-keyboard.ts:95–98,111–145,159–160` | Medium | S | 已打开的弹出键盘先绑定未接入的输入框，再插入、聚焦、移除。微任务结束后仍为打开状态并引用旧目标。 | 首次激活时检查观察链是否建立，即使 open 未变化也补绑。 |
+| R12-14 RESOLVED | 图片越界 | `src/internal/image-viewer.ts:54–55,214–223,363–365`、`test/browser/mobile-image-preview-extra.spec.mjs:210–248` | Medium | M | 390×844 下使用 300×920 图片、长说明重复 50 次、初始 2 倍。CDP 两次向下平移，舞台底为 608，图顶为 648，图片完全消失。实际图心与计算假设不符。 | 限制说明占用高度和网格最小轨道，按实际图心约束。补竖图、长说明和旋转后可见面积。 |
+| R12-15 RESOLVED | 弹层手势穿透 | `src/bottom-panel.ts:73–85,290–294`、`src/internal/image-viewer.ts:54,104–106` | Medium | M | 在可拖正文内放预览，打开 3 倍图。CDP 下拖 160，图片平移同时触发下层 8 次高度变化，面板从 440 降到 240。 | 父层起拖前核对顶层或排除内层 dialog。测试关闭预览后才可调整面板。 |
+| R12-16 RESOLVED | 双指误关面板 | `src/bottom-panel.ts:73–85,329–339` | Medium | S | 初始和最小高度均为 240，正文从 y686 拉到 764，再在手柄 y615 加第二指。松手后仍触发 reason=drag 的取消并关闭。 | 正文和手柄共用文档级多指取消，验证两种松手顺序均不关闭。 |
+| R12-17 RESOLVED | 动态吸附点 | `src/bottom-panel.ts:213–220,230–237,254–261` | Medium | M | 新测量逻辑下，打开后加长标题，吸附点从 [173,240,440,640] 变成 [273,440,640]。旧索引 2 使面板从 440 跳到 640，未发 snap-change。 | 重测前记住当前高度，按新点重映射。原高度仍合法时不跳动，覆盖标题和页脚变化。 |
+| R12-18 RESOLVED | 全局样式丢失 | `src/internal/modal-stack.ts:14,18,23–25`、`test/browser/mobile-r11-overlay-extra.spec.mjs:21–38` | Medium | S | 原滚动锁仅保存 overflow 简写，合并后图片预览也受影响。根节点只设 overflow-x:clip !important，预览开关后内联样式为空。 | 分轴保存值和优先级，关闭时只还原组件仍持有的轴。补单轴和混合优先级。 |
+| R12-19 RESOLVED | 双指误复位 | `src/internal/image-viewer.ts:118–136`、`test/browser/mobile-image-preview-extra.spec.mjs:190–208` | Medium | S | 新增 touchend 补点击。图放至 1.2 倍，第一指按复位，第二指按舞台并先抬，最后松开第一指。CDP 记录合成 click，倍率变 1。反序仍为 1.2。 | 按钮会话通过文档捕获额外触点并撤销补点击。保留复位后立即横滑的单指测试。 |
+| R12-20 RESOLVED | 签名导出 | `src/signature.ts:118–126`、`test/browser/mobile-signature-extra.spec.mjs:40–58` | Medium | S | 新组件。完成笔画后移除节点，仍可撤销，但此时导出得到黑底。默认透明角像素从 [0,0,0,0] 变成 [0,0,0,255]。黑笔可能不可见。 | 保存已解析的画布背景，离线空值使用透明。测试关闭容器后导出并比较背景与笔画像素。 |
+| R12-21 RESOLVED | 扫码选错值 | `examples/mobile/device-preview.js:33–39`、`examples/mobile/mobile-demos.js:147–165`、`test/browser/mobile-r11-qr-extra.spec.mjs:66–93` | Medium | S | 用一列 z、10:00 替换选项，在预览按 End 选 10:00。因等于初始值，片段只有第 19 号数据字段，手机首选变成 z。 | 数据源改变时始终附带当前选择并最后回放。覆盖改数据后选回旧默认值。 |
+| R12-22 RESOLVED | 旧链接回归 | `examples/mobile/mobile-demos.js:155–164`、`examples/mobile/preview.html:40–55` | Medium | S | 上一版 v1 的第 0 号字段允许字符串 [A]。新函数把首字符为左方括号的字符串解析成 JSON。选项为 foo、[A] 的旧链接在两个引擎均提示还原失败并回到 10:00。 | 分开处理旧版片段的字符串和编辑器输入的 JSON。覆盖 [A]、看似数组的合法 ID 和新版数组快照。 |
+| R12-23 RESOLVED | 密集码图 | `examples/mobile/preview-state.js:29–38`、`examples/mobile/device-preview.js:46–64`、`test/browser/mobile-r11-qr-extra.spec.mjs:114–132` | Medium | M | 按钮文字为 1580 个 a，产生 2213 字符 v1 链接。码图状态 ready，Chromium 视口宽 320、568、1280 时，实际宽 278、228、352，仓库 jsQR 解码均失败。现有用例只覆盖约 550 字符。这是截图解码风险，不能推断每台手机均失败。 | 根据码元数量提供可放大的码图或可选压缩版本，保留未压缩链接。在接近容量上限时测试实际解码。 |
+| R12-24 RESOLVED | 跨文档清理 | `src/notice-bar.ts:100–114,155–175` | Low | S | 设延迟 150ms，110ms 时移入同源 iframe。原文档 visibilitychange 注册 1 次、移除 0 次。迁入后 110ms 等待状态已消失。 | 记录连接时的 document 和 window，解除原监听并清除旧延迟任务。验证迁移后只有一次计时。 |
+| R12-25 RESOLVED | 选项无障碍 | `src/wheel-picker.ts:178–182,229–238,254–258` | Low | S | optionRenderer 处理首项时将 value 从 1 改到 3，aria-activedescendant 为第 3 项，aria-selected 仍在第 1 项。 | 新节点提交后按最新值刷新选中态，断言可见、活动、选中三者一致。 |
+| R12-26 RESOLVED | 禁用路径差异 | `src/internal/date-picker.ts:193,277–280,937–951` | Low | S | 内联 datetime 多选待确认时切换外层 fieldset.disabled，再确认仍提交原草稿。直接切组件 disabled 则丢弃。 | 明确两类禁用的保留策略并测试相同序列，若要求一致则复用草稿清理入口。 |
+| R12-27 RESOLVED | 年份上限 | `src/internal/date-picker.ts:317–321,411–414,646–661` | Low | S | year 模式 max=9999-12-31、view-date=9999-01-01，9996 至 9999 后面出现 8 个可点的 1000。点末格写入 1000。 | 生成格子前过滤超过四位的年份，补最末年份与双面板右侧上界测试。 |
+| R12-28 RESOLVED | 签名监听泄漏 | `src/signature.ts:69–83` | Low | S | 签名从顶层文档移入同源 iframe 再移除，原 window 的 resize 监听仍有 1 个。卸载时 ownerDocument 已变。 | 保存原窗口或通过 AbortSignal 解绑。测试跨文档后两个窗口监听恢复至基线。 |
+| R12-29 RESOLVED | 空值回放 | `examples/mobile/shared-demos.js:142–149`、`examples/mobile/device-preview.js:127–134`、`test/browser/mobile-qr-extra.spec.mjs:103–126` | Low | S | 输入框密码模式编辑后切回文本，桌面预览为空。快照只保存切回 text，手机显示初始“移动工作台”。未发现原密码泄漏。 | 退出密码模式时记录安全的空字符串，断言重放后的实际值为空，同时继续排除原密码。 |
+| R12-30 RESOLVED | 面板数值漂移 | `examples/mobile/shared-demos.js:202–211`、`examples/mobile/settings.js:83–99`、`src/range.ts:228–239` | Low | S | Range 将最小值改为 30 后，外部下限框仍为 20，实际端点和二维码均为 30。面板写入约束时未同步关联字段。 | min、max、step 变化后刷新非编辑中的关联数值，断言面板、实际值和回放三方一致。 |
+
+### 原审查建议的五项优先改动
+
+1. **R12-01** 在 SwipeCell 的起拖入口检查 composedPath，遇到更近的同类宿主就退出。分别统计嵌套两行的请求次数和按钮点击，避免把冒泡重复计为两次删除。
+2. **R12-02** 在已有 cancelOnMultiTouch 会话内补充 touchstart 捕获。与 pointerdown 共用取消信号，额外触点出现时立即撤销资格，模拟同源 iframe 和同文档两种落点。
+3. **R12-03** 先处理 picker、multiple、range，再回放 value、values、multipleValues。表单默认快照应在回放之后采集，初次提交与 reset 后都核对 FormData。
+4. **R12-04** 使用已有 data-overflow 切换标题的 touch-action，并在起拖入口检查实际溢出。验证操作区由原生触摸滚入视口，测试不调用 scrollIntoView。
+5. **R12-10** 每列维护活跃触点标识，按 changedTouches 删除结束的触点。列中仍有触点时，工具栏点击和直接调用 confirm 都必须拒绝，最后一次结束后再验证取消基线。
+
+### 低成本优先项
+
+- [x] R12-01、02、05 收紧手势归属，区分记录内容和操作文案。
+- [x] R12-03、10、12、13 覆盖延迟注册、多指分别松开、合法草稿和离线目标。
+- [x] R12-07、08、09、16、19 补父子手势、末点、键鼠混用和额外触点判定。
+- [x] R12-18、20 保存分轴样式和离线导出背景。
+- [x] R12-21、22 回放当前选择并按来源解码旧字符串。
+
+### 上轮 38 项追踪
+
+下列分组覆盖所有旧编号。RESOLVED 表示上轮给出的具体复现已处理，包含代码路径核对和相关专项复跑。没有把扩展场景算作旧用例失败。
+
+| 上轮编号 | 状态 | 本轮相邻风险 |
+|---|---|---|
+| R11-01、02、06、11–14、29 | RESOLVED | R12-01、02、05–09。原单文档、重挂载、失焦和末点场景通过。 |
+| R11-03–05、15–20、R10-31、33 | RESOLVED | R12-03、10–13、25–27。覆盖首次提交、清空、草稿、视图、OTP、按键与降级路径。 |
+| R11-07–10、30 | RESOLVED | R12-04、14–19。快速复位、短说明图片、普通标题、简写滚动锁和倍率复位通过。 |
+| R11-21、R10-32 | RESOLVED | R12-24。真实动画等待、暂停和恢复通过。 |
+| R11-22–28、31、32、R10-30 | RESOLVED | R12-21–23、29、30。重放、皮肤、历史、锚点、保存回调和选择时避免读整树的断言通过。 |
+| R10-29 | RESOLVED | `test/browser/mobile.spec.mjs:749–789` 诊断已补，End 高度复跑通过。历史超时根因仍无新证据。 |
+| R10-28 | PARTIAL | `examples/mobile/gesture-check.html:26–50` 可辅助实机验收。系统边缘返回、跨区域多指及原生回弹仍需 iOS 真机。 |
+
+### 看似可疑但实际合理
+
+- `src/internal/modal-stack.ts:2–16` 按文档共享弹层栈，让图片预览和面板使用同一顶层判断。应修复的是样式保存粒度，不应拆回互不知情的两套锁。
+- `examples/mobile/preview.html:34–59` 在异步解码成功和失败处都校验版本。较旧片段即使最后解码失败也不能覆盖新结果，这两次判断都应保留。
+- `examples/mobile/mobile-demos.js:140–153` 在选值时只同步选择字段，避免每次滚动都读取列树。R12-21 可在生成快照时处理，无需恢复全量数据格式化。
+- `src/signature.ts:118–133` 用独立画布输出已完成笔画有助于排除未完成笔迹和占位文字。R12-20 只需完善背景来源。
+
+### 待维护者确认
+
+- `src/range.ts:349–355` 默认模式取消拖动仍可能提交已改变的值，受控模式派发 value-cancel。是否希望 Esc、失焦和系统取消沿用同一约定？
+- `src/signature.ts:105,129–133,190` 透明笔在透明画布上能产生笔画记录并提交。是否需要业务层判断可见性？
+- `src/internal/upgrade-properties.ts:4`、`src/core/validation.ts:50–52,142` 仍用 Object.hasOwn。模拟同时缺少它和 structuredClone 时键盘连接和滚轮 setData 报错。R10-31 所测的三个特性缺失场景不等同于支持全部早期 WebView。最低支持版本需明确。
+
+### 原审查验证记录
+
+- 分批运行 mobile-r11 系列、手势、反馈、图片、滚轮、Range、扫码、签名及 mobile.spec.mjs 中相关专项。去重后被审路径 Chromium 82 项通过，WebKit 78 项通过、4 项 CDP 专用跳过。另行检查的边界探针用于复现表中问题，未计入通过数，仍需转成永久回归。未跑全量浏览器套件。
+- 新增未提交的 Barrage 独立验证，见 `test/browser/mobile-barrage-extra.spec.mjs:26–116`。修正二维码按钮选择器并等待 CSS 暂停真正生效后，两引擎各 5 项通过，Chromium 暂停用例另连续 5 次通过。涵盖颜色与字号覆盖、纯文本、暂停、尺寸变化、减少动态效果、触摸穿透、两端示例和扫码回放。
+- 严格类型检查、构建、146 项 Node 测试、117 个 API 入口、包校验和 12 个示例页面校验通过。npm audit 返回 0 项已知漏洞。用 TypeScript 检查 183 个构建模块的相对导入，未发现静态循环。未安装 knip、madge、depcheck、ast-grep，仓库无现成覆盖率脚本。未据此推断没有死代码或未知漏洞。
+
 ## 第十一轮复审 · 2dac6e5 · 2026-12-13
 
 ### 修复复核 · 2026-12-13

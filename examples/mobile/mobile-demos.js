@@ -147,6 +147,9 @@ function setupWheel(picker, index) {
 const wheelSelection = {
   label: '选中值（逗号分隔或 JSON 数组）', fallback: '', validate: true, selection: true,
   snapshot: picker => picker.values,
+  // Older links stored comma-separated strings. A leading '[' in a legacy ID
+  // is literal, even if the ID also happens to be a valid JSON array.
+  decodeSnapshot: value => typeof value === 'string' ? value.split(/[,，]/u).map(id => id.trim()) : value,
   acceptsSnapshot: value => Array.isArray(value) && value.every(item => typeof item === 'string'),
   read(picker) {
     const values = picker.values;

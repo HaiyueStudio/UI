@@ -93,7 +93,7 @@ NavBar 默认高 40px，TabBar 图文模式默认高 44px，纯文字模式默�
 
 从移动端目录选择组件，设备中只展示当前组件的可调示例和固定示例。设备外的「参数配置」面板仅控制第一个示例，窄屏时移至设备下方。点击「重置」恢复默认演示。可直接访问 [Button](./examples/#mobile-button) 和 [BottomPanel](./examples/#mobile-bottom-panel) 等独立示例。
 
-悬停或点击预览区右上角的二维码图标，手机扫码即可打开当前组件的独立示例。二维码保留生成时的皮肤（含自定义配置）和第一个示例已生效的参数。修改后请重新扫码，其他示例保持各自预设。参数保存在链接片段中，持有链接的人可以读取，请勿填写敏感内容。密码模式下的输入值不参与分享，切回普通文本时清空旧密码。短链接默认不压缩。超出二维码容量时优先尝试压缩，手机缺少 `DecompressionStream` 时可使用电脑端提供的未压缩链接。打开本地示例时，请在可信局域网内运行 `npm run examples:lan`，用终端输出的局域网地址访问示例，手机连接同一网络。该命令仅提供构建后的静态站点，按 Ctrl+C 停止。多网卡环境可用 `HAIYUE_EXAMPLES_HOST` 指定电脑的局域网 IP。
+悬停或点击预览区右上角的二维码图标，手机扫码即可打开当前组件的独立示例。二维码保留生成时的皮肤（含自定义配置）和第一个示例已生效的参数。修改后请重新扫码，其他示例保持各自预设。参数保存在链接片段中，持有链接的人可以读取，请勿填写敏感内容。密码模式下的输入值不参与分享，切回普通文本时清空旧密码。短链接默认不压缩。较长的配置会尝试压缩以降低二维码密度，手机缺少 `DecompressionStream` 或无法扫码时可使用电脑端提供的未压缩链接。打开本地示例时，请在可信局域网内运行 `npm run examples:lan`，用终端输出的局域网地址访问示例，手机连接同一网络。该命令仅提供构建后的静态站点，按 Ctrl+C 停止。多网卡环境可用 `HAIYUE_EXAMPLES_HOST` 指定电脑的局域网 IP。
 
 使用局域网地址打开[真机手势检查页](./examples/mobile/gesture-check.html)，可观察多指中断、系统边缘返回、滚动回弹、滑块与下拉刷新、面板和正文交接。页面只计数，不删除或上传数据。
 
@@ -1281,6 +1281,44 @@ Use `thickness` for stroke width, `color` for any valid CSS color, and `count` f
 `speed` is a multiplier: `1` completes the default loop in six seconds, while `2` runs twice as fast. The
 component observes its own size and keeps the SVG view box and corner radius synchronized automatically.
 Consumers may override `--hy-border-beam-radius` and `--hy-border-beam-track-color`.
+
+## TextEllipsis
+
+```html
+<hy-text-ellipsis rows="2" position="end" expand-text="阅读全文" collapse-text="收起">这里放需要按行省略的内容。</hy-text-ellipsis>
+<script type="module">
+  import { defineTextEllipsisComponents } from '@haiyue/ui/text-ellipsis';
+  defineTextEllipsisComponents();
+</script>
+```
+
+`HYTextEllipsis` 默认保留一行。通过 `content` 属性或元素内的纯文本传入内容。
+`position` 支持 `start`、`middle`、`end`，`dots` 默认是 `…`。组件按实际宽度、换行和按钮文字测量，
+响应容器尺寸与字体加载变化。需要隐藏操作时设 `expandable="false"`。可读取 `truncated` 判断当前是否省略。
+通过 `expanded` 设置展开状态，点击操作按钮或调用 `toggle(expanded?)` 切换时触发 `expand-change`，
+事件详情为 `{ expanded }`。可设置 `--hy-text-ellipsis-action-color` 和 `--hy-text-ellipsis-line-height`。
+
+## Barrage
+
+```html
+<hy-barrage rows="2" font-size="18" color="#426392" duration="12000"></hy-barrage>
+<script type="module">
+  import { defineBarrageComponents } from '@haiyue/ui/barrage';
+  defineBarrageComponents();
+  document.querySelector('hy-barrage').items = [
+    '今晚的月色真好',
+    { text: '前方高能！', color: '#e58632', fontSize: 22 }
+  ];
+</script>
+```
+
+`HYBarrage` 在 PC 和移动端共用。设置 `items` 时可以混用字符串和 `HYBarrageItem` 对象，
+文字按纯文本显示。单条消息的 `color` 和 `fontSize` 分别覆盖默认颜色和字号。
+默认颜色来自 `--hy-barrage-color` 或主题文字色，字号默认 16px（1–128），行数默认 3（1–20）。
+`duration` 是每轮毫秒数，默认 12000（500–600000）。`paused`、`pause()`、`play()` 控制暂停与继续，
+`clear()` 清空消息。重新赋值 `items` 或更改行数会重排并重新开始滚动。
+用 `--hy-barrage-gap` 和 `--hy-barrage-row-gap` 调整间距。组件不拦截指针操作，适合覆盖在视频上方。
+启用减少动态效果时，消息会静态换行显示。
 
 ## Signature
 
