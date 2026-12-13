@@ -1,6 +1,6 @@
 import { demos } from './catalog.js';
 import { renderSamples } from './render-samples.js';
-import { previewURL } from './preview-state.js';
+import { previewURL, qrCapacity } from './preview-state.js';
 import { field } from './settings.js';
 
 export function initializeDevicePreview(gallery, themes) {
@@ -30,23 +30,28 @@ export function initializeDevicePreview(gallery, themes) {
     const revision = ++shareRevision;
     if (!share.open || !selected) return;
     const demo = demos.get(selected);
-    const values = [...edits].filter(([index]) => !selections.has(index) && demo.fields[index].share?.(sample) !== false);
-    const excluded = [...edits.keys()].some(index => demo.fields[index].share?.(sample) === false);
+    const values = [...edits].filter(([index, value]) => !selections.has(index) && value !== undefined);
+    const excluded = [...edits.values()].includes(undefined);
     // A user can also change the selection inside the example. Apply it after replacing its data.
     for (const [index, initial] of selections) {
-      const current = demo.fields[index].read(sample);
-      if (current !== initial || edits.has(index)) values.push([index, current]);
+      const field = demo.fields[index];
+      const current = field.read(sample);
+      if (current !== initial || edits.has(index)) values.push([index, field.snapshot?.(sample) ?? current]);
     }
     code.hidden = true;
     link.removeAttribute('href');
     status.textContent = '正在生成二维码…';
     share.querySelector('.device-qr-card > span').hidden = !/^(?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1?\])$/i.test(location.hostname);
     try {
-      const href = await previewURL(frame.src, selected, values, themes.previewTheme());
+      const theme = themes.previewTheme();
+      const href = await previewURL(frame.src, selected, values, theme);
       if (revision !== shareRevision) return;
-      link.href = href;
-      link.textContent = '打开' + demo.label + '示例';
-      if (href.length > 2300) {
+      const compressed = href.includes('#z1.');
+      const portable = compressed ? await previewURL(frame.src, selected, values, theme, false) : href;
+      if (revision !== shareRevision) return;
+      link.href = portable;
+      link.textContent = compressed ? '打开未压缩链接' : '打开' + demo.label + '示例';
+      if (href.length > qrCapacity) {
         status.textContent = '配置超出二维码容量，请复制下方链接或精简参数。';
         return;
       }
@@ -55,7 +60,8 @@ export function initializeDevicePreview(gallery, themes) {
       code.size = size;
       code.value = href;
       code.hidden = false;
-      status.textContent = excluded ? '已排除密码值' : values.length ? '已包含当前参数' : '';
+      status.textContent = [excluded ? '已排除密码值' : values.length ? '已包含当前参数' : '',
+        compressed ? '不支持解压的手机请复制下方链接' : ''].filter(Boolean).join('，');
     } catch {
       if (revision === shareRevision) status.textContent = '无法生成预览链接，请精简参数后重试。';
     }
@@ -123,6 +129,10 @@ export function initializeDevicePreview(gallery, themes) {
       // Replay the last successful edit per field in order (e.g. options before selection).
       edits.delete(index);
       edits.set(index, value);
+      // Never retain a password in replay history, even when switching back to plain text.
+      for (const key of edits.keys()) {
+        if (demo.fields[key].share?.(sample) === false) edits.set(key, undefined);
+      }
       updateShare();
     })));
     fields.closest('aside').scrollTop = 0;

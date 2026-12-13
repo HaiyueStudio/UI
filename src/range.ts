@@ -1,3 +1,4 @@
+import { HYPointerDrag } from './internal/pointer-drag.js';
 import { HYValueField } from './internal/value-field.js';
 import { upgradeProperties } from './internal/upgrade-properties.js';
 
@@ -27,10 +28,8 @@ export class HYRange extends HTMLElement {
   private readonly _marksElement = document.createElement('div');
   private _marks: Readonly<Record<number, string>> = {};
   private _formatter: ((value: number) => string) | null = null;
-  private _activeHandle: HYRangeHandle = 'single';
-  private _dragStartValue = '';
-  private _pointerId = -1;
-  private _dragAbort: AbortController | null = null;
+  private readonly _drag = new HYPointerDrag();
+  private _dragSession: object | null = null;
   private _connected = false;
   private readonly _field = new HYValueField(this, this._upperHandle, () => this.range ? JSON.stringify(this.values) : String(this.value), state => {
     this._stopDrag();
@@ -149,6 +148,10 @@ export class HYRange extends HTMLElement {
 
     this._stage.className = 'stage';
     this._stage.part.add('stage');
+    // Own the entire rail, including contacts that did not start on a handle.
+    this._stage.dataset.noPull = '';
+    this._stage.dataset.noPanelDrag = '';
+    this._stage.dataset.noSwipe = '';
     const rail = document.createElement('div');
     rail.className = 'rail';
     rail.part.add('rail');
@@ -336,41 +339,27 @@ export class HYRange extends HTMLElement {
   }
 
   private _onPointerDown = (event: PointerEvent): void => {
-    if (this.disabled || event.button !== 0) return;
-    event.preventDefault();
+    if (this.disabled || this._dragSession || event.defaultPrevented) return;
     const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('.handle') : null;
-    const pointerValue = this._valueFromPointer(event);
-    const handle = this._resolvePointerHandle(target?.dataset.handle, pointerValue);
-    this._activeHandle = handle;
-    this._pointerId = event.pointerId;
-    this._dragStartValue = this._serializedValue();
+    const handle = this._resolvePointerHandle(target?.dataset.handle, this._valueFromPointer(event));
+    const initial = this._serializedValue();
+    const session = {};
+    if (!this._drag.start(event, this._stage, {
+      start: () => true,
+      move: move => this._commitValue(this._valueFromPointer(move), handle, true),
+      end: (_, cancelled) => {
+        this._setActiveHandle(handle, false);
+        if (this._dragSession !== session) return;
+        this._dragSession = null;
+        if (cancelled && this.controlled) this._dispatchValueEvent('value-cancel', handle);
+        else if (initial !== this._serializedValue()) this._dispatchValueEvent('value-change', handle);
+      },
+    })) return;
+    // Focus and value-input can synchronously reset, disable or unmount the control.
+    this._dragSession = session;
     this._setActiveHandle(handle, true);
     (handle === 'lower' ? this._lowerHandle : this._upperHandle).focus();
-    this._setFromPointer(event);
-    this._dragAbort?.abort();
-    this._dragAbort = new AbortController();
-    const { signal } = this._dragAbort;
-    document.addEventListener('pointermove', this._onPointerMove, { signal });
-    document.addEventListener('pointerup', this._onPointerUp, { signal });
-    document.addEventListener('pointercancel', this._onPointerUp, { signal });
-  };
-
-  private _onPointerMove = (event: PointerEvent): void => {
-    if (event.pointerId !== this._pointerId) return;
-    event.preventDefault();
-    this._setFromPointer(event);
-  };
-
-  private _onPointerUp = (event: PointerEvent): void => {
-    if (event.pointerId !== this._pointerId) return;
-    const changed = this._dragStartValue !== this._serializedValue();
-    const handle = this._activeHandle;
-    this._stopDrag();
-    if (this.controlled && event.type === 'pointercancel') {
-      this._dispatchValueEvent('value-cancel', handle);
-      return;
-    }
-    if (changed) this._dispatchValueEvent('value-change', handle);
+    if (this._dragSession === session) this._commitValue(this._valueFromPointer(event), handle, true);
   };
 
   private _onKeyDown = (event: KeyboardEvent): void => {
@@ -407,10 +396,6 @@ export class HYRange extends HTMLElement {
     if (key === 'Home') return this.min;
     if (key === 'End') return this.max;
     return null;
-  }
-
-  private _setFromPointer(event: PointerEvent): void {
-    this._commitValue(this._valueFromPointer(event), this._activeHandle, true);
   }
 
   private _commitValue(value: number, handle: HYRangeHandle, emit: boolean): void {
@@ -483,10 +468,8 @@ export class HYRange extends HTMLElement {
   }
 
   private _stopDrag(): void {
-    this._dragAbort?.abort();
-    this._dragAbort = null;
-    this._pointerId = -1;
-    this._setActiveHandle(this._activeHandle, false);
+    this._dragSession = null;
+    this._drag.cancel();
   }
 }
 

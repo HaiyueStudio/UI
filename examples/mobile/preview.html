@@ -27,24 +27,38 @@
         document.title = demo.label + ' · Haiyue UI';
         main.classList.add('phone-samples');
         const render = () => renderSamples(main, key, demo, { title: demo.label });
-        try {
-          const { readPreviewState } = await import('./preview-state.js');
-          const { edits, overrides } = await readPreviewState(location.hash, key, demo.fields);
-          if (theme === 'custom') {
-            const { validThemeOverrides } = await import('../theme-editor.js');
-            for (const [name, value] of Object.entries(validThemeOverrides(overrides))) root.style.setProperty(name, value);
+        const { readPreviewState } = await import('./preview-state.js');
+        const { validThemeOverrides } = theme === 'custom' ? await import('../theme-editor.js') : {};
+        let revision = 0;
+        let applied = [];
+        async function restore() {
+          const current = ++revision;
+          try {
+            const { edits, overrides } = await readPreviewState(location.hash, key, demo.fields);
+            if (current !== revision) return;
+            for (const name of applied) root.style.removeProperty(name);
+            const target = render();
+            for (const [index, value] of edits) {
+              if (demo.fields[index].write(target, value)) throw new Error('Invalid field');
+            }
+            const tokens = validThemeOverrides?.(overrides) ?? {};
+            applied = Object.keys(tokens);
+            for (const name of applied) root.style.setProperty(name, tokens[name]);
+          } catch (error) {
+            if (current !== revision) return;
+            for (const name of applied) root.style.removeProperty(name);
+            applied = [];
+            render();
+            const warning = document.createElement('p');
+            warning.setAttribute('role', 'status');
+            warning.textContent = error.name === 'NotSupportedError'
+              ? '当前浏览器不支持解压，请在电脑端复制二维码下方的未压缩链接。'
+              : '无法还原链接中的参数，已显示默认示例。';
+            main.prepend(warning);
           }
-          const target = render();
-          for (const [index, value] of edits) {
-            if (demo.fields[index].write(target, value)) throw new Error('Invalid field');
-          }
-        } catch {
-          render();
-          const warning = document.createElement('p');
-          warning.setAttribute('role', 'status');
-          warning.textContent = '无法还原链接中的参数，已显示默认示例。';
-          main.prepend(warning);
         }
+        window.addEventListener('hashchange', restore);
+        await restore();
       } else {
         const link = document.createElement('a');
         link.href = '../#mobile';

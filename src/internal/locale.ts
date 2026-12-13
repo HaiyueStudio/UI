@@ -1,4 +1,5 @@
 const chinese: Readonly<Record<string, string>> = {
+  'Sign here': '请在此处签名', 'Undo': '撤销', 'Redo': '重做',
   'Previous page': '上一页', 'Next page': '下一页', 'Items per page': '每页条数',
   'Rows per page': '每页行数', 'Go to page': '跳到第几页', 'Go to': '跳至',
   'Page {0}': '第 {0} 页', '{0} / page': '每页 {0} 条', 'Pagination': '分页',

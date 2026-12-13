@@ -19,6 +19,9 @@ type Resize = { move(y: number): void; end(y: number, cancelled: boolean): void 
 export class HYBottomPanel extends HYModal {
   private readonly _surface: HTMLDialogElement;
   private readonly _body: HTMLElement;
+  private readonly _chrome: HTMLElement[];
+  private readonly _layoutObserver = new ResizeObserver(() => this._measureLayout());
+  private _layoutMinimum = 0;
   private _touch: { origin: Touch; resize?: Resize } | undefined;
   private _freeHeight: number | undefined;
   private _dragHeight: number | undefined;
@@ -56,6 +59,8 @@ export class HYBottomPanel extends HYModal {
       [part="close-button"] { min-width: var(--hy-mobile-target-size, 44px); min-height: var(--hy-mobile-target-size, 44px); }
       [part="body"] { overscroll-behavior-y: contain; padding-block-start: var(--hy-space-5, 10px); padding-block-end: max(var(--hy-space-7, 14px), env(safe-area-inset-bottom, 0px)); }
       [part="footer"] { padding-block-end: max(var(--hy-space-6, 12px), env(safe-area-inset-bottom, 0px)); }
+      :host dialog[data-overflow] { overflow-y: auto; overscroll-behavior-y: contain; }
+      dialog[data-overflow] [part="body"] { flex: none; overflow: visible; }
       @media (prefers-reduced-motion: reduce) { :host dialog[open] { animation: none; transition: none; } }
     `;
     this._handle.className = 'resize-handle'; this._handle.part.add('handle');
@@ -81,6 +86,10 @@ export class HYBottomPanel extends HYModal {
       });
     }
     const header = root.querySelector('header')!;
+    this._chrome = [this._handle, header, root.querySelector('footer')!];
+    this.addEventListener('modal-open', event => {
+      if (event.target === this) this._measureLayout(true);
+    });
     header.addEventListener('pointerdown', event => {
       if (this.dragHeader && !this.draggable && dragTargetAllowed(event, header)) this._beginResize(event);
     });
@@ -100,6 +109,7 @@ export class HYBottomPanel extends HYModal {
       'initialHeight', 'dragToClose', 'dragHeader', 'magnetic', 'contentDraggable', 'closeThreshold', 'closeAnimated', 'closeDuration', 'open');
     this._stopResizeLocale = watchLocale(this, () => this._sync());
     this._listeners = new AbortController();
+    for (const node of this._chrome) this._layoutObserver.observe(node, { box: 'border-box' });
     const view = this.ownerDocument.defaultView;
     const resize = () => { this._cancelResize(); this._sync(); };
     view?.addEventListener('blur', () => this._cancelResize(), { signal: this._listeners.signal });
@@ -117,6 +127,7 @@ export class HYBottomPanel extends HYModal {
   }
 
   override disconnectedCallback(): void {
+    this._layoutObserver.disconnect();
     this._cancelResize(); this._listeners?.abort(); this._listeners = undefined;
     this._stopResizeLocale?.(); this._stopResizeLocale = undefined;
     super.disconnectedCallback();
@@ -193,11 +204,27 @@ export class HYBottomPanel extends HYModal {
     );
   }
 
+  // Include the frame and space for a line of body content. Long titles, slotted
+  // footers and safe-area padding can change after the dialog has opened.
+  private _measureLayout(opening = false): void {
+    if (!this._surface.open || !this.open) return;
+    const body = getComputedStyle(this._body);
+    const frame = getComputedStyle(this._surface);
+    const height = Math.ceil(this._chrome.reduce((sum, node) => sum + node.getBoundingClientRect().height, 0)
+      + parseFloat(body.paddingTop) + parseFloat(body.paddingBottom) + (parseFloat(body.lineHeight) || 0)
+      + parseFloat(frame.borderTopWidth) + parseFloat(frame.borderBottomWidth));
+    if (height === this._layoutMinimum) return;
+    this._cancelResize();
+    this._layoutMinimum = height;
+    if (opening) this._resetOpeningHeight();
+    this._sync();
+  }
+
   private _heightLimits(): { minimum: number; maximum: number } {
     const view = this.ownerDocument.defaultView;
     const viewport = view ? Math.min(view.innerHeight, view.visualViewport?.height ?? Infinity) : Infinity;
     const maximum = Math.min(this.maxHeight || Infinity, Math.max(1, viewport - 16));
-    return { minimum: Math.min(maximum, this.minHeight || 96), maximum };
+    return { minimum: Math.min(maximum, Math.max(this.minHeight || 96, this._layoutMinimum)), maximum };
   }
 
   private _heights(): number[] {
@@ -224,6 +251,7 @@ export class HYBottomPanel extends HYModal {
   }
 
   private _sync(): void {
+    this._surface.toggleAttribute('data-overflow', this._layoutMinimum > this._heightLimits().maximum);
     const heights = this._heights();
     const index = this.snapIndex;
     const height = this.currentHeight;
@@ -260,7 +288,7 @@ export class HYBottomPanel extends HYModal {
   }
 
   private _canDragContent(event: Event): boolean {
-    if (!this.contentDraggable || !this.open || this.resizeDisabled || this._body.scrollTop > 0 || event.defaultPrevented ||
+    if (!this.contentDraggable || !this.open || this.resizeDisabled || this._surface.hasAttribute('data-overflow') || this._body.scrollTop > 0 || event.defaultPrevented ||
         !dragTargetAllowed(event, this._body, '', HY_DRAG_CANCEL + ',[data-no-panel-drag],[role=slider],hy-pull-refresh,hy-wheel-picker')) return false;
     for (const node of event.composedPath()) {
       if (node === this._body) break;
@@ -357,9 +385,10 @@ export class HYBottomPanel extends HYModal {
     const last = heights.length - 1;
     const current = this.currentHeight;
     const next = heights.findIndex(height => height > current);
+    const atOrAbove = heights.findIndex(height => height >= current);
     const index = event.key === 'Home' ? 0 : event.key === 'End' ? last
       : event.key === 'ArrowUp' || event.key === 'ArrowRight' ? (next < 0 ? last : next)
-        : event.key === 'ArrowDown' || event.key === 'ArrowLeft' ? heights.findLastIndex(height => height < current) : null;
+        : event.key === 'ArrowDown' || event.key === 'ArrowLeft' ? (atOrAbove < 0 ? last : atOrAbove - 1) : null;
     if (index === null) return;
     event.preventDefault();
     this._change(Math.max(0, Math.min(last, index)), 'keyboard');

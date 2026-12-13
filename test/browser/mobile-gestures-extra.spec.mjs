@@ -59,6 +59,33 @@ test('free panel height, keyboard steps, scrolled content and cancelled drags', 
   await expect(el).toHaveJSProperty('currentHeight', 500);
 });
 
+test('panel touch handoff releases native scrolling at maximum height and rolls back a cancelled resize', async ({ page }) => {
+  const el = await panel(page);
+  const body = el.locator('[part=body]');
+  const dragContent = cancel => body.evaluate((node, cancel) => {
+    const send = (name, clientY) => {
+      const point = { identifier: 5, clientX: 145, clientY };
+      const event = Object.assign(new Event(name, { bubbles: true, composed: true, cancelable: true }), {
+        touches: ['touchend', 'touchcancel'].includes(name) ? [] : [point], changedTouches: [point],
+      });
+      node.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    send('touchstart', 715);
+    const claimed = send('touchmove', 510);
+    send(cancel ? 'touchcancel' : 'touchend', 510);
+    return claimed;
+  }, cancel);
+  expect(await dragContent(true)).toBe(true);
+  await expect(el).toHaveJSProperty('currentHeight', 340);
+  expect(await dragContent(false)).toBe(true);
+  await expect(el).toHaveJSProperty('currentHeight', 500);
+  expect(await dragContent(false)).toBe(false);
+  await body.evaluate(n => { n.scrollTop = 100; });
+  expect(await dragContent(false)).toBe(false);
+  await expect(el).toHaveJSProperty('currentHeight', 500);
+});
+
 test('native touch expands the panel, then leaves scrolling to the full-height body', async ({ page, browserName, context }) => {
   test.skip(browserName !== 'chromium', 'Touch injection uses CDP');
   const el = await panel(page);

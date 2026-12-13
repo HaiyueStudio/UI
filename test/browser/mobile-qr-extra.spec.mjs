@@ -57,7 +57,7 @@ test('QR snapshot restores compressed column data, selection and custom theme, t
   await page.goto('/examples/#mobile-wheel-picker');
   const fields = page.locator('#device-fields');
   const columns = fields.getByLabel('多列或级联选项（JSON）');
-  const data = [Array.from({ length: 10 }, (_, i) => ({ value: String(i), label: '测试城市 ' + i })),
+  const data = [Array.from({ length: 42 }, (_, i) => ({ value: String(i), label: '测试城市 ' + i })),
     [{ value: 'A', label: '区域 A' }, { value: 'B', label: '区域 B' }]];
   await columns.fill(JSON.stringify(data));
   await columns.blur();
@@ -75,6 +75,8 @@ test('QR snapshot restores compressed column data, selection and custom theme, t
   await expect(qr).toBeVisible();
   const url = new URL(await decode(page, qr));
   expect(url.hash).toMatch(/^#z1\./);
+  const portable = await page.locator('#device-qr a').getAttribute('href');
+  expect(new URL(portable).hash).toMatch(/^#v1\./);
   await page.keyboard.press('Escape');
   await page.locator('#device-reset').click();
   await trigger.focus();
@@ -85,11 +87,17 @@ test('QR snapshot restores compressed column data, selection and custom theme, t
     ['wheel-picker', [], { '--hy-accent-color': '#128456' }]);
   await page.goto(url.href);
   await expect(page.locator('html')).toHaveCSS('--hy-accent-color', '#128456');
+  await expect(page.locator('html')).toHaveCSS('--hy-space-1', '3px');
   await expect(page.locator('html')).toHaveAttribute('data-design-skin', 'terracotta');
   const picker = page.locator('.shared-demo > hy-wheel-picker').first();
   await expect(picker).toHaveJSProperty('values', ['8', 'B']);
   await expect(picker).toHaveJSProperty('threeDimensional', true);
   await expect(picker.getByRole('option', { name: '测试城市 7' })).toHaveCount(1);
+  await page.addInitScript(() => { window.DecompressionStream = undefined; });
+  await page.reload();
+  await expect(page.getByText('当前浏览器不支持解压', { exact: false })).toBeVisible();
+  await page.goto(portable);
+  await expect(picker).toHaveJSProperty('values', ['8', 'B']);
 });
 
 test('password edits stay local and oversized snapshots never show a stale code', async ({ page }) => {
@@ -98,11 +106,19 @@ test('password edits stay local and oversized snapshots never show a stale code'
   const share = page.locator('#device-qr');
   const trigger = share.getByRole('button');
   await fields.getByLabel('输入类型').selectOption('password');
+  await expect(fields.getByLabel('输入值', { exact: true })).toHaveAttribute('type', 'password');
   await fields.getByLabel('输入值', { exact: true }).fill('private-password');
   await trigger.hover();
   await expect(share.getByText('已排除密码值')).toBeVisible();
   const url = new URL(await share.locator('a').getAttribute('href'));
   expect(Buffer.from(url.hash.slice(4), 'base64url').toString()).not.toContain('private-password');
+  await page.keyboard.press('Escape');
+  await fields.getByLabel('输入类型').selectOption('text');
+  await expect(fields.getByLabel('输入值', { exact: true })).toHaveValue('');
+  await trigger.focus();
+  await expect(share.locator('a')).toBeVisible();
+  const plain = new URL(await share.locator('a').getAttribute('href'));
+  expect(Buffer.from(plain.hash.slice(4), 'base64url').toString()).not.toContain('private-password');
   await page.keyboard.press('Escape');
   const text = await page.evaluate(() => Array.from(crypto.getRandomValues(new Uint16Array(1800))).join('-'));
   await fields.getByLabel('前缀').fill(text);

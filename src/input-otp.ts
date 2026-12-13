@@ -44,7 +44,18 @@ export class HYInputOTP extends HYEditableValue<string, HTMLInputElement> {
     this.anchor.addEventListener('compositionstart', () => { this._composing = true; });
     this.anchor.addEventListener('compositionend', () => { this._composing = false; this._onInput(); });
     this.anchor.addEventListener('input', () => { if (!this._composing) this._onInput(); });
-    for (const event of ['keyup', 'select', 'click', 'focus', 'blur']) this.anchor.addEventListener(event, () => this._renderDigits());
+    this.anchor.addEventListener('click', event => {
+      // The transparent input is one line. Use the painted cells, including wrapped and RTL rows.
+      if (event.detail && !this._composing && !this.readOnly && !this.disabled) {
+        const index = [...this._slots.children].findIndex(digit => {
+          const box = digit.getBoundingClientRect();
+          return event.clientX >= box.left && event.clientX < box.right && event.clientY >= box.top && event.clientY < box.bottom;
+        });
+        if (index >= 0) this.anchor.setSelectionRange(index, index + 1);
+      }
+      this._renderDigits();
+    });
+    for (const event of ['keyup', 'select', 'focus', 'blur']) this.anchor.addEventListener(event, () => this._renderDigits());
   }
   get length(): number {
     const length = Number(this.getAttribute('length'));
@@ -73,7 +84,7 @@ export class HYInputOTP extends HYEditableValue<string, HTMLInputElement> {
   }
   private _renderDigits(): void {
     const value = this.value;
-    const position = Math.min(this.anchor.selectionEnd ?? 0, this.length - 1);
+    const position = Math.min(this.anchor.selectionStart ?? 0, this.length - 1);
     if (this._slots.children.length !== this.length) {
       this._slots.replaceChildren(...Array.from({ length: this.length }, () => {
         const digit = document.createElement('span');

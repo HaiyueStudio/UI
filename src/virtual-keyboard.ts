@@ -1,6 +1,7 @@
-const textSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+import { graphemes } from './internal/graphemes.js';
+
 function textBoundaries(value: string): number[] {
-  return [0, ...Array.from(textSegmenter.segment(value), part => part.index + part.segment.length)];
+  return [0, ...Array.from(graphemes(value), part => part.index + part.segment.length)];
 }
 function boundaryBefore(edges: readonly number[], position: number): number { return edges.filter(edge => edge < position).at(-1) ?? 0; }
 function boundaryFloor(edges: readonly number[], position: number): number { return edges.filter(edge => edge <= position).at(-1) ?? 0; }
@@ -177,7 +178,7 @@ export class HYVirtualKeyboard extends HTMLElement {
   }
   async type(text: string, options: HYVirtualKeyboardTypeOptions = {}): Promise<void> {
     const operation = ++this._operation; const requested = options.interval == null ? 45 : Number(options.interval); const interval = Number.isFinite(requested) ? Math.min(10_000, Math.max(0, requested)) : 45;
-    for (const part of textSegmenter.segment(String(text))) {
+    for (const part of graphemes(String(text))) {
       const character = part.segment;
       if (operation !== this._operation || !this.isConnected) return;
       const match = this._findCharacterKey(character);
@@ -286,7 +287,7 @@ export class HYVirtualKeyboard extends HTMLElement {
   private _moveCaretVertical(direction: -1 | 1): void {
     const target = this._editableTarget(false); if (!(target instanceof HTMLTextAreaElement)) return;
     const value = target.value, position = target.selectionStart ?? 0, lineStart = value.lastIndexOf('\n', position - 1) + 1;
-    const column = Array.from(textSegmenter.segment(value.slice(lineStart, position))).length;
+    const column = Array.from(graphemes(value.slice(lineStart, position))).length;
     let start: number, end: number;
     if (direction < 0) {
       if (lineStart === 0) return; end = lineStart - 1; start = value.lastIndexOf('\n', end - 1) + 1;

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN" data-hy-locale="zh-CN" data-hy-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>移动端手势验证 · Haiyue UI</title>
+  <link rel="stylesheet" href="../../themes/haiyue-light.css">
+  <style>
+    body { max-width: 560px; margin: auto; padding: 16px 12px max(32px, env(safe-area-inset-bottom)); font: 15px/1.55 var(--hy-font-family, system-ui); color: var(--hy-text-color); background: var(--hy-canvas-color); }
+    h1 { font-size: 20px; margin: 0; }
+    h2 { font-size: 16px; margin: 18px 0 4px; }
+    p { margin: 6px 0 10px; }
+    section, output { display: block; background: var(--hy-surface-elevated-color); border-radius: 8px; padding: 10px; }
+    output { color: var(--hy-accent-strong-color); font-variant-numeric: tabular-nums; }
+    #status { position: sticky; top: 0; z-index: 1; border: 1px solid var(--hy-border-color); }
+    button { min-height: 44px; font: inherit; border-radius: 6px; color: var(--hy-on-accent-color); background: var(--hy-accent-color); border: 0; padding: 0 14px; }
+    hy-pull-refresh { --hy-pull-refresh-max-height: 184px; }
+    hy-swipe-cell { margin-block: 12px; }
+    .target { padding: 18px 8px; }
+    #readout { position: sticky; top: 0; }
+  </style>
+</head>
+<body>
+  <h1>移动端手势验证</h1>
+  <p>所有操作只计数，不会删除数据。刷新页面可清零。</p>
+  <output id="status"></output>
+  <h2>多指与系统返回</h2>
+  <section>
+    <p>单指左滑超过 90px 应计一次删除。滑到一半时，第二指按住本段文字再松手，删除数应保持不变。</p>
+    <hy-swipe-cell row-key="demo" swipe-to-delete delete-threshold="90">
+      <div class="target">从此处向左滑动</div>
+      <button type="button" slot="actions" data-swipe-delete>模拟删除</button>
+    </hy-swipe-cell>
+    <p><a href="#edge" id="edge">建立返回历史</a>，再从左边缘右滑返回。若系统接管手势，返回后不应残留滑动提示或触发删除。</p>
+  </section>
+  <h2>下拉与回弹</h2>
+  <hy-pull-refresh threshold="42" hide-button>
+    <div class="target">下拉超过阈值再松开，刷新数应只增加一次。拖动右侧滑块或中途加入第二指不应刷新。</div>
+    <hy-range vertical value="75" show-value-on-drag aria-label="手势滑块" style="float:right;margin-inline:36px"></hy-range>
+    <div style="height:230px">滚到中段再往下拖动，检查原生滚动和顶部回弹。</div>
+  </hy-pull-refresh>
+  <h2>面板与原生滚动</h2>
+  <button type="button" id="show">打开面板</button>
+  <hy-bottom-panel content-draggable min-height="220" initial-height="280" max-height="480" heading="手势分配" show-footer="false">
+    <output id="readout"></output>
+    <p>第一次从正文上滑，面板升到最高。第二次上滑应只滚动正文。回到顶部后下拉应只收起面板。</p>
+    <div id="lines"></div>
+  </hy-bottom-panel>
+  <script type="module">
+    import { defineSwipeCellComponents } from '../../dist/swipe-cell.js';
+    import { definePullRefreshComponents } from '../../dist/pull-refresh.js';
+    import { defineBottomPanelComponents } from '../../dist/bottom-panel.js';
+    import { defineRangeComponents } from '../../dist/range.js';
+    defineSwipeCellComponents();
+    definePullRefreshComponents();
+    defineBottomPanelComponents();
+    defineRangeComponents();
+    const panel = document.querySelector('hy-bottom-panel');
+    panel.snapPoints = [220, 280, 480];
+    const body = panel.shadowRoot.querySelector('[part=body]');
+    const lines = document.getElementById('lines');
+    for (let i = 1; i <= 24; i++) {
+      const line = document.createElement('p');
+      line.textContent = '滚动检查 · ' + i;
+      lines.append(line);
+    }
+    let deletes = 0, refreshes = 0, cancels = 0;
+    function update() {
+      document.getElementById('status').textContent = `删除 ${deletes}　刷新 ${refreshes}　指针取消 ${cancels}`;
+      document.getElementById('readout').textContent = `面板高度 ${Math.round(panel.currentHeight)}　正文滚动 ${Math.round(body.scrollTop)}`;
+    }
+    document.getElementById('show').onclick = () => { panel.showModal(); update(); };
+    document.querySelector('[data-swipe-delete]').onclick = () => { deletes++; update(); };
+    document.addEventListener('refresh', event => { event.preventDefault(); refreshes++; update(); });
+    document.addEventListener('pointercancel', () => { cancels++; update(); }, true);
+    body.addEventListener('scroll', update, { passive: true });
+    for (const type of ['height-change', 'snap-change', 'modal-open']) panel.addEventListener(type, update);
+    update();
+  </script>
+</body>
+</html>

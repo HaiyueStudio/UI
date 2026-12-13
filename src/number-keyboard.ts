@@ -1,6 +1,7 @@
 import { hyText, watchLocale } from './internal/locale.js';
 import { upgradeProperties } from './internal/upgrade-properties.js';
 import { finiteNumber } from './internal/numbers.js';
+import { graphemes } from './internal/graphemes.js';
 
 export type HYNumberKeyboardKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '.' | '00' | 'X' | 'delete' | 'confirm';
 export interface HYNumberKeyboardInputDetail { readonly key: HYNumberKeyboardKey; }
@@ -117,19 +118,29 @@ export class HYNumberKeyboard extends HTMLElement {
     if (!this.open) return;
     if (target?.isConnected && target.ownerDocument === this.ownerDocument) {
       // A field can be unmounted independently of a shared popup, including from a shadow tree.
-      const observer = new MutationObserver(() => {
-        if (this.target === target && (!target.isConnected || target.ownerDocument !== this.ownerDocument)) {
+      const ancestors = new Set<Node>();
+      const observer = new MutationObserver(records => {
+        if (signal.aborted || this.target !== target) return;
+        if (!target.isConnected || target.ownerDocument !== this.ownerDocument) {
           this.target = null;
           this._changeOpen(false, 'target-removed');
+        } else if (records.some(record => [...record.removedNodes].some(node => ancestors.has(node)))) {
+          watchAncestors();
         }
       });
-      for (let node: Node = target; node.parentNode || node instanceof ShadowRoot;) {
-        if (node instanceof ShadowRoot) node = node.host;
-        else {
-          node = node.parentNode!;
-          observer.observe(node, { childList: true });
+      const watchAncestors = () => {
+        observer.disconnect();
+        ancestors.clear();
+        for (let node: Node = target; node.parentNode || node instanceof ShadowRoot;) {
+          ancestors.add(node);
+          if (node instanceof ShadowRoot) node = node.host;
+          else {
+            node = node.parentNode!;
+            observer.observe(node, { childList: true });
+          }
         }
-      }
+      };
+      watchAncestors();
       signal.addEventListener('abort', () => observer.disconnect(), { once: true });
     }
     this.ownerDocument.addEventListener('pointerdown', event => {
@@ -181,7 +192,7 @@ export class HYNumberKeyboard extends HTMLElement {
     const bound = target || this.hasAttribute('value') || this.hasAttribute('maxlength');
     if (!this.dispatchEvent(new CustomEvent('key-input', { detail, bubbles: true, composed: true, cancelable: true }))) return;
     const stale = () => !this.isConnected || this.target !== target || this.value !== previousValue ||
-      this.disabled || this.loading || (this.popup && !this.open) || (target && !this._editable(target));
+      this.disabled || this.loading || (this.popup && !this.open) || (key !== 'confirm' && target && !this._editable(target));
     if (stale()) return;
     if (key === 'confirm') {
       if (this.closeOnConfirm) this._changeOpen(false, 'confirm');
@@ -194,8 +205,7 @@ export class HYNumberKeyboard extends HTMLElement {
     let end = to;
     // Iterate boundaries: WebKit's containing() can include the preceding digit at a surrogate pair.
     if (start < previousValue.length && /[^\x20-\x7e]/u.test(previousValue)) {
-      const segments = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(previousValue);
-      for (const { index, segment } of segments) {
+      for (const { index, segment } of graphemes(previousValue)) {
         const next = index + segment.length;
         if (start < next && start >= index) {
           if (start === end) end = index;

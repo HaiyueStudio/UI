@@ -302,6 +302,10 @@
       "types": "./dist/rate.d.ts",
       "import": "./dist/rate.js"
     },
+    "./signature": {
+      "types": "./dist/signature.d.ts",
+      "import": "./dist/signature.js"
+    },
     "./range": {
       "types": "./dist/range.d.ts",
       "import": "./dist/range.js"
@@ -1033,6 +1037,13 @@
         "kind": "value",
         "target": [
           "src/selection-box.ts:defineSelectionBoxComponents"
+        ]
+      },
+      {
+        "name": "defineSignatureComponents",
+        "kind": "value",
+        "target": [
+          "src/signature.ts:defineSignatureComponents"
         ]
       },
       {
@@ -3497,6 +3508,27 @@
         "kind": "type",
         "target": [
           "src/select.ts:HYSelectSearchProvider"
+        ]
+      },
+      {
+        "name": "HYSignature",
+        "kind": "value",
+        "target": [
+          "src/signature.ts:HYSignature"
+        ]
+      },
+      {
+        "name": "HYSignatureChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/signature.ts:HYSignatureChangeDetail"
+        ]
+      },
+      {
+        "name": "HYSignatureSubmitDetail",
+        "kind": "type",
+        "target": [
+          "src/signature.ts:HYSignatureSubmitDetail"
         ]
       },
       {
@@ -7904,6 +7936,36 @@
         ]
       }
     ],
+    "./signature": [
+      {
+        "name": "defineSignatureComponents",
+        "kind": "value",
+        "target": [
+          "src/signature.ts:defineSignatureComponents"
+        ]
+      },
+      {
+        "name": "HYSignature",
+        "kind": "value",
+        "target": [
+          "src/signature.ts:HYSignature"
+        ]
+      },
+      {
+        "name": "HYSignatureChangeDetail",
+        "kind": "type",
+        "target": [
+          "src/signature.ts:HYSignatureChangeDetail"
+        ]
+      },
+      {
+        "name": "HYSignatureSubmitDetail",
+        "kind": "type",
+        "target": [
+          "src/signature.ts:HYSignatureSubmitDetail"
+        ]
+      }
+    ],
     "./range": [
       {
         "name": "defineRangeComponents",
@@ -10407,6 +10469,10 @@
     "src/selection-box.ts:HYSelectionBoxMode": "42b6f9c9b580b7755f211f39800ee64552bacaed315391c080680b5448ec8ead",
     "src/selection-box.ts:HYSelectionBoxOperation": "68fde46d6802cb8e683b227b11060c824fdced40bcdeb7c1025465c64a80da0a",
     "src/selection-box.ts:HYSelectionBoxRect": "00c77ad853c3243c0088752905bb86a7cc17f2c3956f3e7d3548a202fcc0837a",
+    "src/signature.ts:defineSignatureComponents": "eec02d68940f89378195128be3827367a9d423ebf8092f1a924627bbc10d582c",
+    "src/signature.ts:HYSignature": "0305412e50297b788cd8517a3a3888326ca5d8c8a4aa342e418a7ea74a087f35",
+    "src/signature.ts:HYSignatureChangeDetail": "30d11a830f881b87acae61bec4fbc0b2c4bb8cb43bf7e193d17f20d541c4efa5",
+    "src/signature.ts:HYSignatureSubmitDetail": "1f764aa8c587497c3760922c12378a73ab7c319b9c76ed7678a981599c524371",
     "src/skeleton.ts:defineSkeletonComponents": "578527bd4528df7364f6aa1556307d3ae3bd39e4e53a7780a702a5f091a4bcd5",
     "src/skeleton.ts:HYSkeleton": "1191027f987d6b59b844dec8e31e923608f30c006b93676593182a7b1004087e",
     "src/skeleton.ts:HYSkeletonAvatarShape": "6949a21aa963d99f1701a0270e6a80eaf68be4111e0a47b508d2b5d12e2965c0",
@@ -10444,7 +10510,7 @@
     "src/submit-bar.ts:defineSubmitBarComponents": "907359b5e6a4212e2b4a7ef578c39cc1d34a7b9e02b2f2d888b7496ba1529daf",
     "src/submit-bar.ts:HYSubmitBar": "6677da9bc7930324ff05069b0262e44b29b302adcdb0f8911529668ec14a2826",
     "src/swipe-cell.ts:defineSwipeCellComponents": "a67748044678802420be998cddbe99ca0365a5af74f394e4446c272e85a35ebd",
-    "src/swipe-cell.ts:HYSwipeCell": "5f29445bb7ce648774580a904e22a8697f0719a141a0ec7968d59eaaca326665",
+    "src/swipe-cell.ts:HYSwipeCell": "1848207ea52d7ac566b0a65465a3fd92bc03aa84513be704ae2fb1596602adcf",
     "src/swipe-cell.ts:HYSwipeCellChangeDetail": "6b97194398f5506fef7a8d898c8ffa08858ac4afc9c787b39d3a69a8a04bdad0",
     "src/switch.ts:defineSwitchComponents": "3958e2e676b7ca5d60c3d2578660a580fe65e8ebee87151ce27de5cd547d34ea",
     "src/switch.ts:HYSwitch": "f0971a02e98be2aa4d20be8be44ce5fbb57d39af393e1fdbc2203e999802bb63",

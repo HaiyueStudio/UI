@@ -73,7 +73,12 @@ export const basics = {
     number('remove-distance', '移除距离（px）', 80), text('color', '标记颜色')],
     'status="processing" text="进行中"', '', [['数量上限', 'count="125" overflow-count="99"'], ['状态', 'status="success" text="已完成"']]),
   button: demo('按钮', [text('label', '按钮文字'), choice('variant', '外观', ['solid', 'outlined']),
-    choice('icon-position', '图标位置', ['start', 'end']), loading(), disabled(), property('animated', '启用动画', true),
+    choice('icon-position', '图标位置', ['start', 'end']), { ...loading(),
+      read: button => button.hasAttribute('data-configured-loading'),
+      write(button, enabled) {
+        button.toggleAttribute('data-configured-loading', enabled);
+        button.loading = enabled || button.hasAttribute('data-saving');
+      } }, disabled(), property('animated', '启用动画', true),
     property('animationDuration', '动画时长（ms）', 160), cssNumber('--hy-button-radius', '圆角（px）', 4, 'px', 0),
     cssColor('--hy-button-solid-bg-color', '实心背景色'), cssColor('--hy-button-solid-text-color', '实心文字色')],
     'label="保存项目" variant="solid"', '<hy-icon slot="icon" name="save"></hy-icon>',
@@ -82,9 +87,14 @@ export const basics = {
       if (index) return;
       const result = output(button);
       button.addEventListener('click', () => {
+        button.toggleAttribute('data-saving', true);
         button.loading = true;
         result.textContent = '';
-        setTimeout(() => { button.loading = false; result.textContent = '项目已保存'; }, 420);
+        setTimeout(() => {
+          button.removeAttribute('data-saving');
+          button.loading = button.hasAttribute('data-configured-loading');
+          result.textContent = '项目已保存';
+        }, 420);
       });
     }),
   'button-group': demo('按钮组', [choice('orientation', '方向', ['horizontal', 'vertical']), property('animated', '启用动效', false), property('animationDuration', '动效时长（ms）', 160)],
@@ -129,7 +139,14 @@ export const basics = {
         { src: '../assets/prototype-studio.jpg', alt: '原型编辑器', caption }];
       trigger(target, '打开图片预览', () => target.show(0));
     }),
-  input: demo('输入框', [{ ...property('value', '输入值', ''), share: input => input.type !== 'password' }, placeholder(), choice('type', '输入类型', ['text', 'number', 'password', 'search', 'textarea', 'color']),
+  input: demo('输入框', [{ ...property('value', '输入值', ''), share: input => input.type !== 'password',
+    inputType: input => input.type === 'password' ? 'password' : 'text' }, placeholder(),
+    { ...choice('type', '输入类型', ['text', 'number', 'password', 'search', 'textarea', 'color']),
+      write(input, type) {
+        if (input.type === 'password' && type !== 'password') input.value = '';
+        input.type = type;
+        input.dispatchEvent(new Event('demo-sync'));
+      } },
     text('prefix', '前缀'), text('suffix', '后缀'), clear(), toggle('show-count', '显示计数'), text('maxlength', '字数上限'),
     text('pattern', '校验表达式'), toggle('required', '必填'), toggle('readonly', '只读'), disabled()],
     'id="mobile-shared-input" aria-label="项目名称" placeholder="输入项目名称" value="移动工作台" allow-clear', '',
@@ -164,14 +181,35 @@ export const basics = {
     'value="Haiyue UI" size="144" color="#172039" background-color="#fff"', '', [['小尺寸', 'value="Mobile" size="96" color="#26607c" background-color="#fff"']]),
   radio: demo('单选框', [text('label', '选项文字'), toggle('checked', '当前选中'), disabled()],
     'label="团队" checked', '', [['未选中', 'label="仅自己"'], ['禁用', 'label="公开" disabled']]),
+  signature: demo('手写签名', [text('pen-color', '笔迹颜色'), property('lineWidth', '笔宽（px）', 3), text('background-color', '画布底色'),
+    cssNumber('--hy-signature-height', '画布高度（px）', 200, 'px', 60), placeholder(), toggle('hide-toolbar', '隐藏工具栏'), disabled()],
+    'pen-color="#233956" background-color="#ffffff" aria-label="手写签名" placeholder="请在此处签名"', '',
+    [['透明背景', 'pen-color="#367fde" line-width="4" aria-label="透明背景签名"']], pad => {
+      const result = pad.ownerDocument.createElement('img');
+      result.alt = '签名 PNG 预览';
+      result.hidden = true;
+      pad.after(result);
+      pad.addEventListener('signature-submit', event => {
+        result.src = event.detail.dataURL;
+        result.hidden = false;
+      });
+      pad.addEventListener('signature-change', () => {
+        result.hidden = true;
+        result.removeAttribute('src');
+      });
+    }),
   range: demo('滑块', [property('min', '最小值', 0), property('max', '最大值', 100), property('step', '步长', 1), toggle('show-value', '显示数值'),
-    property('value', '数值', 60), toggle('range', '区间模式'), number('lower-value', '下限', 20), number('upper-value', '上限', 75), disabled(),
+    { ...property('value', '数值', 60), selection: true }, toggle('range', '区间模式'),
+    { ...number('lower-value', '下限', 20), selection: true, read: range => range.lowerValue },
+    { ...number('upper-value', '上限', 75), selection: true, read: range => range.upperValue }, disabled(),
     toggle('show-value-on-drag', '仅拖拽时显示数值')],
-    'min="0" max="100" value="60" show-value aria-label="项目进度"', '', [
+    'min="0" max="100" value="60" lower-value="20" upper-value="75" show-value aria-label="项目进度"', '', [
       ['范围选择', 'range lower-value="20" upper-value="75" show-value'],
       ['自定义拖拽按钮 · 拖动显示数值', 'class="range-grip" value="40" show-value-on-drag aria-label="自定义拖拽按钮"'],
       ['自定义轨道 · 渐变填充与斜纹底轨', 'class="range-gradient" value="64" show-value-on-drag aria-label="自定义轨道"'],
-    ]),
+    ], (range, index) => {
+      if (!index) range.addEventListener('value-change', () => range.dispatchEvent(new Event('demo-sync')));
+    }),
   rate: demo('评分', [number('count', '总数', 5), number('value', '评分', 3), toggle('allow-half', '允许半星'), property('allowClear', '允许清除', true), text('character', '评分字符'), property('readOnly', '只读', false), disabled()],
     'value="3"', '', [['半星', 'allow-half value="4.5"']]),
   ribbon: demo('缎带', [text('text', '文字'), text('color', '颜色'), choice('placement', '位置', ['end', 'start'])],
@@ -262,6 +300,10 @@ export const controls = {
         return { title, href: '#' + section.id };
       });
       target.scrollContainer = area;
+      target.addEventListener('anchor-click', event => {
+        event.preventDefault();
+        target.scrollToAnchor(event.detail.href);
+      });
     }),
   'border-beam': demo('边框流光', [number('count', '光束数量', 2), number('thickness', '粗细（px）', 2), number('speed', '速度', 1), text('color', '颜色')],
     'count="2" color="#3891ed"', '<div class="block">海月工作台</div>', [['单束流光', 'count="1" color="#dc8248" speed="2"']]),

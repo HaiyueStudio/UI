@@ -1,3 +1,4 @@
+:root[data-design-skin="terracotta"],
 [data-design-skin="terracotta"] {
   /* 在 data-hy-theme="light" 的子树内覆盖月白主题。 */
   --hy-canvas-color: #f4e8dc;

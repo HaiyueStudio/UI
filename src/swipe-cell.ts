@@ -25,7 +25,7 @@ export class HYSwipeCell extends HTMLElement {
   private _beforeDelete: (() => boolean | Promise<boolean>) | undefined;
   private _deleteSession: object | undefined;
 
-  static get observedAttributes(): string[] { return ['open', 'side', 'disabled', 'actions-label', 'start-label', 'swipe-to-delete', 'delete-threshold', 'threshold', 'close-on-outside', 'start-width', 'end-width', 'hidden']; }
+  static get observedAttributes(): string[] { return ['row-key', 'open', 'side', 'disabled', 'actions-label', 'start-label', 'swipe-to-delete', 'delete-threshold', 'threshold', 'close-on-outside', 'start-width', 'end-width', 'hidden']; }
 
   constructor() {
     super();
@@ -95,7 +95,7 @@ export class HYSwipeCell extends HTMLElement {
 
   connectedCallback(): void {
     upgradeProperties(this, 'open', 'side', 'disabled', 'swipeToDelete', 'deleteThreshold', 'threshold', 'closeOnAction', 'closeOnOutside',
-      'startWidth', 'endWidth', 'beforeDelete');
+      'startWidth', 'endWidth', 'beforeDelete', 'rowKey');
     this._stopLocale = watchLocale(this, () => this._sync());
     this._resize.observe(this._actions);
     this._resize.observe(this._leading);
@@ -112,6 +112,9 @@ export class HYSwipeCell extends HTMLElement {
     this._sync();
   }
 
+  /** Set this to the record ID when recycling a row, even if two rows look identical. */
+  get rowKey(): string { return this.getAttribute('row-key') ?? ''; }
+  set rowKey(value: string) { this.setAttribute('row-key', value); }
   get open(): boolean { return this.hasAttribute('open') && !this.disabled; }
   set open(value: boolean) { this.toggleAttribute('open', Boolean(value)); }
   get disabled(): boolean { return this.hasAttribute('disabled'); }
@@ -227,6 +230,10 @@ export class HYSwipeCell extends HTMLElement {
     const width = this._actions.offsetWidth;
     const leading = this._leading.offsetWidth;
     const action = this._slot.assignedElements().find(item => item.matches('[data-swipe-delete]'));
+    const rowKey = this.rowKey;
+    // For unkeyed rows also reject obvious in-place content changes while a guard is pending.
+    const originalText = !rowKey && this.swipeToDelete ? this.textContent : null;
+    const sameRow = () => this.rowKey === rowKey && (rowKey !== '' || this.textContent === originalText);
     const canDelete = () => this.isConnected && !this.hidden && this.swipeToDelete && !this.disabled &&
       (!action || action.assignedSlot === this._slot && action.hasAttribute('data-swipe-delete') &&
         !action.matches(':disabled, [disabled], [hidden], [aria-disabled="true"]'));
@@ -239,6 +246,7 @@ export class HYSwipeCell extends HTMLElement {
     // Only count travel during this gesture. An already-open row has no head start.
     const travel = (event: PointerEvent) => (event.clientX - origin.clientX) * direction / scaleX;
     this._drag.start(origin, this._track, {
+      cancelOnMultiTouch: true,
       start: () => !this.disabled,
       move: event => {
         if (!dragged && Math.abs(event.clientY - origin.clientY) > Math.abs(event.clientX - origin.clientX)) {
@@ -267,7 +275,7 @@ export class HYSwipeCell extends HTMLElement {
         if (dragged && !cancelled) {
           const delta = travel(event);
           if (initial >= 0 && canDelete() && delta >= threshold) {
-            void this._requestDelete(action, canDelete);
+            if (sameRow()) void this._requestDelete(action, () => sameRow() && canDelete());
           } else {
             const distance = initial + delta;
             const limit = (distance < 0 ? leading : width);

@@ -263,7 +263,9 @@ export class HYIndexBar extends HTMLElement {
 
   private _begin = (origin: PointerEvent): void => {
     if (origin.defaultPrevented || this.disabled || !this._sections.length) return;
+    let lastY = origin.clientY;
     const scrub = (event: PointerEvent) => {
+      lastY = event.clientY;
       let nearest = this._sections[0]!;
       let distance = Infinity;
       for (const section of this._sections) {
@@ -281,7 +283,8 @@ export class HYIndexBar extends HTMLElement {
     if (!this._drag.start(origin, this._rail, {
       start: () => true,
       move: scrub,
-      end: () => {
+      end: (event, cancelled) => {
+        if (!cancelled && event.clientY !== lastY && this._sections.length) scrub(event);
         this._hideIndicator();
         this._syncFromScroll();
       },

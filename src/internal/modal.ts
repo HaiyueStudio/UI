@@ -2,16 +2,11 @@ import { hyText, watchLocale } from './locale.js';
 import { focusableElements, focusedElement } from './focus.js';
 import { dragTargetAllowed, HYPointerDrag } from './pointer-drag.js';
 import { finiteNumber } from './numbers.js';
+import { enterModal } from './modal-stack.js';
+export { topModal } from './modal-stack.js';
 export type HYModalCloseReason = 'ok' | 'cancel' | 'close-button' | 'mask' | 'escape' | 'drag' | 'popstate' | 'programmatic';
 export interface HYModalActionDetail { readonly reason: Exclude<HYModalCloseReason, 'programmatic'>; }
 export interface HYModalCloseDetail { readonly reason: HYModalCloseReason | string; }
-
-const scrollLocks = new WeakMap<Document, { stack: Set<HYModal>; value: string; priority: string }>();
-
-/** Topmost Haiyue dialog in the document, including a panel animating out. */
-export function topModal(document: Document): HYModal | undefined {
-  return [...(scrollLocks.get(document)?.stack ?? [])].at(-1);
-}
 
 /** A native modal with default actions, async confirmation support and slotted content. */
 export class HYModal extends HTMLElement {
@@ -30,7 +25,7 @@ export class HYModal extends HTMLElement {
   });
   private _returnFocus: HTMLElement | null = null;
   private _shown = false;
-  private _scrollDocument: Document | null = null;
+  private _leaveModal: (() => void) | undefined;
   private _session = 0;
   private _closeReason: HYModalCloseDetail['reason'] = 'programmatic';
   private _closeAnimation: Animation | undefined;
@@ -262,7 +257,7 @@ export class HYModal extends HTMLElement {
       this._restoreContent(); this._syncView();
       this._returnFocus = focusedElement(this.ownerDocument);
       this._dialog.returnValue = ''; this._shown = true; const session = ++this._session; this._closeReason = 'programmatic';
-      this._lockScroll();
+      this._leaveModal ??= enterModal(this);
       try { this._dialog.showModal(); }
       catch (error) { this._shown = false; this._unlockScroll(); throw error; }
       if (this._shown && session === this._session) this.dispatchEvent(new CustomEvent('modal-open', { bubbles: true, composed: true }));
@@ -312,19 +307,8 @@ export class HYModal extends HTMLElement {
     const element = this._returnFocus; this._returnFocus = null;
     if (element?.isConnected) element.focus({ preventScroll: true });
   }
-  private _lockScroll(): void {
-    if (this._scrollDocument) return;
-    const document = this.ownerDocument; const style = document.documentElement.style;
-    const state = scrollLocks.get(document) ?? { stack: new Set<HYModal>(), value: style.getPropertyValue('overflow'), priority: style.getPropertyPriority('overflow') };
-    state.stack.add(this); scrollLocks.set(document, state); style.setProperty('overflow', 'hidden'); this._scrollDocument = document;
-  }
   private _unlockScroll(): void {
-    const document = this._scrollDocument; if (!document) return;
-    this._scrollDocument = null; const state = scrollLocks.get(document); if (!state) return;
-    state.stack.delete(this);
-    if (state.stack.size) return;
-    scrollLocks.delete(document); const style = document.documentElement.style;
-    if (style.getPropertyValue('overflow') !== 'hidden' || style.getPropertyPriority('overflow')) return;
-    if (state.value) style.setProperty('overflow', state.value, state.priority); else style.removeProperty('overflow');
+    this._leaveModal?.();
+    this._leaveModal = undefined;
   }
 }

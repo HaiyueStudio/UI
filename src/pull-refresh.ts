@@ -14,6 +14,7 @@ export class HYPullRefresh extends HTMLElement {
   private readonly _button: HTMLButtonElement;
   private readonly _drag = new HYPointerDrag();
   private _touch: Pull | undefined;
+  private _revision = 0;
   private _distance = 0;
   private _feedbackTimer = 0;
   private _failed = false;
@@ -61,7 +62,7 @@ export class HYPullRefresh extends HTMLElement {
   }
   disconnectedCallback(): void {
     this._clearFeedback();
-    this._touch = undefined; this._drag.cancel(); this._paint(0, false);
+    this._resetPull();
     this._stopLocale?.(); this._stopLocale = undefined;
   }
   attributeChangedCallback(name: string, before: string | null, after: string | null): void {
@@ -69,7 +70,7 @@ export class HYPullRefresh extends HTMLElement {
     if (name === 'refreshing' || name === 'disabled' || name === 'success-duration' || name === 'error-duration') this._clearFeedback();
     if (name === 'refreshing' && this.refreshing) this._failed = false;
     if (name === 'refreshing' || name === 'disabled' || name === 'threshold' || name === 'resistance') {
-      this._touch = undefined; this._drag.cancel(); this._paint(0, false);
+      this._resetPull();
     }
     if (name === 'refreshing' && !this.refreshing && !this.disabled && this.isConnected) {
       const duration = this._failed ? this.errorDuration : this.successDuration;
@@ -171,15 +172,37 @@ export class HYPullRefresh extends HTMLElement {
   private _end(cancelled: boolean, travel = 0): void {
     // A coalesced final movement may only arrive with pointerup/touchend.
     const refresh = !cancelled && this._viewport.scrollTop <= 0 && travel / this._scale * this.resistance >= this.threshold;
+    const revision = this._revision;
     this._paint(0, false);
-    if (refresh) this._request('pull');
+    // A pull-change listener can replace, disable or remount this instance.
+    if (refresh && this.isConnected && revision === this._revision) this._request('pull');
   }
+
+  private _resetPull(): void {
+    this._revision++;
+    this._releaseTouch();
+    this._drag.cancel();
+    this._paint(0, false);
+  }
+
+  private _releaseTouch(): void {
+    if (!this._touch) return;
+    this._touch = undefined;
+    this.ownerDocument.removeEventListener('touchstart', this._watchTouches, true);
+    this.ownerDocument.defaultView?.removeEventListener('blur', this._cancelTouch);
+  }
+
+  private _watchTouches = (event: TouchEvent): void => {
+    if (event.touches.length > 1) this._resetPull();
+  };
+
+  private _cancelTouch = (): void => this._resetPull();
 
   private _pointerDown = (origin: PointerEvent): void => {
     if (origin.pointerType === 'touch' || !this._canPull(origin)) return;
     this._scale = dragViewportGeometry(this._viewport).scaleY;
     this._drag.start(origin, this._viewport, {
-      start: () => !this.disabled && !this.refreshing,
+      start: () => { this._revision++; return !this.disabled && !this.refreshing; },
       move: event => {
         const down = event.clientY - origin.clientY;
         if (this._distance === 0 && down <= Math.abs(event.clientX - origin.clientX)) { this._drag.cancel(); return; }
@@ -190,23 +213,27 @@ export class HYPullRefresh extends HTMLElement {
   };
 
   private _touchStart = (event: TouchEvent): void => {
-    if (event.touches.length !== 1) { this._touch = undefined; this._end(true); return; }
+    if (event.touches.length !== 1) return;
     if (!this._canPull(event)) return;
     this._scale = dragViewportGeometry(this._viewport).scaleY;
     const touch = event.touches[0]!;
+    this._revision++;
     this._touch = { id: touch.identifier, x: touch.clientX, y: touch.clientY, claimed: false };
+    this.ownerDocument.addEventListener('touchstart', this._watchTouches, { passive: true, capture: true });
+    this.ownerDocument.defaultView?.addEventListener('blur', this._cancelTouch);
   };
 
   private _touchMove = (event: TouchEvent): void => {
     const origin = this._touch;
-    if (!origin || event.touches.length !== 1) return;
+    if (!origin) return;
+    if (event.touches.length !== 1) { this._resetPull(); return; }
     const touch = event.touches[0]!;
     if (touch.identifier !== origin.id) return;
     const down = touch.clientY - origin.y;
     const across = Math.abs(touch.clientX - origin.x);
     if (!origin.claimed && Math.max(Math.abs(down), across) < 6) return;
     if (!event.cancelable || !origin.claimed && (down <= across || !this._canPull(event))) {
-      this._touch = undefined; this._end(true); return;
+      this._resetPull(); return;
     }
     event.preventDefault(); origin.claimed = true;
     this._pulled(down);
@@ -217,8 +244,8 @@ export class HYPullRefresh extends HTMLElement {
     if (!origin) return;
     const touch = [...event.changedTouches].find(touch => touch.identifier === origin.id);
     if (!touch) return;
-    this._touch = undefined;
-    this._end(!origin.claimed || event.type === 'touchcancel', touch.clientY - origin.y);
+    this._releaseTouch();
+    this._end(!origin.claimed || event.type === 'touchcancel' || event.touches.length > 0, touch.clientY - origin.y);
   };
 }
 

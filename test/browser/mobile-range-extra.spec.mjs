@@ -37,7 +37,7 @@ test('range drag-only bubbles follow the active endpoint and clear on cancellati
   for (const handle of [lower, upper]) {
     const box = await handle.boundingBox();
     await handle.dispatchEvent('pointerdown', {
-      pointerId: 42, pointerType: 'touch', button: 0, clientX: box.x + box.width / 2,
+      pointerId: 42, pointerType: 'touch', isPrimary: true, button: 0, clientX: box.x + box.width / 2,
     });
     await expect(visible).toHaveCount(1);
     await expect(handle.locator('.bubble')).toBeVisible();

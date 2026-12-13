@@ -117,6 +117,7 @@ test('UI root keeps the supported component surface importable', async () => {
     'HYRadio',
     'HYRate',
     'HYRange',
+    'HYSignature',
     'HYResizable',
     'HYSelect',
     'HYSegmented',
@@ -221,6 +222,7 @@ test('UI root keeps the supported component surface importable', async () => {
     'defineRadioComponents',
     'defineRateComponents',
     'defineRangeComponents',
+    'defineSignatureComponents',
     'defineResizableComponents',
     'defineSelectComponents',
     'defineSegmentedComponents',
@@ -676,7 +678,7 @@ test('range supports one or two accessible handles with themeable parts and owne
   assert.match(range, /button\.part\.add\('handle', `handle-\$\{handle\}`\)/);
   assert.match(range, /--hy-range-handle-size/);
   assert.match(range, /--hy-range-rail-height/);
-  assert.match(range, /this\._dragAbort\?\.abort\(\)/);
+  assert.match(range, /this\._drag\.cancel\(\)/);
   assert.match(range, /'value-input' \| 'value-change'/);
   assert.match(range, /bubbles: true,[\s\S]*composed: true/);
 });

@@ -10,6 +10,7 @@ const examplePages = [
   'examples/mobile/index.html',
   'examples/mobile/workbench.html',
   'examples/mobile/preview.html',
+  'examples/mobile/gesture-check.html',
   'examples/checkbox/index.html',
   'examples/radio/index.html',
   'examples/split/index.html',

@@ -71,7 +71,8 @@ export class HYDatePicker extends HTMLElement {
   private readonly _popup = new HYAnchoredPopup(this, this._control, this._panel, () => { this.open = false; }, 'bottom', false);
   private readonly _field = new HYValueField(this, this._trigger, () => this._serializedValue(), state => {
     this.open = false;
-    this._rangeStart = ''; this._draft = [];
+    // Inline panels stay open. Restoring the same value won't trigger attribute changes.
+    this._discardDraft();
     if (this.range) this.values = this._readRange(state);
     else if (this._multiple) this.multipleValues = decodeStringList(state);
     else this.value = state;
@@ -180,19 +181,21 @@ export class HYDatePicker extends HTMLElement {
     this._stopLocale?.();
     this._stopLocale = watchLocale(this, () => this._render());
     this._syncAttributes();
-    this._render();
     this._field.connect();
+    // The serialized empty range and empty list are nonempty strings.
+    this._render();
   }
   disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null; this._popup.dispose(); }
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
     if (oldValue === newValue || this._reflecting) return;
     if (name === 'value' || name === 'min' || name === 'max' || name === 'picker') { this._value = this._normalizeValue(this.getAttribute('value') ?? ''); this._reflectValue(); }
-    if (['open', 'range', 'multiple', 'picker', 'disabled'].includes(name)) { this._rangeStart = ''; this._draft = []; }
-    if (['open', 'range', 'multiple', 'picker', 'need-confirm', 'value', 'range-value', 'multiple-value', 'disabled'].includes(name)) this._pending = null;
+    const selection = ['value', 'range-value', 'multiple-value'].includes(name);
+    if (selection || ['open', 'range', 'multiple', 'picker', 'need-confirm', 'disabled'].includes(name)) this._discardDraft();
     if ((name === 'min' || name === 'max') && this._pending && !this._validPending(this._pending)) this._pending = null;
     if (this._rangeStart && (name === 'min' || name === 'max') && !this._isAllowed(this._rangeStart)) this._rangeStart = '';
-    if (name === 'view-date' || this.open && (['open', 'picker', 'dual-panel', 'unlink-panels'].includes(name)
-      || this.inlinePanel && ['value', 'range', 'range-value', 'multiple-value', 'min', 'max'].includes(name))) this._setViewFromValue();
+    // Adding a time to a popup's list must not jump back to its initial month.
+    if (name === 'view-date' || this.open && (['open', 'picker', 'dual-panel', 'unlink-panels', 'min', 'max', 'value', 'range-value'].includes(name)
+      || this.inlinePanel && ['range', 'multiple', 'multiple-value'].includes(name))) this._setViewFromValue();
     this._render();
     if (name === 'open') { this._dispatchOpenChange(); }
   }
@@ -216,9 +219,9 @@ export class HYDatePicker extends HTMLElement {
   set renderCell(value: HYDatePickerCellRenderer | null) { this._renderCell = value; this._render(); }
   get value(): string { return this._value; }
   set value(value: string) {
-    this._pending = null;
+    this._discardDraft();
     this._value = this._normalizeValue(value); this._reflectValue();
-    if (this.inlinePanel) this._setViewFromValue();
+    if (this.open) this._setViewFromValue();
     this._render();
   }
   get range(): boolean { return this.hasAttribute('range'); }
@@ -228,14 +231,24 @@ export class HYDatePicker extends HTMLElement {
   get multipleValues(): string[] { return this._normalizeMultiple(decodeStringList(this.getAttribute('multiple-value') ?? '')); }
   set multipleValues(value: readonly string[]) {
     const normalized = this._normalizeMultiple(value);
-    if (normalized.length) this.setAttribute('multiple-value', JSON.stringify(normalized));
-    else this.removeAttribute('multiple-value');
+    this._replaceSelection('multiple-value', normalized.length ? normalized : null);
   }
   get values(): [string, string] | null { return this._readRange(this.getAttribute('range-value')); }
   set values(value: readonly [string, string] | null) {
-    const normalized = this._normalizeRange(value);
-    if (normalized) this.setAttribute('range-value', JSON.stringify(normalized));
-    else this.removeAttribute('range-value');
+    this._replaceSelection('range-value', this._normalizeRange(value));
+  }
+  private _discardDraft(): void {
+    this._pending = null;
+    this._rangeStart = '';
+    this._draft = [];
+  }
+  private _replaceSelection(name: string, values: readonly string[] | null): void {
+    const next = values && JSON.stringify(values);
+    if (this.getAttribute(name) === next) {
+      this._discardDraft();
+      this._render();
+    } else if (next === null) this.removeAttribute(name);
+    else this.setAttribute(name, next);
   }
   get disabledDate(): HYDatePickerDisabledDate | null { return this._disabledDate; }
   set disabledDate(value: HYDatePickerDisabledDate | null) {
@@ -385,8 +398,9 @@ export class HYDatePicker extends HTMLElement {
   }
   private _setViewFromValue(): void {
     let source = parseISODate(this.getAttribute('view-date') ?? '') ?? this._preferredDate();
-    const min = this.picker === 'datetime' ? parseISODate(this.min.slice(0, 10)) : this._parseValue(this.min);
-    const max = this.picker === 'datetime' ? parseISODate(this.max.slice(0, 10)) : this._parseValue(this.max);
+    // Bounds are calendar dates even when the selected value uses a period or week token.
+    const min = parseISODate(this.min.slice(0, 10));
+    const max = parseISODate(this.max.slice(0, 10));
     if (min && source < min) source = min;
     if (max && source > max) source = max;
     this._viewDate = this._panelStart(source);
@@ -901,10 +915,8 @@ export class HYDatePicker extends HTMLElement {
     this._rangeStart = '';
     this._draft = [];
     if (this._stageSelection(values ?? [])) return;
-    const previous = this.getAttribute('range-value');
     this.open = false;
     this.values = values;
-    if (previous === this.getAttribute('range-value')) this._render();
     this.focus();
     this.dispatchEvent(new CustomEvent<HYDatePickerRangeChangeDetail>('value-change', {
       bubbles: true, composed: true, detail: { values: this.values },
@@ -934,10 +946,8 @@ export class HYDatePicker extends HTMLElement {
         this._commitRange(range);
       } else if (this._multiple) {
         this._draft = [];
-        const previous = this.getAttribute('multiple-value');
         this.multipleValues = values;
         this.open = false;
-        if (this.inlinePanel && previous === this.getAttribute('multiple-value')) this._render();
         this.focus();
         this.dispatchEvent(new CustomEvent<HYDatePickerMultipleChangeDetail>('value-change', { bubbles: true, composed: true, detail: { values: this.multipleValues } }));
       } else {

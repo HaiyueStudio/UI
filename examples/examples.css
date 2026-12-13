@@ -631,6 +631,14 @@ code { padding: 2px 5px; border-radius: 4px; color: #8fd3ee; background: rgba(64
 .tag-examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
 .form-preview { display: grid; gap: 14px; align-content: center; }
 .input-affix-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.signature-preview { flex-direction: column; align-items: stretch; }
+.signature-preview hy-signature { width: 100%; }
+.signature-preview hy-signature::part(placeholder) { color: #67778c; }
+.signature-preview hy-signature::part(paper), .signature-preview img {
+  background: repeating-conic-gradient(#e7edf4 0 25%, white 0 50%) 0 0 / 16px 16px;
+}
+.signature-preview img { max-width: 100%; max-height: 120px; object-fit: contain; }
+#signature-save { color: var(--accent-strong); }
 .range-preview { display: grid; align-content: center; gap: 46px; min-height: 290px; padding-top: 52px; }
 .range-demo-row { display: grid; grid-template-columns: 58px minmax(130px, 1fr) 62px; gap: 14px; align-items: center; }
 .range-demo-row > span { color: var(--muted); font: 10px ui-monospace, monospace; }

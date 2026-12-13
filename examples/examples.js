@@ -625,6 +625,37 @@ byId('image-preview-open').addEventListener('click', () => imagePreviewLive.show
 byId('image-preview-thumbnails').addEventListener('click', event => { const button = event.target.closest('[data-preview-index]'); if (button) imagePreviewLive.show(Number(button.dataset.previewIndex)); });
 for (const name of ['open-change', 'preview-change']) imagePreviewLive.addEventListener(name, event => writeEvent(byId('image-preview-event'), name, { open: imagePreviewLive.open, index: event.detail.index }));
 
+// Signature.
+const signature = byId('signature-live');
+const signatureResult = byId('signature-result');
+const signatureSave = byId('signature-save');
+function resetSignaturePreview() {
+  signatureResult.hidden = signatureSave.hidden = true;
+  signatureResult.removeAttribute('src');
+  signatureSave.removeAttribute('href');
+  byId('signature-event').textContent = signature.isEmpty() ? '尚未签名' : '点击确定预览 PNG';
+}
+function setSignaturePaper() {
+  const transparent = byId('signature-transparent').checked;
+  byId('signature-bg').disabled = transparent;
+  signature.backgroundColor = transparent ? 'transparent' : byId('signature-bg').value;
+  resetSignaturePreview();
+}
+byId('signature-pen').oninput = event => { signature.penColor = event.target.value; };
+byId('signature-bg').oninput = setSignaturePaper;
+byId('signature-transparent').onchange = setSignaturePaper;
+byId('signature-disabled').onchange = event => { signature.disabled = event.target.checked; };
+byId('signature-width').oninput = event => {
+  signature.lineWidth = event.target.valueAsNumber;
+  byId('signature-width-value').textContent = signature.lineWidth + ' px';
+};
+signature.addEventListener('signature-change', resetSignaturePreview);
+signature.addEventListener('signature-submit', event => {
+  signatureResult.src = signatureSave.href = event.detail.dataURL;
+  signatureResult.hidden = signatureSave.hidden = false;
+  byId('signature-event').textContent = '已生成签名预览';
+});
+
 // Range.
 const rangeSingle = byId('range-single');
 const rangeLive = byId('range-live');

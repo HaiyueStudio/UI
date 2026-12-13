@@ -1,5 +1,6 @@
 import { hyIconSvg } from '../portable/icons.js';
 import { previewPaths } from './preview-icons.js';
+import { enterModal } from './modal-stack.js';
 
 const actions = [
   ['previous', 'chevron-left', 'Previous image'], ['next', 'chevron-right', 'Next image'],
@@ -32,6 +33,8 @@ export class HYImageViewer {
   private _image: HTMLImageElement | null = null;
   private _imageListeners: AbortController | null = null;
   private _returnFocus: HTMLElement | null = null;
+  private _leaveModal: (() => void) | undefined;
+  private readonly _resize = new ResizeObserver(() => this._transform());
   private readonly _pointers = new Map<number, PointerEvent>();
   private _single: { start: PointerEvent; onImage: boolean; axis?: 'x' | 'y' } | null = null;
   private _lastTap: PointerEvent | null = null;
@@ -45,7 +48,7 @@ export class HYImageViewer {
       .viewer { box-sizing: border-box; flex-direction: column; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: var(--hy-space-6, 12px); border: 0; color: var(--hy-image-preview-text-color, var(--hy-selected-text-color, #fff)); background: var(--hy-image-preview-bg, rgba(12,16,24,.94)); font: var(--hy-font-size-sm, 12px)/1.5 var(--hy-font-family, system-ui, sans-serif); overflow: hidden; overscroll-behavior: contain; }
       .viewer[open] { display: flex; } .viewer:not([open]) { display: none; } .viewer::backdrop { background: var(--hy-image-preview-mask-color, rgba(0,0,0,.65)); }
       .toolbar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--hy-space-3, 6px); }
-      .toolbar button { display: grid; place-items: center; height: 36px; width: 36px; padding: 0; border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-sm, 4px); color: var(--hy-text-color, #d8e2f2); background: var(--hy-surface-elevated-color, #202733); cursor: pointer; font: inherit; }
+      .toolbar button { display: grid; place-items: center; height: 36px; width: 36px; padding: 0; border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-sm, 4px); color: var(--hy-text-color, #d8e2f2); background: var(--hy-surface-elevated-color, #202733); cursor: pointer; touch-action: manipulation; font: inherit; }
       .toolbar :is(svg, hy-icon) { width: 18px; height: 18px; --hy-icon-size: 18px; pointer-events: none; }
       .toolbar button:hover:not(:disabled) { background: var(--hy-hover-bg-color, #273241); } .toolbar button:disabled { opacity: .4; cursor: default; } .toolbar button:focus-visible { outline: 2px solid var(--hy-focus-border-color, #79a8ff); outline-offset: 1px; }
       .stage { position: relative; display: grid; place-items: center; flex: 1 1 auto; min-height: 0; min-width: 0; overflow: hidden; touch-action: none; }
@@ -78,6 +81,7 @@ export class HYImageViewer {
     this._stage.className = 'stage'; this._stage.part.add('stage'); this._imageHost.className = 'image-host'; this._status.className = 'viewer-status'; this._status.part.add('preview-status'); this._status.setAttribute('role', 'status'); this._caption.className = 'caption'; this._caption.part.add('caption');
     this._stage.append(this._imageHost, this._status); this.dialog.append(toolbar, this._stage, this._caption); root.append(style, this.dialog);
     toolbar.addEventListener('click', event => { const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-action]') : null; if (button && !button.disabled) this._act(button.dataset.action!); });
+    this._bindResetTap(this._buttons.get('reset')!);
     this.dialog.addEventListener('cancel', event => { event.preventDefault(); this.close(); });
     this.dialog.addEventListener('close', () => { if (!this.dialog.open && this._open) this.close(); });
     this.dialog.addEventListener('keydown', event => {
@@ -108,6 +112,30 @@ export class HYImageViewer {
   }
   get open(): boolean { return this._open; }
   get index(): number { return this._index; }
+
+  // Immediately after a pinch Chromium can drop the compatibility click if the
+  // next swipe starts first. Complete an unambiguous reset tap on touchend.
+  private _bindResetTap(button: HTMLButtonElement): void {
+    let start: Touch | undefined;
+    button.addEventListener('touchstart', event => {
+      start = event.touches.length === 1 ? event.touches[0] : undefined;
+    }, { passive: true });
+    const matches = (touch: Touch | undefined): boolean => !!touch && !!start &&
+      touch.identifier === start.identifier && Math.hypot(touch.clientX - start.clientX, touch.clientY - start.clientY) < 8;
+    button.addEventListener('touchmove', event => {
+      if (event.touches.length !== 1 || !matches(event.touches[0])) start = undefined;
+    }, { passive: true });
+    button.addEventListener('touchcancel', () => { start = undefined; });
+    button.addEventListener('contextmenu', () => { start = undefined; });
+    button.addEventListener('touchend', event => {
+      const tap = matches(event.changedTouches[0]);
+      start = undefined;
+      if (!tap || event.touches.length || !this._open || !event.cancelable || event.defaultPrevented) return;
+      event.preventDefault();
+      button.click();
+    }, { passive: false });
+  }
+
   configure(options: HYImageViewerOptions): void {
     if (options.initialZoom !== this._options.initialZoom) { this._endGesture(); this._zoom = options.initialZoom; }
     this._options = options;
@@ -123,12 +151,21 @@ export class HYImageViewer {
     if (this._open || !this._items.length || !this._host.isConnected) return;
     let active = this._host.ownerDocument.activeElement; while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
     this._returnFocus = active instanceof HTMLElement ? active : null; this._open = true; this._render();
-    this.dialog.showModal(); this._buttons.get('close')!.focus({ preventScroll: true }); this._onOpen({ open: true, index: this._index });
+    this._leaveModal = enterModal(this._host);
+    try { this.dialog.showModal(); }
+    catch (error) { this.close(false); throw error; }
+    if (!this._open) return;
+    this._buttons.get('close')!.focus({ preventScroll: true });
+    if (this._open) this._onOpen({ open: true, index: this._index });
   }
   close(notify = true, fallbackFocus?: HTMLElement): void {
     if (!this._open) return;
     this._open = false; this._endGesture(); this._imageListeners?.abort(); this._imageListeners = null;
-    if (this.dialog.open) this.dialog.close(); const focus = this._returnFocus; this._returnFocus = null;
+    this._resize.disconnect();
+    this._leaveModal?.(); this._leaveModal = undefined;
+    const focus = this._returnFocus; this._returnFocus = null;
+    if (this.dialog.open) this.dialog.close();
+    if (this._open) return;
     const target = focus?.isConnected && !focus.matches(':disabled') && focus.getClientRects().length ? focus : fallbackFocus;
     if (this._host.isConnected && target?.isConnected) target.focus({ preventScroll: true });
     if (notify && this._host.isConnected) this._onOpen({ open: false, index: this._index });
@@ -152,12 +189,19 @@ export class HYImageViewer {
     this._counter.textContent = `${this._index + 1} / ${this._items.length}`; this._caption.textContent = item.caption ?? ''; this._caption.hidden = !item.caption;
     this._syncNavigation();
     this._imageListeners?.abort(); this._imageListeners = new AbortController(); const { signal } = this._imageListeners;
-    this._host.ownerDocument.defaultView?.addEventListener('blur', () => this._endGesture(), { signal });
+    const view = this._host.ownerDocument.defaultView;
+    view?.addEventListener('blur', () => this._endGesture(), { signal });
+    // WebKit may update viewport units before observing the resized dialog's children.
+    view?.addEventListener('resize', () => this._transform(), { signal });
     const image = document.createElement('img'); image.className = 'preview-image'; image.part.add('preview-image'); image.alt = item.alt ?? ''; image.draggable = false;
     this._image = image; this._status.textContent = 'Loading image…'; this._status.hidden = false;
     image.addEventListener('load', () => { this._status.hidden = true; }, { signal });
     image.addEventListener('error', () => { image.hidden = true; this._status.textContent = 'Image unavailable'; this._status.hidden = false; }, { signal });
-    this._imageHost.replaceChildren(image); image.src = item.src; this._transform();
+    this._imageHost.replaceChildren(image); image.src = item.src;
+    this._resize.disconnect();
+    this._resize.observe(this._stage);
+    this._resize.observe(image);
+    this._transform();
   }
   private _syncNavigation(): void {
     const previous = this._buttons.get('previous')!;
@@ -169,6 +213,14 @@ export class HYImageViewer {
   }
   private _transform(): void {
     if (this._zoom <= 1) this._x = this._y = 0;
+    else if (this._image && (this._x || this._y)) {
+      // Keep a grabbable patch inside the stage, even after a rotation or viewport resize.
+      const sideways = this._rotation % 180 !== 0;
+      const width = (sideways ? this._image.offsetHeight : this._image.offsetWidth) * this._zoom;
+      const height = (sideways ? this._image.offsetWidth : this._image.offsetHeight) * this._zoom;
+      this._x = constrainPan(this._x, width, this._stage.clientWidth);
+      this._y = constrainPan(this._y, height, this._stage.clientHeight);
+    }
     if (this._image) this._image.style.transform = `translate(${this._x}px, ${this._y}px) rotate(${this._rotation}deg) scale(${this._zoom})`;
     this.dialog.classList.toggle('zoomed', this._zoom > 1);
     this._buttons.get('in')!.disabled = this._zoom >= 5; this._buttons.get('out')!.disabled = this._zoom <= .2;
@@ -238,8 +290,6 @@ export class HYImageViewer {
       this._image!.style.translate = `${blocked ? offset / 4 : offset}px`;
       return;
     } else return;
-    this._x = clamp(this._x, -5000, 5000);
-    this._y = clamp(this._y, -5000, 5000);
     this._transform();
   }
 
@@ -280,8 +330,8 @@ export class HYImageViewer {
 
   private _toggleZoom(event: PointerEvent): void {
     const initial = this._options.initialZoom;
-    if (this._zoom > 1 && (this._zoom !== initial || this._zoom === 5)) {
-      this._zoom = initial === 5 ? 1 : initial;
+    if (initial === 5 || this._zoom > 1 && this._zoom !== initial) {
+      this._zoom = initial === 5 && this._zoom === 5 ? 1 : initial;
       this._x = this._y = 0;
     } else {
       const rect = this._image!.getBoundingClientRect();
@@ -310,3 +360,8 @@ export class HYImageViewer {
 }
 export function normalizePreviewItems(value: unknown): HYImagePreviewItem[] { return Array.isArray(value) ? value.flatMap(item => typeof item === 'string' && item ? [{ src: item }] : item && typeof item.src === 'string' && item.src ? [{ src: item.src, ...(typeof item.alt === 'string' ? { alt: item.alt } : {}), ...(typeof item.caption === 'string' ? { caption: item.caption } : {}) }] : []) : []; }
 function clamp(value: number, min: number, max: number): number { return Math.max(min, Math.min(max, value)); }
+
+function constrainPan(value: number, size: number, stage: number): number {
+  const limit = (size + stage) / 2 - Math.min(44, size, stage);
+  return clamp(value, -limit, limit);
+}

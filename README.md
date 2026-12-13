@@ -64,7 +64,7 @@ product entry points.
 | `hy-notice-bar` · `@haiyue/ui/notice-bar` | `message` 或 `messages` 字符串数组、`closable`、`action-label`、`wrap`、`icon` 和 `action` 插槽。开启 `scrollable` 后，正文按 `scroll-speed` 横向滚动，列表按 `interval` 纵向轮播（最短 500ms）。可设 `scroll-delay`、`paused`、`pause-on-hover`，调用 `restart()`，监听 `replay`、`action-request`、可取消的 `dismiss`。系统减少动态效果时完整显示 |
 | `hy-wheel-picker` · `@haiyue/ui/wheel-picker` | 单列用 `options`、`value`，多列用 `columns`、`values`，支持 `children` 级联、`visible-rows`、`show-toolbar`、`loading`、`readonly`、`disabled`，支持原生触摸惯性、滚轮或指针拖动、方向键、Home 和 End。默认沿用原生触摸惯性，鼠标拖动松手后立即吸附。设置 `inertia` 或 `inertia-duration` 后，触摸和鼠标拖动统一按松手速度滑行，时长上限默认 320ms（属性 `inertiaDuration`）。`inertia="false"`、时长为 0 或启用减少动态效果时直接吸附。停止后选项变化时单列发送 `value-change`，多列发送 `values-change` |
 | `hy-index-bar` · `@haiyue/ui/index-bar` | 直属分组用 `data-index` 和 `data-index-label` 标记。支持 `sticky`、`rail-position`（start / end）、`hide-indicator`、`disabled`。拖动或手动滚动时同步 `activeIndex` 和 `index-change`，可调用 `scrollToIndex(index)` |
-| `hy-bottom-panel` · `@haiyue/ui/bottom-panel` | `min-height`、`initial-height` 和 `max-height` 以像素设置高度，合法范围也受视口限制。配置的边界和打开高度会并入 `snapPoints` 的可用高度，`snapIndex` 按升序从 0 开始。`close-threshold` 默认 64px，手柄拉过最小高度并超过阈值后松手会发出可取消的 `modal-cancel`，原因为 `drag`。可用 `drag-to-close="false"` 关闭手势，用 `close-animated="false"` 关闭收起动画，或用 `close-duration` 设置时长（毫秒）。动画结束时发送 `modal-close` 并恢复焦点，减少动态效果时立即关闭。开启 `drag-header` 后可拖动标题，监听 `height-change` 或读取 `currentHeight`。支持 `round="false"` 及禁用拖动时的 `hide-handle` |
+| `hy-bottom-panel` · `@haiyue/ui/bottom-panel` | `min-height`、`initial-height` 和 `max-height` 以像素设置高度，合法范围也受视口限制。配置的边界和打开高度会并入 `snapPoints` 的可用高度，`snapIndex` 按升序从 0 开始。`close-threshold` 默认 64px，手柄拉过最小高度并超过阈值后松手会发出可取消的 `modal-cancel`，原因为 `drag`。可用 `drag-to-close="false"` 关闭手势，用 `close-animated="false"` 关闭收起动画，或用 `close-duration` 设置时长（毫秒）。动画结束时发送 `modal-close` 并恢复焦点，减少动态效果时立即关闭。开启 `drag-header` 后可拖动标题，监听 `height-change` 或读取 `currentHeight`。支持 `round="false"` 及禁用拖动时的 `hide-handle`。标题和页脚会参与最小高度计算。视口或配置上限过小时，整块面板可滚动以触达操作按钮。 |
 | `hy-submit-bar` · `@haiyue/ui/submit-bar` | `label` 和 `value` 显示摘要。有效的 `price`（最小货币单位的安全整数）优先，配合 `currency` 和 `decimal-length`（0 到 6，默认 2）生成 `formattedValue`。支持 `suffix-label`、`tip`、`loading-label`、`round`、`sticky`、`safe-area-bottom`、`start`、`summary` 和 `tip` 插槽，监听 `submit-request` 提交 |
 
 [WheelPicker 示例](./examples/#mobile-wheel-picker)可编辑单列和多列 JSON。二维数组的每一项是一列，最后一列的选中项可用 `children` 继续展开下级。`confirm()` 发送可取消的 `confirm`，`cancel()` 还原到最近一次程序设置或确认的值并发送 `cancel`。
@@ -93,7 +93,11 @@ NavBar 默认高 40px，TabBar 图文模式默认高 44px，纯文字模式默�
 
 从移动端目录选择组件，设备中只展示当前组件的可调示例和固定示例。设备外的「参数配置」面板仅控制第一个示例，窄屏时移至设备下方。点击「重置」恢复默认演示。可直接访问 [Button](./examples/#mobile-button) 和 [BottomPanel](./examples/#mobile-bottom-panel) 等独立示例。
 
-悬停或点击预览区右上角的二维码图标，手机扫码即可打开当前组件的独立示例。二维码保留生成时的皮肤（含自定义配置）和第一个示例已生效的参数。修改后请重新扫码，其他示例保持各自预设。参数保存在链接片段中，持有链接的人可以读取，请勿填写敏感内容。密码模式下的输入值不参与分享。配置超出二维码容量时可复制预览链接。打开本地示例时，请在可信局域网内运行 `npm run examples:lan`，用终端输出的局域网地址访问示例，手机连接同一网络。该命令仅提供构建后的静态站点，按 Ctrl+C 停止。多网卡环境可用 `HAIYUE_EXAMPLES_HOST` 指定电脑的局域网 IP。
+悬停或点击预览区右上角的二维码图标，手机扫码即可打开当前组件的独立示例。二维码保留生成时的皮肤（含自定义配置）和第一个示例已生效的参数。修改后请重新扫码，其他示例保持各自预设。参数保存在链接片段中，持有链接的人可以读取，请勿填写敏感内容。密码模式下的输入值不参与分享，切回普通文本时清空旧密码。短链接默认不压缩。超出二维码容量时优先尝试压缩，手机缺少 `DecompressionStream` 时可使用电脑端提供的未压缩链接。打开本地示例时，请在可信局域网内运行 `npm run examples:lan`，用终端输出的局域网地址访问示例，手机连接同一网络。该命令仅提供构建后的静态站点，按 Ctrl+C 停止。多网卡环境可用 `HAIYUE_EXAMPLES_HOST` 指定电脑的局域网 IP。
+
+使用局域网地址打开[真机手势检查页](./examples/mobile/gesture-check.html)，可观察多指中断、系统边缘返回、滚动回弹、滑块与下拉刷新、面板和正文交接。页面只计数，不删除或上传数据。
+
+较早的 WebView 缺少 `Intl.Segmenter` 时，数字键盘和虚拟键盘使用轻量后备分段，覆盖代理对、常见组合音符、肤色、旗帜和 ZWJ 表情。完整 Unicode 字素规则仍需原生分段器。多列滚轮在缺少 `structuredClone` 时复制选项树，底部面板反向步进不依赖 `findLastIndex`。
 
 ```ts
 import { definePullRefreshComponents, type HYPullRefresh } from '@haiyue/ui/pull-refresh';
@@ -122,6 +126,7 @@ list.addEventListener('refresh', async () => {
 - **NoticeBar** `messages` 数组优先。用 `message-0` 等插槽自定义各条。`transition` 可选 slide、fade、none。减少动态效果时完整展示。
 - **PullRefresh** `pulling`、`release`、`refreshing`、`success`、`error` 插槽可放动画。`finishRefresh(false)` 进入错误反馈，数据请求由应用提供。
 - **SwipeCell** `start-width`、`end-width` 以像素设置，0 自动计算。`beforeDelete` 可异步拦截滑动删除，失败触发 `delete-error`，业务决定最终删除。
+  虚拟列表复用节点时，应在换数据时同步更新 `row-key`（属性 `rowKey`），即使新旧记录文字相同也要使用各自的稳定标识。切换记录会取消当前手势与待处理的删除许可。第二个触点按下会取消本次滑动。
 - **NumberKeyboard** `popup`、`open`、`close-on-outside`、`close-on-confirm` 配合 `target` 绑定原生文本框，聚焦打开，确认或 Esc 关闭。
 - **ActionSheet** `icon-{value}` 插槽设置各项图标，`close-on-popstate` 在历史记录变化时请求关闭，支持阻止 `modal-cancel`。
 - **IndexBar** `sticky-offset-top` 设置吸顶偏移，`indicatorContainer` 支持同文档外部挂载。缺少 Popover 支持时回退到组件内部。
@@ -1276,6 +1281,33 @@ Use `thickness` for stroke width, `color` for any valid CSS color, and `count` f
 `speed` is a multiplier: `1` completes the default loop in six seconds, while `2` runs twice as fast. The
 component observes its own size and keeps the SVG view box and corner radius synchronized automatically.
 Consumers may override `--hy-border-beam-radius` and `--hy-border-beam-track-color`.
+
+## Signature
+
+```ts
+import { defineSignatureComponents } from '@haiyue/ui/signature';
+defineSignatureComponents();
+const pad = document.querySelector('hy-signature')!;
+pad.addEventListener('signature-submit', event => {
+  document.querySelector<HTMLImageElement>('#preview')!.src = (event as CustomEvent).detail.dataURL;
+});
+```
+
+```html
+<hy-signature pen-color="#233956" background-color="#fff" line-width="3" aria-label="Signature"></hy-signature>
+<img id="preview" alt="Signature preview">
+```
+
+`HYSignature` accepts mouse, pen and touch input. A tap makes a dot. Cancellation, Escape, disabling or
+detaching the pad discards the unfinished stroke. Completed strokes retain their color and width when
+the pen changes. Coordinates scale with the pad. Use `--hy-signature-height` (default 200px),
+`--hy-signature-pen-color` and `--hy-signature-bg-color` for theme defaults. The default PNG background
+is transparent. The placeholder and toolbar are excluded from the PNG.
+
+Set `placeholder`, `disabled` or `hide-toolbar` as needed. Custom controls can use `canUndo`, `canRedo`,
+`undo()`, `redo()`, `clear()`, `isEmpty()`, `toDataURL()` and `submit()`. Changes emit `signature-change`
+with `{ action, strokeCount }`. Confirming a nonempty pad emits `signature-submit` with `{ dataURL }`.
+The component does not store or upload a signature. The example QR code shares settings only.
 
 ## Range
 

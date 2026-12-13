@@ -40,7 +40,8 @@ main:has(> #mobile:not([hidden])) {
   cursor: pointer;
 }
 #device-qr button:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--accent); border-color: currentColor; }
-.device-qr-card { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.device-qr-card { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; text-align: center; }
+.device-qr-card hy-qr-code { min-inline-size: 0; max-inline-size: min(100%, 100dvh - 92px); }
 .device-qr-card strong { font-size: 14px; }
 .device-qr-card small { font-size: 12px; color: var(--muted); }
 .device-qr-card small:empty, .device-qr-card a:not([href]) { display: none; }

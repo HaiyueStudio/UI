@@ -1,4 +1,5 @@
 interface PointerCallbacks {
+  readonly cancelOnMultiTouch?: boolean;
   start(event: PointerEvent): boolean;
   move(event: PointerEvent): void;
   end(event: PointerEvent, cancelled: boolean): void;
@@ -23,6 +24,11 @@ export class HYPointerDrag {
     this._session = session;
     const { signal } = session.abort;
     const view = target.ownerDocument.defaultView!;
+    if (callbacks.cancelOnMultiTouch && event.pointerType === 'touch') {
+      view.addEventListener('pointerdown', next => {
+        if (next.pointerType === 'touch' && next.pointerId !== event.pointerId) this._finish(true);
+      }, { capture: true, signal });
+    }
     const activate = (): boolean => {
       if (!callbacks.start(session.origin) || this._session !== session || !target.isConnected) {
         if (this._session === session) this._finish(true);

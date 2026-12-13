@@ -61,6 +61,9 @@ import { defineTooltipComponents } from './tooltip.js';
 import { defineCheckboxComponents } from './checkbox.js';
 import { defineRadioComponents } from './radio.js';
 import { defineRangeComponents } from './range.js';
+import { defineSignatureComponents } from './signature.js';
+export { HYSignature, defineSignatureComponents } from './signature.js';
+export type { HYSignatureChangeDetail, HYSignatureSubmitDetail } from './signature.js';
 import { defineResizableComponents } from './resizable.js';
 import { defineDialogComponents } from './dialog.js';
 import { defineDrawerComponents } from './drawer.js';
@@ -750,6 +753,7 @@ export function defineHaiyueUI(): void {
   defineCheckboxComponents();
   defineRadioComponents();
   defineRangeComponents();
+  defineSignatureComponents();
   defineResizableComponents();
   defineDialogComponents();
   defineDrawerComponents();

@@ -72,6 +72,7 @@
       <a href="#qr-code" data-name="qr code qrcode 二维码 中央 图标 icon 扫码"><span>QR Code</span><code>hy-qr-code</code></a>
       <a href="#radio" data-name="radio 单选框"><span>Radio</span><code>hy-radio</code></a>
       <a href="#range" data-name="range slider 范围 数值 滑块"><span>Range</span><code>hy-range</code></a>
+      <a href="#signature" data-name="signature handwriting 签名 手写 签字 画板"><span>Signature</span><code>hy-signature</code></a>
       <a href="#rate" data-name="rate rating stars 星星 评分 半星"><span>Rate</span><code>hy-rate</code></a>
       <a href="#ribbon" data-name="ribbon badge 缎带 丝带 标签 卡片 角标"><span>Ribbon</span><code>hy-ribbon</code></a>
       <a href="#switch" data-name="switch toggle 开关 启停"><span>Switch</span><code>hy-switch</code></a>
@@ -798,6 +799,35 @@ defineQRCodeComponents();
         <h3>垂直滑块与刻度</h3>
         <hy-range id="vertical-range-example" vertical show-value value="50" aria-label="音量"></hy-range>
       </div>
+    </section>
+
+    <section class="component-section" id="signature" data-title="Signature">
+      <div class="section-heading"><div><h2>Signature</h2><code>&lt;hy-signature&gt;</code></div><p>用鼠标、手指或触控笔签名。点击确定可预览 PNG，笔迹仅保留在当前页面。</p></div>
+      <div class="demo-card two-column">
+        <div class="preview signature-preview">
+          <hy-signature id="signature-live" data-hy-locale="zh-CN" aria-label="手写签名" pen-color="#233956" background-color="#ffffff"></hy-signature>
+          <img id="signature-result" alt="签名 PNG 预览" hidden />
+        </div>
+        <div class="controls stacked">
+          <label>笔迹颜色<input id="signature-pen" type="color" value="#233956" /></label>
+          <label>画布底色<input id="signature-bg" type="color" value="#ffffff" /></label>
+          <label>笔宽 <output id="signature-width-value">3 px</output><input id="signature-width" type="range" min="1" max="12" step="0.5" value="3" /></label>
+          <label>透明背景<input type="checkbox" id="signature-transparent" /></label>
+          <label>禁用<input type="checkbox" id="signature-disabled" /></label>
+          <output id="signature-event" aria-live="polite">尚未签名</output>
+          <a id="signature-save" download="signature.png" hidden>下载 PNG</a>
+        </div>
+      </div>
+      <details class="code"><summary>查看用法 <span>HTML + JS</span></summary><pre><code>&lt;hy-signature pen-color="#233956" background-color="#fff" line-width="3"&gt;&lt;/hy-signature&gt;
+&lt;img alt="签名预览" id="preview" /&gt;
+&lt;script type="module"&gt;
+  import { defineSignatureComponents } from '@haiyue/ui/signature';
+  defineSignatureComponents();
+  document.querySelector('hy-signature').addEventListener('signature-submit', event =&gt; {
+    document.querySelector('#preview').src = event.detail.dataURL;
+  });
+&lt;/script&gt;</code></pre></details>
+      <div class="parameter-strip"><code>penColor</code><code>lineWidth</code><code>backgroundColor</code><code>placeholder</code><code>disabled</code><code>hideToolbar</code><code>undo()</code><code>redo()</code><code>clear()</code><code>isEmpty()</code><code>toDataURL()</code><code>submit()</code><code>signature-change</code><code>signature-submit</code></div>
     </section>
 
     <section class="component-section" id="rate" data-title="Rate">

@@ -254,6 +254,7 @@
       "types": "./dist/rate.d.ts",
       "import": "./dist/rate.js"
     },
+    "./signature": { "types": "./dist/signature.d.ts", "import": "./dist/signature.js" },
     "./range": {
       "types": "./dist/range.d.ts",
       "import": "./dist/range.js"

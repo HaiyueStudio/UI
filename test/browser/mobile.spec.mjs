@@ -746,8 +746,17 @@ test('bottom panel drags between snap points while the content scrolls independe
   const dialog = page.getByRole('dialog', { name: '预约详情' });
   const handle = dialog.getByRole('slider', { name: '面板高度' });
   const surface = page.locator('#booking-panel [part=panel]');
-  const heightIs = height => expect.poll(() => surface.evaluate((element, expected) =>
-    Math.abs(element.getBoundingClientRect().height - expected), height)).toBeLessThan(2);
+  const heightIs = height => expect.poll(() => surface.evaluate((element, expected) => {
+    const actual = element.getBoundingClientRect().height;
+    if (Math.abs(actual - expected) < 2) return 'settled';
+    const root = element.getRootNode();
+    return {
+      actual, expected, viewport: [innerWidth, innerHeight, visualViewport?.height],
+      handleValue: root.querySelector('[part=handle]')?.getAttribute('aria-valuenow'),
+      heights: root.host.snapPoints, current: root.host.currentHeight,
+      motion: element.getAnimations({ subtree: true }).map(a => [a.playState, a.currentTime]),
+    };
+  }, height)).toBe('settled');
   await expect.poll(async () => {
     const box = await surface.boundingBox();
     return Math.abs(box.y + box.height - page.viewportSize().height);

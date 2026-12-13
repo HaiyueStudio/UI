@@ -187,6 +187,76 @@ test('focused Image entry renders SVG controls without requiring Icon registrati
   expect((await gesture(host, [['pointerdown', 1, -30], ['pointerdown', 2, 30], ['pointermove', 2, 90]])).zoom).toBe(2);
 });
 
+test('touching reset after a pinch restores horizontal image navigation', async ({ page }) => {
+  const viewer = await openViewer(page);
+  const pinch = await gesture(viewer, [
+    ['pointerdown', 1, -30], ['pointerdown', 2, 30],
+    ['pointermove', 1, -60], ['pointermove', 2, 60],
+    ['pointerup', 1, -60], ['pointerup', 2, 60],
+  ], true);
+  expect(pinch.zoom).toBe(2);
+  const reset = viewer.getByRole('button', { name: 'Reset view' });
+  await reset.evaluate(button => {
+    button.clicks = 0;
+    button.addEventListener('click', () => button.clicks++);
+  });
+  await reset.tap();
+  await expect.poll(() => gesture(viewer, [])).toEqual({ zoom: 1, x: 0, y: 0 });
+  await gesture(viewer, [['pointerdown', 1, 60], ['pointermove', 1, -60], ['pointerup', 1, -60]], true);
+  await expect(viewer).toHaveJSProperty('current', 1);
+  await expect(reset).toHaveJSProperty('clicks', 1);
+});
+
+test('small images remain within reach after off-center pinch, rotation, resizing and panning', async ({ page }) => {
+  const viewer = await openViewer(page);
+  await viewer.evaluate(el => {
+    el.images = ['data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40"/></svg>')];
+  });
+  const image = viewer.locator('.preview-image');
+  await image.evaluate(img => img.decode());
+  const visibleEdge = () => image.evaluate(img => {
+    const rect = img.getBoundingClientRect();
+    const stage = img.closest('.stage').getBoundingClientRect();
+    return Math.min(Math.min(rect.right, stage.right) - Math.max(rect.left, stage.left),
+      Math.min(rect.bottom, stage.bottom) - Math.max(rect.top, stage.top));
+  });
+  const pinch = await gesture(viewer, [
+    ['pointerdown', 1, 110], ['pointerdown', 2, 140],
+    ['pointermove', 1, 65], ['pointermove', 2, 185],
+    ['pointerup', 1, 65], ['pointerup', 2, 185],
+  ]);
+  expect(pinch.zoom).toBeCloseTo(4);
+  expect(await visibleEdge()).toBeGreaterThanOrEqual(43);
+  await viewer.getByRole('button', { name: 'Rotate right' }).tap();
+  await expect.poll(() => image.evaluate(el => el.style.transform)).toContain('rotate(90deg)');
+  await expect.poll(visibleEdge).toBeGreaterThanOrEqual(43);
+  await page.setViewportSize({ width: 320, height: 400 });
+  await image.evaluate(el => new Promise(resolve => {
+    const observer = new ResizeObserver(() => {
+      if (el.closest('.stage').clientWidth > 320) return;
+      observer.disconnect();
+      requestAnimationFrame(() => resolve());
+    });
+    observer.observe(el.closest('.stage'));
+  }));
+  await expect.poll(visibleEdge).toBeGreaterThanOrEqual(43);
+  const moved = await gesture(viewer, [
+    ['pointerdown', 1, -130], ['pointermove', 1, 900, 900], ['pointerup', 1, 900, 900],
+  ], true);
+  expect(moved.x).toBeGreaterThan(0);
+  expect(await visibleEdge()).toBeGreaterThanOrEqual(43);
+});
+
+test('two off-center double taps at maximum initial zoom return to a centered rotated image', async ({ page }) => {
+  const viewer = await openViewer(page);
+  await viewer.evaluate(el => { el.initialZoom = 5; });
+  await viewer.getByRole('button', { name: 'Rotate right' }).tap();
+  const twice = Array(2).fill([['pointerdown', 1, 15, 8], ['pointerup', 1, 15, 8]]).flat();
+  expect(await gesture(viewer, twice, true)).toEqual({ zoom: 1, x: 0, y: 0 });
+  expect(await gesture(viewer, twice, true)).toEqual({ zoom: 5, x: 0, y: 0 });
+  expect(await viewer.locator('.preview-image').evaluate(el => el.style.transform)).toContain('rotate(90deg)');
+});
+
 test('native two-contact touch zooms only the image in Chromium', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'CDP multi-contact input');
   const viewer = await openViewer(page);

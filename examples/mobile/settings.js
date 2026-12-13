@@ -69,6 +69,7 @@ function field(target, config, onApply) {
     control.required = true;
   }
   function sync() {
+    if (config.inputType) control.type = config.inputType(target);
     const value = config.read(target);
     if (control.type === 'checkbox') control.checked = value;
     else control.value = String(value);
@@ -79,12 +80,14 @@ function field(target, config, onApply) {
     if (!error) onApply?.(value);
     return error;
   }
-  target.addEventListener('demo-sync', () => {
-    if (!control.validity.customError && document.activeElement !== control) sync();
+  target.addEventListener('demo-sync', event => {
+    if (event.detail?.selectionOnly && !config.selection) return;
+    if (config.inputType && config.inputType(target) !== control.type) sync();
+    else if (!control.validity.customError && document.activeElement !== control) sync();
   });
   control.addEventListener('input', () => {
     control.setCustomValidity('');
-    if (control.type === 'text' && !config.validate) apply(control.value);
+    if ((control.type === 'text' || control.type === 'password') && !config.validate) apply(control.value);
     if (control.type === 'number' && control.validity.valid) apply(control.valueAsNumber);
   });
   control.addEventListener('change', () => {

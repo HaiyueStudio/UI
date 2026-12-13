@@ -118,7 +118,10 @@ const cityColumns = [[
 ]];
 const wheelMode = {
   label: '数据模式', fallback: '单列', choices: ['单列', '多列', '级联'],
-  read: picker => !picker.columns.length ? '单列' : picker.columns.length > 1 ? '多列' : '级联',
+  read(picker) {
+    const count = picker.columns.length;
+    return !count ? '单列' : count > 1 ? '多列' : '级联';
+  },
   write(picker, mode) {
     picker.columns = mode === '级联' ? cityColumns : mode === '多列' ? [items(['今天', '明天', '后天']), items(['上午', '下午', '晚上'])] : [];
     picker.dispatchEvent(new Event('demo-sync'));
@@ -137,9 +140,29 @@ function setupWheel(picker, index) {
   picker.after(status);
   for (const event of ['value-change', 'values-change', 'confirm', 'cancel']) picker.addEventListener(event, () => {
     status.textContent = (event === 'confirm' ? '已确认 ' : event === 'cancel' ? '已还原 ' : '') + picker.values.join(' · ');
-    picker.dispatchEvent(new Event('demo-sync'));
+    picker.dispatchEvent(new CustomEvent('demo-sync', { detail: { selectionOnly: true } }));
   });
 }
+
+const wheelSelection = {
+  label: '选中值（逗号分隔或 JSON 数组）', fallback: '', validate: true, selection: true,
+  snapshot: picker => picker.values,
+  acceptsSnapshot: value => Array.isArray(value) && value.every(item => typeof item === 'string'),
+  read(picker) {
+    const values = picker.values;
+    return values.some(id => /[,，]|^\s|\s$|^\[/u.test(id)) ? JSON.stringify(values) : values.join(', ');
+  },
+  write(picker, value) {
+    if (typeof value === 'string') {
+      if (!value.trimStart().startsWith('[')) value = value.split(/[,，]/u).map(item => item.trim());
+      else {
+        try { value = JSON.parse(value); } catch { return '请输入有效的 JSON 数组'; }
+      }
+    }
+    if (!this.acceptsSnapshot(value)) return '每列选中值应为字符串';
+    picker.values = value;
+  },
+};
 
 const placement = () => [toggle('fixed', '固定到屏幕'), toggle('placeholder', '固定时保留占位')];
 
@@ -276,8 +299,8 @@ export const mobileDemos = {
     actionLabel('[data-swipe-delete]', '删除按钮文字'), cssColor('--hy-accent-strong-color', '操作背景颜色'),
     cssColor('--hy-danger-color', '删除背景颜色'),
     property('deleteThreshold', '删除阈值（px）', 160), text('actions-label', '更多操作按钮文字'), disabled(),
-    cssNumber('--hy-swipe-cell-duration', '过渡时长（ms）', 180, 'ms', 0)],
-    'actions-label="资源审核的更多操作" swipe-to-delete close-on-action',
+    cssNumber('--hy-swipe-cell-duration', '过渡时长（ms）', 180, 'ms', 0), text('row-key', '记录标识')],
+    'row-key="resource-review" actions-label="资源审核的更多操作" swipe-to-delete close-on-action',
     '<hy-cell label="资源审核" description="右滑置顶，左滑已读或删除"></hy-cell><button slot="start-actions" class="row-action">置顶</button><button class="row-action" slot="actions" data-read>已读</button><button class="row-action danger" slot="actions" data-swipe-delete>删除</button>',
     [['仅展开操作', 'actions-label="版本快报的更多操作"', '<hy-cell label="版本快报" description="左滑显示操作按钮"></hy-cell><button class="row-action" slot="actions" data-read>已读</button>']],
     row => {
@@ -344,9 +367,7 @@ export const mobileDemos = {
     Object.entries({ A: ['安妍', '艾文'], B: ['白禾', '柏川'], L: ['林纸', '李岸'], M: ['马曦', '孟仪'], Z: ['周汀', '赵宁'] })
       .map(([letter, names]) => `<section data-index="${letter}"><h3>${letter}</h3>${names.map(name => `<hy-cell label="${name}"></hy-cell>`).join('')}</section>`).join(''),
     [['紧凑列表', 'sticky rail-position="start" style="--hy-index-bar-height:200px;--hy-index-bar-rail-width:32px"']]),
-  'wheel-picker': demo('滚轮选择', [{ label: '选中值（每列用逗号分隔）', fallback: '', validate: true, selection: true,
-    read: picker => picker.values.join(', '),
-    write(picker, value) { picker.values = value.split(/[,，]/u).map(item => item.trim()); } }, disabled(), text('aria-label', '选择器标签'),
+  'wheel-picker': demo('滚轮选择', [wheelSelection, disabled(), text('aria-label', '选择器标签'),
     property('inertia', '启用惯性', true), property('inertiaDuration', '惯性时长（ms）', 320),
     wheelMode, property('threeDimensional', '3D 滚轮', false), wheelTemplate, choice('visible-rows', '可见行数', ['5', '3', '7', '9', '11']), property('readOnly', '只读', false), toggle('loading', '加载中'),
     text('loading-text', '加载提示'), text('empty-text', '空数据提示'), toggle('show-toolbar', '显示工具栏'), text('heading', '标题'),

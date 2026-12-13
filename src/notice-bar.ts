@@ -49,7 +49,8 @@ export class HYNoticeBar extends HTMLElement {
           :host([transition="none"]) .ticker { --_transition: hy-notice-step; }
           :host([scrollable]) .ticker[data-list] .rotation { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
           :host([scrollable]) .ticker[data-list] .full { display: none; }
-          :host([paused]) .ticker, :host(:focus-within) .ticker, .ticker[data-waiting] { animation-play-state: paused; }
+          :host([paused]) .ticker, :host(:focus-within) .ticker,
+          :host([scrollable]) .ticker:is([data-waiting], [data-background]) { animation-play-state: paused; }
         }
         @keyframes hy-notice-scroll { from { transform: translateX(var(--_start)); } to { transform: translateX(-100%); } }
         @keyframes hy-notice-scroll-rtl { from { transform: translateX(calc(-1 * var(--_start))); } to { transform: translateX(100%); } }
@@ -100,6 +101,8 @@ export class HYNoticeBar extends HTMLElement {
     upgradeProperties(this, 'scrollable', 'scrollSpeed', 'paused', 'scrollDelay', 'wrap', 'pauseOnHover', 'interval', 'transition', 'messages');
     this._motion = this.ownerDocument.defaultView!.matchMedia('(prefers-reduced-motion: reduce)');
     this._motion.addEventListener('change', this._showCurrent);
+    this.ownerDocument.addEventListener('visibilitychange', this._visibility);
+    this._visibility();
     this._stopLocale = watchLocale(this, () => this._sync());
     this._sync();
     this.restart();
@@ -107,6 +110,7 @@ export class HYNoticeBar extends HTMLElement {
   disconnectedCallback(): void {
     this._resize.disconnect();
     this._motion?.removeEventListener('change', this._showCurrent);
+    this.ownerDocument.removeEventListener('visibilitychange', this._visibility);
     this.ownerDocument.defaultView?.clearTimeout(this._delayTimer);
     this._stopLocale?.();
     this._stopLocale = undefined;
@@ -148,6 +152,10 @@ export class HYNoticeBar extends HTMLElement {
     });
     this._sync(); this.restart();
   }
+  private _visibility = (): void => {
+    this._ticker.toggleAttribute('data-background', this.ownerDocument.hidden);
+  };
+
   // First matching slot wins. Release the current slot to the full list when motion is off.
   private _showCurrent = (): void => {
     this._rotation.name = this._messages.length && this.scrollable && !this._motion?.matches

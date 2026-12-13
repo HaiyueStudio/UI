@@ -9,6 +9,21 @@ export interface HYWheelPickerOption extends HYOption {
   readonly children?: readonly HYWheelPickerOption[];
 }
 
+function copyColumns(columns: readonly (readonly HYWheelPickerOption[])[]): HYWheelPickerOption[][] {
+  if (typeof structuredClone === 'function') return structuredClone(columns.map(column => [...column]));
+  // Preserve shared branches when copying the supported option tree on older WebViews.
+  const copies = new Map<readonly HYWheelPickerOption[], HYWheelPickerOption[]>();
+  function copy(items: readonly HYWheelPickerOption[]): HYWheelPickerOption[] {
+    const existing = copies.get(items);
+    if (existing) return existing;
+    const result: HYWheelPickerOption[] = [];
+    copies.set(items, result);
+    for (const item of items) result.push(item.children ? { ...item, children: copy(item.children) } : { ...item });
+    return result;
+  }
+  return columns.map(copy);
+}
+
 export interface HYWheelPickerFieldNames {
   readonly value?: string;
   readonly label?: string;
@@ -46,6 +61,8 @@ export class HYWheelPicker extends HTMLElement {
   private _optionRenderer: HYWheelPickerOptionRenderer | null = null;
   private _column = 0;
   private _columnOptions?: readonly HYWheelPickerOption[];
+  private _renderRevision = 0;
+  private _columnsRevision = 0;
   private _selection: HYSelectionController | undefined;
   private _settleTimer = 0;
   private _inertiaFrame = 0;
@@ -196,6 +213,7 @@ export class HYWheelPicker extends HTMLElement {
   get options(): readonly HYWheelPickerOption[] { return this._options.map(option => ({ ...option })); }
   set options(options: readonly HYWheelPickerOption[]) {
     this._drag.cancel();
+    this._columnsRevision++;
     this._columns = []; this._columnsView.replaceChildren();
     const known = new Set<string>();
     this._options = options.flatMap(({ value, label, disabled }) => {
@@ -209,8 +227,10 @@ export class HYWheelPicker extends HTMLElement {
   }
 
   private _renderOptions(): void {
+    const revision = ++this._renderRevision;
     const selected = this.value;
-    this._list.replaceChildren(...this._options.map((option, index) => {
+    const rows: HTMLElement[] = [];
+    for (const [index, option] of this._options.entries()) {
       const row = this.ownerDocument.createElement('div');
       row.className = 'option'; row.id = `option-${index}`; row.part.add('option');
       row.setAttribute('role', 'option');
@@ -225,19 +245,24 @@ export class HYWheelPicker extends HTMLElement {
       try {
         face.append(this._optionRenderer?.({ ...option }, index, this._column) ?? option.label);
       } catch (error) {
+        if (revision !== this._renderRevision) return;
         face.textContent = option.label;
         const detail = { error, index, column: this._column, value: option.value };
         this.dispatchEvent(new CustomEvent('option-render-error', { detail, bubbles: true, composed: true }));
       }
+      // The renderer or its error listener may have synchronously installed a new tree.
+      if (revision !== this._renderRevision) return;
       row.append(face);
-      return row;
-    }));
+      rows.push(row);
+    }
+    this._list.replaceChildren(...rows);
   }
 
-  get columns(): readonly (readonly HYWheelPickerOption[])[] { return structuredClone(this._columns); }
+  get columns(): readonly (readonly HYWheelPickerOption[])[] { return copyColumns(this._columns); }
   set columns(columns: readonly (readonly HYWheelPickerOption[])[]) {
     this._drag.cancel();
-    this._columns = structuredClone(columns.map(column => [...column]));
+    this._columns = copyColumns(columns);
+    this._columnsRevision++;
     if (!this._columns.length) this._columnsView.replaceChildren();
     this._sync();
     this._baseline = this.values;
@@ -257,13 +282,18 @@ export class HYWheelPicker extends HTMLElement {
   set loading(value: boolean) { this.toggleAttribute('loading', value); }
   get showToolbar(): boolean { return this.hasAttribute('show-toolbar'); }
   set showToolbar(value: boolean) { this.toggleAttribute('show-toolbar', value); }
+  private get _interacting(): boolean {
+    if (this._columns.length) return [...this._columnsView.children].some(child => (child as HYWheelPicker)._interacting);
+    return this._touching || this._viewport.hasAttribute('data-dragging');
+  }
   confirm(): boolean {
-    if (this.disabled || this.loading) return false;
+    // Preflight every column before settling any of them. A second finger may press Confirm.
+    if (this.disabled || this.loading || this._interacting) return false;
     // Commit the visible row before taking the snapshot, even during momentum.
     if (this._columns.length) {
       for (const child of this._columnsView.children) (child as HYWheelPicker)._finishScroll();
     } else this._finishScroll();
-    if (this.disabled || this.loading || !this.values.length || this.values.includes('')) return false;
+    if (this.disabled || this.loading || this._interacting || !this.values.length || this.values.includes('')) return false;
     const values = this.values;
     if (!this.dispatchEvent(new CustomEvent('confirm', { detail: { values: [...values] }, cancelable: true, bubbles: true, composed: true }))) return false;
     // A confirm listener can synchronously replace the data or selection.
@@ -278,6 +308,7 @@ export class HYWheelPicker extends HTMLElement {
   }
 
   private _syncColumns(changed = -1): void {
+    const revision = ++this._columnsRevision;
     const values: string[] = [];
     const seen = new Set<readonly HYWheelPickerOption[]>();
     let choices: readonly HYWheelPickerOption[] | undefined = this._columns[0];
@@ -308,6 +339,7 @@ export class HYWheelPicker extends HTMLElement {
           wheel._columnOptions = choices;
           wheel._optionRenderer = this._optionRenderer;
           wheel.options = choices;
+          if (revision !== this._columnsRevision) return;
         }
         wheel.value = this._values[i] ?? '';
       }
@@ -511,6 +543,11 @@ export class HYWheelPicker extends HTMLElement {
     const { scaleY } = dragViewportGeometry(this._viewport);
     let sample = origin;
     let last = origin;
+    const move = (event: PointerEvent) => {
+      if (event.timeStamp - sample.timeStamp > 100) sample = last;
+      last = event;
+      this._viewport.scrollTop = offset + (origin.clientY - event.clientY) / scaleY;
+    };
     this._drag.start(origin, this._viewport, {
       start: () => {
         this._suppressClick = true;
@@ -519,12 +556,10 @@ export class HYWheelPicker extends HTMLElement {
         this._stopInertia();
         return true;
       },
-      move: event => {
-        if (event.timeStamp - sample.timeStamp > 100) sample = last;
-        last = event;
-        this._viewport.scrollTop = offset + (origin.clientY - event.clientY) / scaleY;
-      },
+      move,
       end: (event, cancelled) => {
+        // A browser may coalesce the final movement into pointerup.
+        if (!cancelled && event.clientY !== last.clientY) move(event);
         const from = this._viewport.scrollTop;
         this._viewport.removeAttribute('data-dragging');
         if (cancelled) this._align();
