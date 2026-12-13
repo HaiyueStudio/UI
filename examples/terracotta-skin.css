@@ -1,0 +1,79 @@
+[data-design-skin="terracotta"] {
+  /* 在 data-hy-theme="light" 的子树内覆盖月白主题。 */
+  --hy-canvas-color: #f4e8dc;
+  --hy-surface-color: #fff8ef;
+  --hy-surface-elevated-color: #fffdf8;
+  --hy-panel-bg-color: #f8ede1;
+  --hy-input-bg-color: #fffdf8;
+  --hy-menu-bg-color: #fffdf8;
+  --hy-text-color: #33241e;
+  --hy-secondary-text-color: #694a3d;
+  --hy-muted-color: #766052;
+  --hy-disabled-text-color: #857167;
+  --hy-border-color: #c6a28c;
+  --hy-border-strong-color: #a76d54;
+  --hy-hover-border-color: #a76d54;
+  --hy-hover-bg-color: #f7e4d6;
+  --hy-menu-item-hover-bg-color: #f7e4d6;
+  --hy-accent-color: #a44932;
+  --hy-accent-strong-color: #8d3d29;
+  --hy-selected-bg-color: #a44932;
+  --hy-selected-text-color: #fffdf8;
+  --hy-active-text-color: #74301e;
+  --hy-focus-border-color: #a44932;
+  --hy-focus-ring-color: #a4493240;
+  --hy-invalid-border-color: #b13d3d;
+  --hy-menu-shadow-color: #694a3d30;
+  --hy-dialog-shadow-color: #694a3d38;
+  --hy-dialog-backdrop-color: #33241e40;
+  --hy-dialog-bg-color: #fffdf8;
+  --hy-dialog-body-color: #694a3d;
+  --hy-dialog-footer-bg-color: #fff8ef;
+  --hy-tooltip-bg-color: #53392d;
+  --hy-tooltip-text-color: #fffdf8;
+  --hy-tooltip-border-color: #fffdf847;
+  --hy-tooltip-shadow-color: #694a3d33;
+  --hy-drop-indicator-color: #a44932;
+  --hy-drop-target-bg-color: #f7e4d6;
+  --hy-theme-glow-color: #e5b79a;
+  --hy-theme-highlight-color: #c48b52;
+  --hy-info-color: #476d82;
+  --hy-success-color: #376749;
+  --hy-warning-color: #956322;
+  --hy-error-color: #b13d3d;
+  --hy-on-status-color: #fffdf8;
+  --hy-on-accent-color: #fffdf8;
+  --hy-shadow-color: #694a3d30;
+
+  --hy-space-1: 3px;
+  --hy-space-2: 6px;
+  --hy-space-3: 9px;
+  --hy-space-4: 12px;
+  --hy-space-5: 15px;
+  --hy-space-6: 18px;
+  --hy-space-7: 21px;
+  --hy-space-8: 24px;
+  --hy-space-10: 30px;
+  --hy-space-12: 36px;
+  --hy-space-16: 48px;
+  --hy-space-32: 96px;
+
+  --hy-font-size-xs: 12px;
+  --hy-font-size-sm: 15px;
+  --hy-font-size-md: 17px;
+  --hy-font-size-lg: 19px;
+  --hy-font-size-xl: 23px;
+  --hy-font-size-2xl: 28px;
+  --hy-line-height-relaxed: 1.6;
+
+  --hy-radius-xs: 4px;
+  --hy-radius-sm: 10px;
+  --hy-radius-md: 14px;
+  --hy-radius-lg: 18px;
+  --hy-radius-xl: 24px;
+
+  --hy-control-height-xs: 30px;
+  --hy-control-height-sm: 38px;
+  --hy-control-height-md: 44px;
+  --hy-control-height-lg: 52px;
+}

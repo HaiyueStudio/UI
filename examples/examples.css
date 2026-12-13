@@ -112,7 +112,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .theme-picker .nightfall-swatch { background: linear-gradient(135deg, #202554 10%, #675cdb 66%, #e1b952); }
 .theme-custom-choice { display: grid; grid-template-columns: minmax(0, 1fr) 25px; min-width: 0; }
 .theme-custom-choice [data-theme]::part(button) { border-radius: 6px 0 0 6px; }
-#theme-settings-open::part(button) { padding: 0; border-left: 0; border-radius: 0 6px 6px 0; }
+#theme-settings-open::part(button) { padding: 0; border-left-color: transparent; border-radius: 0 6px 6px 0; }
+.catalog-switcher { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--hy-space-2, 4px); }
 #catalog-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -129,10 +130,24 @@ button, a { -webkit-tap-highlight-color: transparent; }
   background: transparent;
   color: var(--muted);
   cursor: pointer;
+  padding-inline: 2px;
 }
-#catalog-tabs button:hover { background: var(--hy-hover-bg-color); color: var(--ink); }
+#prototype-editor-link {
+  display: grid;
+  place-items: center;
+  min-block-size: var(--hy-control-height-sm, 28px);
+  padding-inline: var(--hy-space-3, 6px);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--hy-radius-md, 6px);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+#catalog-tabs button:hover, #prototype-editor-link:hover { background: var(--hy-hover-bg-color); color: var(--ink); }
 #catalog-tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); border-color: var(--line); color: var(--ink); }
-#catalog-tabs button:focus-visible { outline: 2px solid var(--hy-focus-border-color); outline-offset: -2px; }
+#catalog-tabs button:focus-visible, #prototype-editor-link:focus-visible { outline: 2px solid var(--hy-focus-border-color); outline-offset: -2px; }
 .compact-gallery-slot { display: none; }
 
 /* Keep the editor's controls stable while the skin being edited changes. */
@@ -474,6 +489,7 @@ code { padding: 2px 5px; border-radius: 4px; color: #8fd3ee; background: rgba(64
   background-size: 24px 24px;
 }
 .preview.centered { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.preview.otp-preview { padding-inline: clamp(8px, 2vw, 32px); }
 .preview.narrow { display: grid; place-items: center; }
 .preview.narrow > * { width: min(280px, 100%); }
 .preview.flush { padding: 0; }

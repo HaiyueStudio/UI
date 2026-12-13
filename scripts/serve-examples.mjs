@@ -1,10 +1,20 @@
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { extname, resolve, sep } from 'node:path';
 
-const host = process.env.HAIYUE_EXAMPLES_HOST ?? '127.0.0.1';
+const lan = process.argv.includes('--lan');
+function lanAddress() {
+  const addresses = Object.values(networkInterfaces()).flat();
+  const match = addresses.find(entry => entry?.family === 'IPv4' && !entry.internal &&
+    /^(?:192\.168\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(entry.address));
+  if (!match) throw new Error('No private IPv4 address found. Set HAIYUE_EXAMPLES_HOST to your LAN address.');
+  return match.address;
+}
+const host = process.env.HAIYUE_EXAMPLES_HOST ?? (lan ? lanAddress() : '127.0.0.1');
 const port = Number(process.env.HAIYUE_EXAMPLES_PORT ?? 4173);
-const root = resolve('.');
+// Only serve the published site when sharing examples with another device.
+const root = resolve(lan ? '.artifacts/pages' : '.');
 const mimeTypes = new Map([
   ['.css', 'text/css; charset=utf-8'],
   ['.html', 'text/html; charset=utf-8'],

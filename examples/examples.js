@@ -8,8 +8,8 @@ import { initializeBusinessControls } from './business-controls.js';
 import { initializeWorkflowControls } from './workflow-controls.js';
 import { initializeDragDropExamples } from './drag-drop-examples.js';
 import { initializeComparisonExamples } from './comparison-examples.js';
-import { initializePrototypeEditor } from './prototype-editor.js';
 import { exampleIcon } from './example-icons.js';
+import { initializeMobileNavigation } from './mobile/catalog.js';
 import { initializeDevicePreview } from './mobile/device-preview.js';
 
 defineHaiyueUI();
@@ -21,17 +21,6 @@ initializeAdvancedControls();
 initializeBusinessControls();
 initializeWorkflowControls();
 initializeDragDropExamples();
-
-const prototypeSection = document.getElementById('prototype-editor');
-if (location.hash === '#prototype-editor') initializePrototypeEditor(prototypeSection);
-else {
-  const prototypeObserver = new IntersectionObserver(entries => {
-    if (!entries.some(entry => entry.isIntersecting)) return;
-    prototypeObserver.disconnect();
-    initializePrototypeEditor(prototypeSection);
-  }, { rootMargin: '320px' });
-  prototypeObserver.observe(prototypeSection);
-}
 
 const byId = id => document.getElementById(id);
 const iconCatalog = byId('icon-catalog');
@@ -134,7 +123,9 @@ const syncCardSplits = () => {
 };
 responsiveCardSplit.addEventListener('change', syncCardSplits);
 syncCardSplits();
-byId('design-skin-source').textContent = byId('design-skin-css').textContent.trim();
+const designSkinRule = byId('design-skin-css').sheet.cssRules[0];
+const designSkinTokens = Array.from(designSkinRule.style, token => `  ${token}: ${designSkinRule.style.getPropertyValue(token).trim()};`);
+byId('design-skin-source').textContent = [`${designSkinRule.selectorText} {`, ...designSkinTokens, '}'].join('\n');
 installCodeEditors();
 
 // Modal.
@@ -245,12 +236,11 @@ const navigation = byId('component-nav');
 const pcNavigation = byId('pc-component-nav');
 const mobileNavigation = byId('mobile-component-nav');
 const navLinks = [...pcNavigation.querySelectorAll('a')];
-const mobileLinks = [...mobileNavigation.querySelectorAll('a')];
-const mobileByHash = new Map(mobileLinks.map(link => [link.hash, link]));
+const { links: mobileLinks, byHash: mobileByHash } = initializeMobileNavigation(mobileNavigation, pcNavigation);
 const sections = [...document.querySelectorAll('#pc-gallery .component-section')];
 const search = byId('component-search');
 const searchField = search.closest('label');
-const galleryChoices = catalogTabs.parentElement;
+const galleryChoices = catalogTabs.closest('.gallery-choices');
 const brand = galleryChoices.previousElementSibling;
 const compactSlot = byId('compact-gallery-slot');
 const compactNavigation = byId('compact-component-nav');
@@ -627,7 +617,9 @@ byId('image-preview-enabled').addEventListener('change', event => { imageLive.pr
 byId('image-fallback').addEventListener('change', event => { imageLive.fallback = event.target.checked ? imageScenes[1].src : ''; });
 byId('image-break').addEventListener('click', () => { imageLive.src = 'data:image/png;base64,broken'; });
 byId('image-restore').addEventListener('click', () => { imageLive.src = imageScenes[0].src; });
-const imagePreviewLive = byId('image-preview-live'); imagePreviewLive.images = imageScenes;
+const imagePreviewLive = byId('image-preview-live');
+imagePreviewLive.images = [...imageScenes, { src: './assets/haiyue-logo.png', alt: 'Haiyue', caption: '透明 PNG' }];
+byId('image-preview-checkerboard').addEventListener('change', event => { imagePreviewLive.checkerboard = event.target.checked; });
 initializeComparisonExamples(imageScenes);
 byId('image-preview-open').addEventListener('click', () => imagePreviewLive.show(Number(byId('image-preview-index').value)));
 byId('image-preview-thumbnails').addEventListener('click', event => { const button = event.target.closest('[data-preview-index]'); if (button) imagePreviewLive.show(Number(button.dataset.previewIndex)); });
@@ -1383,6 +1375,8 @@ const devicePreview = initializeDevicePreview(mobileGallery, galleryThemes);
 const catalogButtons = [...catalogTabs.querySelectorAll('[role="tab"]')];
 const contentPane = galleryShell.shadowRoot.querySelector('[part~="second"]');
 const catalogViews = new Map();
+const componentCount = document.querySelector('.sidebar-foot hy-badge');
+const pcComponentCount = componentCount.getAttribute('text');
 let pcHash = '';
 let mobileHash = '#mobile';
 let currentDemoLink;
@@ -1391,7 +1385,11 @@ const galleryTop = byId('gallery-top');
 
 function syncCatalogFromLocation() {
   const hash = location.hash;
-  const demo = mobileByHash.get(hash);
+  if (hash === '#prototype-editor') {
+    location.replace(byId('prototype-editor-link').href);
+    return;
+  }
+  const demo = hash === '#mobile' ? mobileLinks[0] : mobileByHash.get(hash);
   const showMobile = hash === '#mobile' || Boolean(demo);
   const next = showMobile ? 'mobile' : 'pc';
   if (next !== activeCatalog) {
@@ -1405,6 +1403,7 @@ function syncCatalogFromLocation() {
     }
     pcGallery.hidden = pcNavigation.hidden = showMobile;
     mobileGallery.hidden = mobileNavigation.hidden = !showMobile;
+    componentCount.setAttribute('text', showMobile ? mobileLinks.length + ' examples' : pcComponentCount);
     skipLink.href = galleryTop.href = showMobile ? '#mobile' : '#content';
     search.value = view?.query ?? '';
     filterNavigation(search.value);
@@ -1424,7 +1423,10 @@ function goToCatalogHash(hash) {
   if (activeCatalog === 'pc') pcHash = location.hash;
   const url = new URL(location.href);
   url.hash = hash;
-  if (url.href !== location.href) history.pushState(null, '', url);
+  // Component fragments have no scroll target. Native fragment changes also avoid
+  // WebKit's pushState rate limit when moving quickly through the catalog.
+  if (mobileByHash.has(hash)) location.hash = hash;
+  else if (url.href !== location.href) history.pushState(null, '', url);
   syncCatalogFromLocation();
 }
 
@@ -1435,7 +1437,7 @@ function selectMobileDemo(link) {
   link?.classList.add('active');
   link?.setAttribute('aria-current', 'location');
   deviceHeading.textContent = link ? link.querySelector('span').textContent : '设备预览';
-  devicePreview.show(link?.dataset.demo ?? 'home');
+  devicePreview.show(link.dataset.demo);
 }
 
 function openMobileLink(link) {

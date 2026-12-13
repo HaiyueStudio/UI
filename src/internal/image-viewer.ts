@@ -1,3 +1,13 @@
+import { hyIconSvg } from '../portable/icons.js';
+import { previewPaths } from './preview-icons.js';
+
+const actions = [
+  ['previous', 'chevron-left', 'Previous image'], ['next', 'chevron-right', 'Next image'],
+  ['out', 'zoom-out', 'Zoom out'], ['in', 'zoom-in', 'Zoom in'],
+  ['left', 'rotate-left', 'Rotate left'], ['right', 'rotate-right', 'Rotate right'],
+  ['reset', 'reset', 'Reset view'], ['close', 'close', 'Close preview'],
+] as const;
+
 export interface HYImagePreviewItem { src: string; alt?: string; caption?: string; }
 export interface HYImagePreviewChangeDetail { index: number; item: HYImagePreviewItem; }
 export interface HYImagePreviewOpenDetail { open: boolean; index: number; }
@@ -22,7 +32,11 @@ export class HYImageViewer {
   private _image: HTMLImageElement | null = null;
   private _imageListeners: AbortController | null = null;
   private _returnFocus: HTMLElement | null = null;
-  private _drag: { id: number; x: number; y: number; originX: number; originY: number } | null = null;
+  private readonly _pointers = new Map<number, PointerEvent>();
+  private _single: { start: PointerEvent; onImage: boolean; axis?: 'x' | 'y' } | null = null;
+  private _lastTap: PointerEvent | null = null;
+  private _slide: Animation | null = null;
+  private _pinch: { distance: number; zoom: number; cx: number; cy: number; x: number; y: number } | null = null;
   private _maskDown = false;
   private _options: HYImageViewerOptions = { initialZoom: 1, zoomStep: .2, loop: true, wheelZoom: true, closeOnMask: true };
 
@@ -31,18 +45,34 @@ export class HYImageViewer {
       .viewer { box-sizing: border-box; flex-direction: column; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: var(--hy-space-6, 12px); border: 0; color: var(--hy-image-preview-text-color, var(--hy-selected-text-color, #fff)); background: var(--hy-image-preview-bg, rgba(12,16,24,.94)); font: var(--hy-font-size-sm, 12px)/1.5 var(--hy-font-family, system-ui, sans-serif); overflow: hidden; overscroll-behavior: contain; }
       .viewer[open] { display: flex; } .viewer:not([open]) { display: none; } .viewer::backdrop { background: var(--hy-image-preview-mask-color, rgba(0,0,0,.65)); }
       .toolbar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--hy-space-3, 6px); }
-      .toolbar button { min-height: 32px; min-width: 32px; padding: 0 8px; border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-sm, 4px); color: var(--hy-text-color, #d8e2f2); background: var(--hy-surface-elevated-color, #202733); cursor: pointer; font: inherit; }
+      .toolbar button { display: grid; place-items: center; height: 36px; width: 36px; padding: 0; border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-sm, 4px); color: var(--hy-text-color, #d8e2f2); background: var(--hy-surface-elevated-color, #202733); cursor: pointer; font: inherit; }
+      .toolbar :is(svg, hy-icon) { width: 18px; height: 18px; --hy-icon-size: 18px; pointer-events: none; }
       .toolbar button:hover:not(:disabled) { background: var(--hy-hover-bg-color, #273241); } .toolbar button:disabled { opacity: .4; cursor: default; } .toolbar button:focus-visible { outline: 2px solid var(--hy-focus-border-color, #79a8ff); outline-offset: 1px; }
       .stage { position: relative; display: grid; place-items: center; flex: 1 1 auto; min-height: 0; min-width: 0; overflow: hidden; touch-action: none; }
       .image-host { display: contents; } .preview-image { display: block; max-width: calc(100vw - 48px); max-height: calc(100vh - 120px); max-height: calc(100dvh - 120px); object-fit: contain; user-select: none; transform-origin: center; }
+      :host([checkerboard]:not([checkerboard="false"])) .preview-image {
+        --_tile: calc(2 * var(--hy-image-preview-checker-size, 10px));
+        background-image: repeating-conic-gradient(var(--hy-image-preview-checker-light, #f4f5f7) 0 25%, var(--hy-image-preview-checker-dark, #cbd0d8) 25% 50%);
+        background-size: var(--_tile) var(--_tile);
+      }
       .viewer.zoomed .preview-image { cursor: grab; } .viewer.dragging .preview-image { cursor: grabbing; } .viewer-status { position: absolute; padding: 12px; color: var(--hy-image-preview-text-color, var(--hy-selected-text-color, #fff)); }
       .caption { flex: 0 0 auto; text-align: center; padding: 4px; overflow-wrap: anywhere; } [hidden] { display: none !important; }
-      @media (max-width: 480px) { .toolbar { gap: 3px; } .toolbar button { min-width: 28px; padding: 0 5px; } }
+      @media (max-width: 480px) { .toolbar { gap: 3px; } .toolbar button { width: clamp(29px, calc((100vw - 84px) / 8), 40px); height: 40px; } }
     `;
     this.dialog.className = 'viewer'; this.dialog.part.add('preview'); this.dialog.setAttribute('aria-label', 'Image preview');
     const toolbar = document.createElement('div'); toolbar.className = 'toolbar'; toolbar.part.add('toolbar');
-    for (const [action, text, label] of [['previous', '‹', 'Previous image'], ['next', '›', 'Next image'], ['out', '−', 'Zoom out'], ['in', '+', 'Zoom in'], ['left', '↶', 'Rotate left'], ['right', '↷', 'Rotate right'], ['reset', '1:1', 'Reset view'], ['close', '×', 'Close preview']]) {
-      const button = document.createElement('button'); button.type = 'button'; button.dataset.action = action!; button.textContent = text!; button.setAttribute('aria-label', label!); button.part.add(action!); this._buttons.set(action!, button); toolbar.append(button);
+    for (const [action, icon, label] of actions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.action = action;
+      // Only trusted built-in names and geometry enter the toolbar.
+      button.innerHTML = customElements.get('hy-icon') ? `<hy-icon name="${icon}"></hy-icon>`
+        : icon === 'reset' || icon === 'close' ? hyIconSvg(icon)
+        : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${previewPaths[icon]}"/></svg>`;
+      button.setAttribute('aria-label', label);
+      button.part.add(action);
+      this._buttons.set(action, button);
+      toolbar.append(button);
     }
     this._counter.part.add('counter'); this._counter.setAttribute('aria-live', 'polite'); toolbar.prepend(this._counter);
     this._stage.className = 'stage'; this._stage.part.add('stage'); this._imageHost.className = 'image-host'; this._status.className = 'viewer-status'; this._status.part.add('preview-status'); this._status.setAttribute('role', 'status'); this._caption.className = 'caption'; this._caption.part.add('caption');
@@ -58,20 +88,28 @@ export class HYImageViewer {
       if (!this._open) return;
       event.preventDefault();
       if (!this._options.wheelZoom || !event.deltaY || !event.composedPath().includes(this._stage)) return;
+      this._endGesture();
       const rate = 1 + this._options.zoomStep;
       this._zoom = clamp(this._zoom * (event.deltaY < 0 ? rate : 1 / rate), .2, 5);
       this._transform();
     }, { passive: false });
-    this.dialog.addEventListener('pointerdown', event => { this._maskDown = event.target === this.dialog || event.target === this._stage; });
+    this.dialog.addEventListener('pointerdown', event => {
+      this._maskDown = !this._pointers.size && (event.target === this.dialog || event.target === this._stage);
+    }, true);
     this.dialog.addEventListener('click', event => { if (this._options.closeOnMask && this._maskDown && (event.target === this.dialog || event.target === this._stage)) this.close(); this._maskDown = false; });
-    this._stage.addEventListener('pointerdown', event => { if (event.button !== 0 || this._zoom <= 1 || event.target !== this._image) return; event.preventDefault(); this._drag = { id: event.pointerId, x: event.clientX, y: event.clientY, originX: this._x, originY: this._y }; this._stage.setPointerCapture(event.pointerId); this.dialog.classList.add('dragging'); });
-    this._stage.addEventListener('pointermove', event => { if (this._drag?.id === event.pointerId) { this._x = clamp(this._drag.originX + event.clientX - this._drag.x, -5000, 5000); this._y = clamp(this._drag.originY + event.clientY - this._drag.y, -5000, 5000); this._transform(); } });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) this._stage.addEventListener(type, () => this._endDrag());
+    this._stage.addEventListener('pointerdown', event => this._startPointer(event));
+    this._stage.addEventListener('pointermove', event => this._movePointer(event));
+    this._stage.addEventListener('pointerup', event => this._finishPointer(event));
+    const cancel = (event: PointerEvent) => {
+      if (this._pointers.has(event.pointerId) && (event.type === 'pointercancel' || event.target === this._stage)) this._endGesture();
+    };
+    this._stage.addEventListener('pointercancel', cancel);
+    this._stage.addEventListener('lostpointercapture', cancel);
   }
   get open(): boolean { return this._open; }
   get index(): number { return this._index; }
   configure(options: HYImageViewerOptions): void {
-    if (options.initialZoom !== this._options.initialZoom) this._zoom = options.initialZoom;
+    if (options.initialZoom !== this._options.initialZoom) { this._endGesture(); this._zoom = options.initialZoom; }
     this._options = options;
     this._syncNavigation();
     this._transform();
@@ -89,7 +127,7 @@ export class HYImageViewer {
   }
   close(notify = true, fallbackFocus?: HTMLElement): void {
     if (!this._open) return;
-    this._open = false; this._endDrag(); this._imageListeners?.abort(); this._imageListeners = null;
+    this._open = false; this._endGesture(); this._imageListeners?.abort(); this._imageListeners = null;
     if (this.dialog.open) this.dialog.close(); const focus = this._returnFocus; this._returnFocus = null;
     const target = focus?.isConnected && !focus.matches(':disabled') && focus.getClientRects().length ? focus : fallbackFocus;
     if (this._host.isConnected && target?.isConnected) target.focus({ preventScroll: true });
@@ -104,15 +142,17 @@ export class HYImageViewer {
     this._index = next; this._render(); this._onChange({ index: this._index, item: { ...this._items[this._index]! } });
   }
   private _act(action: string): void {
+    this._endGesture();
     if (action === 'close') this.close(); else if (action === 'previous' || action === 'next') this.navigate(action === 'previous' ? -1 : 1);
     else { if (action === 'in') this._zoom = clamp(this._zoom + this._options.zoomStep, .2, 5); else if (action === 'out') this._zoom = clamp(this._zoom - this._options.zoomStep, .2, 5); else if (action === 'left') this._rotation -= 90; else if (action === 'right') this._rotation += 90; else if (action === 'reset') { this._zoom = this._options.initialZoom; this._rotation = 0; this._x = this._y = 0; } this._transform(); }
   }
   private _render(): void {
     const item = this._items[this._index]; if (!item) return;
-    this._endDrag(); this._zoom = this._options.initialZoom; this._rotation = this._x = this._y = 0;
+    this._endGesture(); this._zoom = this._options.initialZoom; this._rotation = this._x = this._y = 0;
     this._counter.textContent = `${this._index + 1} / ${this._items.length}`; this._caption.textContent = item.caption ?? ''; this._caption.hidden = !item.caption;
     this._syncNavigation();
     this._imageListeners?.abort(); this._imageListeners = new AbortController(); const { signal } = this._imageListeners;
+    this._host.ownerDocument.defaultView?.addEventListener('blur', () => this._endGesture(), { signal });
     const image = document.createElement('img'); image.className = 'preview-image'; image.part.add('preview-image'); image.alt = item.alt ?? ''; image.draggable = false;
     this._image = image; this._status.textContent = 'Loading image…'; this._status.hidden = false;
     image.addEventListener('load', () => { this._status.hidden = true; }, { signal });
@@ -128,12 +168,145 @@ export class HYImageViewer {
     if (previous.disabled && focused === previous || next.disabled && focused === next) this._buttons.get('close')!.focus();
   }
   private _transform(): void {
-    if (this._zoom <= 1) { this._endDrag(); this._x = this._y = 0; }
+    if (this._zoom <= 1) this._x = this._y = 0;
     if (this._image) this._image.style.transform = `translate(${this._x}px, ${this._y}px) rotate(${this._rotation}deg) scale(${this._zoom})`;
     this.dialog.classList.toggle('zoomed', this._zoom > 1);
     this._buttons.get('in')!.disabled = this._zoom >= 5; this._buttons.get('out')!.disabled = this._zoom <= .2;
   }
-  private _endDrag(): void { const drag = this._drag; this._drag = null; if (drag && this._stage.hasPointerCapture(drag.id)) this._stage.releasePointerCapture(drag.id); this.dialog.classList.remove('dragging'); }
+
+  private _startPointer(event: PointerEvent): void {
+    if (!this._open || !this._image || event.button !== 0 || this._pointers.size >= 2) return;
+    const first = this._pointers.values().next().value;
+    if (first && (first.pointerType !== 'touch' || event.pointerType !== 'touch')) return;
+    const pan = this._zoom > 1 && event.target === this._image;
+    if (event.target !== this._image && event.pointerType !== 'touch') return;
+    this._slide?.cancel();
+    this._slide = null;
+    if (pan || first) event.preventDefault();
+    this._pointers.set(event.pointerId, event);
+    try { this._stage.setPointerCapture(event.pointerId); } catch { /* Synthetic pointers may lack capture. */ }
+    this.dialog.classList.toggle('dragging', !first && pan);
+    if (!first) {
+      this._single = { start: event, onImage: event.target === this._image };
+      return;
+    }
+    // Once two contacts have participated, neither release can be a swipe or a tap.
+    this._single = this._lastTap = null;
+    this._image.style.translate = '';
+    this._maskDown = false;
+    const rect = this._image.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    // The transformed center includes pan, even after a quarter-turn.
+    this._pinch = {
+      distance: Math.hypot(first.clientX - event.clientX, first.clientY - event.clientY),
+      zoom: this._zoom, cx: cx - this._x, cy: cy - this._y,
+      x: (first.clientX + event.clientX) / 2 - cx,
+      y: (first.clientY + event.clientY) / 2 - cy,
+    };
+  }
+
+  private _movePointer(event: PointerEvent): void {
+    const previous = this._pointers.get(event.pointerId);
+    if (!previous) return;
+    const dx = event.clientX - previous.clientX;
+    const dy = event.clientY - previous.clientY;
+    const single = this._single;
+    if (single && !single.axis) {
+      if (Math.hypot(dx, dy) < 8) return;
+      single.axis = Math.abs(dx) > Math.abs(dy) * 1.25 ? 'x' : 'y';
+      this._lastTap = null;
+    }
+    this._maskDown = false;
+    this._pointers.set(event.pointerId, event);
+    const pinch = this._pinch;
+    if (pinch) {
+      const [a, b] = this._pointers.values();
+      if (!a || !b) return;
+      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (!pinch.distance) { pinch.distance = distance; return; }
+      this._zoom = clamp(pinch.zoom * distance / pinch.distance, .2, 5);
+      const ratio = this._zoom / pinch.zoom;
+      this._x = (a.clientX + b.clientX) / 2 - pinch.cx - pinch.x * ratio;
+      this._y = (a.clientY + b.clientY) / 2 - pinch.cy - pinch.y * ratio;
+    } else if (this.dialog.classList.contains('dragging')) {
+      this._x += dx;
+      this._y += dy;
+    } else if (single?.axis === 'x' && this._zoom <= 1 && this._items.length > 1) {
+      const offset = event.clientX - single.start.clientX;
+      const blocked = this._buttons.get(offset < 0 ? 'next' : 'previous')!.disabled;
+      this._image!.style.translate = `${blocked ? offset / 4 : offset}px`;
+      return;
+    } else return;
+    this._x = clamp(this._x, -5000, 5000);
+    this._y = clamp(this._y, -5000, 5000);
+    this._transform();
+  }
+
+  private _finishPointer(event: PointerEvent): void {
+    if (!this._pointers.delete(event.pointerId)) return;
+    this._pinch = null;
+    this.dialog.classList.toggle('dragging', this._pointers.size === 1 && this._zoom > 1);
+    const single = this._single;
+    this._single = null;
+    if (!single || !this._image) return;
+    const { start, axis } = single;
+    const dx = event.clientX - start.clientX;
+    const dy = event.clientY - start.clientY;
+    const last = this._lastTap;
+    this._lastTap = null;
+    if (!axis && Math.hypot(dx, dy) < 8) {
+      if (!single.onImage || event.timeStamp - start.timeStamp > 300) return;
+      if (last && last.pointerType === event.pointerType && event.timeStamp - last.timeStamp <= 330
+        && Math.hypot(event.clientX - last.clientX, event.clientY - last.clientY) <= 28) {
+        this._toggleZoom(event);
+      } else this._lastTap = event;
+      return;
+    }
+    this._maskDown = false;
+    if (this._zoom > 1 || this._items.length < 2) return;
+    const before = this._index;
+    let offset = parseFloat(this._image.style.translate) || 0;
+    this._image.style.translate = '';
+    if (axis !== 'y' && Math.abs(dx) > Math.abs(dy) * 1.25
+      && Math.abs(dx) >= clamp(this._stage.clientWidth * .15, 40, 80)) {
+      this.navigate(dx < 0 ? 1 : -1);
+      if (this._index !== before) offset = -Math.sign(dx) * this._stage.clientWidth;
+    }
+    if (offset && this._open && !this._host.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this._slide = this._image.animate([{ translate: `${offset}px` }, { translate: '0px' }], { duration: 180, easing: 'ease-out' });
+    }
+  }
+
+  private _toggleZoom(event: PointerEvent): void {
+    const initial = this._options.initialZoom;
+    if (this._zoom > 1 && (this._zoom !== initial || this._zoom === 5)) {
+      this._zoom = initial === 5 ? 1 : initial;
+      this._x = this._y = 0;
+    } else {
+      const rect = this._image!.getBoundingClientRect();
+      const next = Math.min(5, Math.max(2, initial * 2));
+      const factor = 1 - next / this._zoom;
+      this._x += (event.clientX - rect.left - rect.width / 2) * factor;
+      this._y += (event.clientY - rect.top - rect.height / 2) * factor;
+      this._zoom = next;
+    }
+    this._transform();
+  }
+
+  private _endGesture(): void {
+    this._slide?.cancel();
+    this._slide = null;
+    if (this._image) this._image.style.translate = '';
+    this._single = this._lastTap = null;
+    this._pinch = null;
+    this._maskDown = false;
+    for (const id of this._pointers.keys()) {
+      if (this._stage.hasPointerCapture(id)) this._stage.releasePointerCapture(id);
+    }
+    this._pointers.clear();
+    this.dialog.classList.remove('dragging');
+  }
 }
 export function normalizePreviewItems(value: unknown): HYImagePreviewItem[] { return Array.isArray(value) ? value.flatMap(item => typeof item === 'string' && item ? [{ src: item }] : item && typeof item.src === 'string' && item.src ? [{ src: item.src, ...(typeof item.alt === 'string' ? { alt: item.alt } : {}), ...(typeof item.caption === 'string' ? { caption: item.caption } : {}) }] : []) : []; }
 function clamp(value: number, min: number, max: number): number { return Math.max(min, Math.min(max, value)); }

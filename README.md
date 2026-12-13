@@ -50,21 +50,50 @@ product entry points.
 
 ## 移动端组件
 
-在示例页左侧皮肤下方切换 [PC 端](./examples/) 和 [移动端](./examples/#mobile)，两端共用导航、搜索和皮肤。移动端包含手机、iPad 预设和横屏模式，预览框缩放时保留内部真实的 CSS 视口和当前组件状态。「通用」页演示输入、选择、表单控件、展示和弹层等跨端组件。移动组件范围参考了 [Vant 移动组件目录](https://vant-ui.github.io/vant/mobile) 和 [Ant Design Mobile 的 TabBar](https://mobile.ant.design/zh/components/tab-bar/)。
+在示例页左侧皮肤下方切换 [PC 端](./examples/) 和 [移动端](./examples/#mobile)，两端共用导航、搜索和皮肤。移动端包含手机、iPad 预设和横屏模式，预览框缩放时保留内部真实的 CSS 视口和当前组件状态。移动端目录按组件独立列出移动专用控件与 PC 端通用控件（Window 仅在 PC 端展示），支持按名称、标签和中文关键词搜索。可在[移动工作台](./examples/mobile/workbench.html)体验组合交互和结算流程。移动组件范围参考了 [Vant 移动组件目录](https://vant-ui.github.io/vant/mobile) 和 [Ant Design Mobile 的 TabBar](https://mobile.ant.design/zh/components/tab-bar/)。
 
 | 组件及独立子路径 | 主要接口 |
 | --- | --- |
-| `hy-nav-bar` · `@haiyue/ui/nav-bar` | `heading`、`back`、`safe-area-top`，支持 `start`、`heading`、`end` 插槽和 `back-request` 事件 |
-| `hy-tab-bar` · `@haiyue/ui/tab-bar` | `items`、`value`、`safe-area-bottom`，每项支持 `icon-{value}` 插槽、徽标、圆点、禁用和 `value-change` 事件。应用负责路由及底部定位 |
-| `hy-cell` · `@haiyue/ui/cell` | `label`、`description`、`value`、`arrow`，`clickable` 使用原生按钮语义并发送 `cell-activate`。含交互控件的单元格使用静态模式 |
-| `hy-action-sheet` · `@haiyue/ui/action-sheet` | `actions`、`open`、`showModal()`、`close()`，支持禁用项、危险项和可取消的 `action-select`。用 `controlled` 由应用决定关闭时机 |
-| `hy-swipe-cell` · `@haiyue/ui/swipe-cell` | `actions` 插槽、`open`、`disabled`，支持尾侧滑出、更多操作按钮、Escape、点外部关闭和 `open-change`。用 `data-no-swipe` 保留内部控件的指针操作 |
-| `hy-pull-refresh` · `@haiyue/ui/pull-refresh` | `threshold`、`refreshing`、`requestRefresh()` 和可取消的 `refresh`。用 `--hy-pull-refresh-max-height` 限制列表高度，异步任务完成后设 `refreshing = false` |
-| `hy-number-keyboard` · `@haiyue/ui/number-keyboard` | `decimal`、`disabled`、`safe-area-bottom` 和 `key-input`，通过事件给出数字、小数点、删除或确认 |
-| `hy-notice-bar` · `@haiyue/ui/notice-bar` | `message`、`closable`，提供 `icon`、`action` 插槽和可取消的 `dismiss` |
-| `hy-wheel-picker` · `@haiyue/ui/wheel-picker` | 单列 `options`、`value`、`disabled`，支持原生触摸惯性、滚轮或指针拖动、方向键、Home 和 End。停止滚动后吸附到可用选项并发送 `value-change` |
-| `hy-index-bar` · `@haiyue/ui/index-bar` | 用 `data-index` 标记直属分组，`data-index-label` 提供完整读屏标签。拖过索引或手动滚动列表时同步 `activeIndex` 和 `index-change`，也可调用 `scrollToIndex(index)` |
-| `hy-bottom-panel` · `@haiyue/ui/bottom-panel` | `snapPoints` 定义像素高度，`snapIndex` 从 0 开始。手柄支持拖动、方向键、Home 和 End，提交高度后发送 `snap-change`。内容区独立滚动，开关、遮罩与焦点机制沿用 Modal |
+| `hy-nav-bar` · `@haiyue/ui/nav-bar` | `heading`、`back`、`back-text`、`action-text`、`back-disabled`、`action-disabled`、`border="false"`、`sticky`、`safe-area-top`。支持 `start`、`heading`、`end` 插槽和 `back-request`、`action-request` 事件 |
+| `hy-tab-bar` · `@haiyue/ui/tab-bar` | `items`、`value`、`layout`（vertical / horizontal / icon）、`sticky`、`safe-area-bottom`，每项支持 `icon-{value}` 插槽、徽标、圆点和禁用。切换前可取消 `before-change`，切换后发出 `value-change`，重复点击发出 `reselect` |
+| `hy-cell` · `@haiyue/ui/cell` | `label`、`description`、`value`、`arrow`、`arrow-direction`、`required`、`ellipsis`、`size="large"`、`align="start"`、`border="false"` 和 `extra` 插槽。`clickable` 使用按钮语义并发送 `cell-activate`，含交互控件时使用静态模式 |
+| `hy-action-sheet` · `@haiyue/ui/action-sheet` | `actions` 支持说明、颜色、加载、禁用和危险项。可设面板 `description`、`round="false"`、`close-on-select="false"`。支持 `open`、`showModal()`、`close()`、可取消的 `action-select` 和 `controlled` |
+| `hy-swipe-cell` · `@haiyue/ui/swipe-cell` | `start-actions` 和 `actions` 分别放首尾两侧操作。`side` 取 start / end，`open` 控制展开，`threshold` 为宽度比例（默认 0.5）。支持 `close-on-action`、`close-on-outside="false"`、可取消的 `before-open-change` 和 `open-change`。用 `data-no-swipe` 保留内部控件的指针操作 |
+| `hy-pull-refresh` · `@haiyue/ui/pull-refresh` | `threshold`、`resistance`（0.1 到 1）、`hide-button`、`pull-change`、`requestRefresh()` 和可取消的 `refresh`。完成后设 `refreshing = false`，可设 `success-text` 和 `success-duration`。用 `--hy-pull-refresh-max-height` 限制列表高度 |
+| `hy-number-keyboard` · `@haiyue/ui/number-keyboard` | 默认只发送可取消的 `key-input`。设置 `value` 或 `maxlength` 后维护字符串并触发 `value-change`，长度 0 表示不限。`extra-key`（00 或 X）优先于 `decimal`。支持 `heading`、`random`、`shuffle()`、`hide-delete`、`hide-confirm`、`disabled`、`loading` 和 `safe-area-bottom` |
+| `hy-notice-bar` · `@haiyue/ui/notice-bar` | `message` 或 `messages` 字符串数组、`closable`、`action-label`、`wrap`、`icon` 和 `action` 插槽。开启 `scrollable` 后，正文按 `scroll-speed` 横向滚动，列表按 `interval` 纵向轮播（最短 500ms）。可设 `scroll-delay`、`paused`、`pause-on-hover`，调用 `restart()`，监听 `replay`、`action-request`、可取消的 `dismiss`。系统减少动态效果时完整显示 |
+| `hy-wheel-picker` · `@haiyue/ui/wheel-picker` | 单列用 `options`、`value`，多列用 `columns`、`values`，支持 `children` 级联、`visible-rows`、`show-toolbar`、`loading`、`readonly`、`disabled`，支持原生触摸惯性、滚轮或指针拖动、方向键、Home 和 End。默认沿用原生触摸惯性，鼠标拖动松手后立即吸附。设置 `inertia` 或 `inertia-duration` 后，触摸和鼠标拖动统一按松手速度滑行，时长上限默认 320ms（属性 `inertiaDuration`）。`inertia="false"`、时长为 0 或启用减少动态效果时直接吸附。停止后选项变化时单列发送 `value-change`，多列发送 `values-change` |
+| `hy-index-bar` · `@haiyue/ui/index-bar` | 直属分组用 `data-index` 和 `data-index-label` 标记。支持 `sticky`、`rail-position`（start / end）、`hide-indicator`、`disabled`。拖动或手动滚动时同步 `activeIndex` 和 `index-change`，可调用 `scrollToIndex(index)` |
+| `hy-bottom-panel` · `@haiyue/ui/bottom-panel` | `min-height`、`initial-height` 和 `max-height` 以像素设置高度，合法范围也受视口限制。配置的边界和打开高度会并入 `snapPoints` 的可用高度，`snapIndex` 按升序从 0 开始。`close-threshold` 默认 64px，手柄拉过最小高度并超过阈值后松手会发出可取消的 `modal-cancel`，原因为 `drag`。可用 `drag-to-close="false"` 关闭手势，用 `close-animated="false"` 关闭收起动画，或用 `close-duration` 设置时长（毫秒）。动画结束时发送 `modal-close` 并恢复焦点，减少动态效果时立即关闭。开启 `drag-header` 后可拖动标题，监听 `height-change` 或读取 `currentHeight`。支持 `round="false"` 及禁用拖动时的 `hide-handle` |
+| `hy-submit-bar` · `@haiyue/ui/submit-bar` | `label` 和 `value` 显示摘要。有效的 `price`（最小货币单位的安全整数）优先，配合 `currency` 和 `decimal-length`（0 到 6，默认 2）生成 `formattedValue`。支持 `suffix-label`、`tip`、`loading-label`、`round`、`sticky`、`safe-area-bottom`、`start`、`summary` 和 `tip` 插槽，监听 `submit-request` 提交 |
+
+[WheelPicker 示例](./examples/#mobile-wheel-picker)可编辑单列和多列 JSON。二维数组的每一项是一列，最后一列的选中项可用 `children` 继续展开下级。`confirm()` 发送可取消的 `confirm`，`cancel()` 还原到最近一次程序设置或确认的值并发送 `cancel`。
+
+```js
+const picker = document.querySelector('hy-wheel-picker');
+picker.showToolbar = true;
+picker.columns = [[
+  { label: '浙江', value: 'zj', children: [{ label: '杭州', value: 'hz' }] },
+  { label: '江苏', value: 'js', children: [{ label: '南京', value: 'nj' }] },
+]];
+picker.values = ['js', 'nj'];
+picker.addEventListener('values-change', event => console.log(event.detail.column, event.detail.values));
+```
+
+[SwipeCell 示例](./examples/#mobile-swipe-cell)默认在本次滑动距离达到 160px 后提示松开删除。组件的滑动删除默认关闭。开启后，松手时仍达到阈值才会发出可取消的 `delete-request` 事件。可在 `actions` 插槽的删除按钮上添加 `data-swipe-delete` 复用点击处理，或自行监听事件。调用 `preventDefault()` 可阻止自动点击，数据和列表项由应用管理。
+
+NavBar 默认高 40px，TabBar 图文模式默认高 44px，纯文字模式默认高 40px。可用 `--hy-nav-bar-height`、`--hy-tab-bar-height` 调整最小高度，安全区另计。
+
+[TabBar 示例](./examples/#mobile-tab-bar)可切换 2 至 5 个导航项。添加 `indicator` 后，选中指示线沿分隔线滑动，默认位于上方。`indicator-position` 可选 `top` 或 `bottom`。`indicator-width` 默认 28px，最大为单项宽度。`indicator-height` 默认 3px，范围为 1 至 8px。`indicator-color` 默认跟随选中颜色，圆角使用 `--hy-tab-bar-indicator-radius`。`indicator-duration` 默认 220ms，设置 `indicator-animated="false"` 或开启系统减少动态效果即可关闭动画。
+
+```html
+<hy-tab-bar indicator indicator-position="bottom" indicator-width="32" indicator-height="4"
+  indicator-duration="250" aria-label="主导航"></hy-tab-bar>
+```
+
+从移动端目录选择组件，设备中只展示当前组件的可调示例和固定示例。设备外的「参数配置」面板仅控制第一个示例，窄屏时移至设备下方。点击「重置」恢复默认演示。可直接访问 [Button](./examples/#mobile-button) 和 [BottomPanel](./examples/#mobile-bottom-panel) 等独立示例。
+
+悬停或点击预览区右上角的二维码图标，手机扫码即可打开当前组件的独立示例。二维码保留生成时的皮肤（含自定义配置）和第一个示例已生效的参数。修改后请重新扫码，其他示例保持各自预设。参数保存在链接片段中，持有链接的人可以读取，请勿填写敏感内容。密码模式下的输入值不参与分享。配置超出二维码容量时可复制预览链接。打开本地示例时，请在可信局域网内运行 `npm run examples:lan`，用终端输出的局域网地址访问示例，手机连接同一网络。该命令仅提供构建后的静态站点，按 Ctrl+C 停止。多网卡环境可用 `HAIYUE_EXAMPLES_HOST` 指定电脑的局域网 IP。
 
 ```ts
 import { definePullRefreshComponents, type HYPullRefresh } from '@haiyue/ui/pull-refresh';
@@ -74,11 +103,48 @@ const list = document.querySelector<HYPullRefresh>('hy-pull-refresh')!;
 list.addEventListener('refresh', async () => {
   try {
     await reloadItems();
-  } finally {
-    list.refreshing = false;
+    list.finishRefresh();
+  } catch {
+    list.finishRefresh(false);
   }
 });
 ```
+
+
+### 移动端高级配置
+
+[Layout 示例](./examples/#mobile-layout) 展示资源分类、文件列表和页脚。默认情况下，`hy-layout` 在视口宽度不超过 540px 时将侧栏移至主内容上方。设置 `responsive="false"` 或 `layout.responsive = false` 可保留双栏，此时 `aside-position` 和 `aside-width` 在手机上也生效，侧栏最大宽度为视口的 45%。
+
+- **NavBar** `fixed` 和 `placeholder` 跟随实际高度，`heading-clickable` 触发 `heading-request`，自定义标题使用 `heading` 插槽。
+- **TabBar** `beforeChange` 可异步拦截。`route` 开启后用 `items[].href` 和 `replace` 跳转，`navigate` 可取消并接管，示例只预览地址。
+- **Cell** `href` 使用原生链接，支持 `replace` 和可取消的 `cell-activate`。链接行中请勿再嵌套其他交互控件。
+- **CellGroup** 共享 `@haiyue/ui/cell` 入口和注册函数。`inset`、`border="false"`、`divider="false"` 可组合。
+- **NoticeBar** `messages` 数组优先。用 `message-0` 等插槽自定义各条。`transition` 可选 slide、fade、none。减少动态效果时完整展示。
+- **PullRefresh** `pulling`、`release`、`refreshing`、`success`、`error` 插槽可放动画。`finishRefresh(false)` 进入错误反馈，数据请求由应用提供。
+- **SwipeCell** `start-width`、`end-width` 以像素设置，0 自动计算。`beforeDelete` 可异步拦截滑动删除，失败触发 `delete-error`，业务决定最终删除。
+- **NumberKeyboard** `popup`、`open`、`close-on-outside`、`close-on-confirm` 配合 `target` 绑定原生文本框，聚焦打开，确认或 Esc 关闭。
+- **ActionSheet** `icon-{value}` 插槽设置各项图标，`close-on-popstate` 在历史记录变化时请求关闭，支持阻止 `modal-cancel`。
+- **IndexBar** `sticky-offset-top` 设置吸顶偏移，`indicatorContainer` 支持同文档外部挂载。缺少 Popover 支持时回退到组件内部。
+- **WheelPicker** `three-dimensional` 开启 3D，`setData` 映射字段，`optionRenderer` 返回节点或纯文本，避免将字符串解析为 HTML。渲染失败时显示选项原文，并触发 `option-render-error`。
+- **BottomPanel** `content-draggable` 允许从顶部拖动内容，`magnetic="false"` 允许在高度范围内自由停留。满高上推继续滚动。
+- **SubmitBar** `secondary-label` 与 `secondary-request` 提供次操作，`actions` 插槽可扩展按钮。`locale` 和 `use-grouping` 控制分组格式，支付请求由应用处理。
+
+```js
+// 可以直接接收后端字段。渲染函数每次返回新的展示节点。
+const wheel = document.querySelector('hy-wheel-picker');
+wheel.threeDimensional = true;
+wheel.setData([{ id: 1, name: '浙江', nodes: [{ id: 2, name: '杭州' }] }],
+  { value: 'id', label: 'name', children: 'nodes' });
+wheel.optionRenderer = (option, index) => {
+  const label = document.createElement('strong');
+  label.textContent = (index + 1) + ' · ' + option.label;
+  return label;
+};
+```
+
+异步拦截函数 `beforeChange({value, previousValue})` 和 `beforeDelete()` 应返回布尔值或解析为布尔值的 Promise。返回 false 时保留当前状态，异常由 `change-error` 或 `delete-error` 报告。滑动删除拦截只覆盖手势，按钮点击和业务权限仍需应用处理。链接仅接受可解析为 HTTP 或 HTTPS 的地址，包括相对路径。
+
+弹出键盘的 `target` 需为同一文档内支持选区的 input 或 textarea。可配合 `inputmode="none"`，保持输入框聚焦并监听原生 `beforeinput` 和 `input`。固定定位的导航栏和键盘应放在未设置 transform 的页面根容器内。底部面板内容区可用 `data-no-panel-drag` 屏蔽拖动，内嵌滚动容器和交互控件保留自身操作。
 
 ### UI 与交互的边界
 
@@ -387,6 +453,12 @@ button, or the application calls `search()`. Its detail contains `{ value, valid
 `enter`, `button`, or `api`. Existing `value-change`, validation, number, and color input behavior remains
 available. Style the `control`, `input`, `prefix`, `suffix`, and `search-button` parts or the
 `--hy-input-affix-*` and `--hy-input-search-*` tokens.
+
+The [mobile Search example](./examples/#mobile-search) uses `search-shape="round"` for pill-shaped ends or
+`search-shape="square"` for standard input corners. Both place the search action on the left.
+Set `input.searchShape = ''` to restore the trailing action. Customize the outer background with
+`--hy-input-search-bar-bg`, the field background with `--hy-input-search-field-bg`, the input text with
+`--hy-input-search-text-color`, and the icon with `--hy-input-search-color`.
 
 ## Mentions
 
@@ -768,7 +840,17 @@ preview.show(0);
 Standalone Image Preview takes `images` (objects or URL strings; JSON attribute supported), `current`
 (zero-based), `open`, `show(index?)`, and `hide()`. It uses a native modal dialog with keyboard focus
 containment, Escape/backdrop dismissal and return focus. Toolbar controls provide previous/next,
-zoom, rotation and reset; Left/Right switch images, wheel zooms, and dragging pans a zoomed image.
+zoom, rotation and reset. Left/Right switch images. Use the wheel or pinch with two fingers to zoom
+(0.2× to 5×). Lift one finger to keep panning a magnified image. Both Image and Image Preview
+support pinch even when wheel zoom is disabled. Double-tap the image to zoom at the tapped point,
+then double-tap again to restore the initial scale. At 1× or below, swipe left or right to navigate
+the collection. Swiping respects `loop` and emits the same `preview-change` as the toolbar.
+
+Add `checkerboard` to `<hy-image-preview>` or `<hy-image>` to reveal transparency in the preview.
+It defaults to off. Set `element.checkerboard` to toggle it while viewing. Only the preview image
+gets the pattern. Customize the square size and colors with `--hy-image-preview-checker-size`,
+`--hy-image-preview-checker-light` and `--hy-image-preview-checker-dark`.
+
 Navigation resets transforms. Loading and failures have visible feedback; empty lists close the viewer.
 `open-change` carries `{ open, index }`; `preview-change` carries `{ index, item }`. Disconnect releases
 modality and image listeners. Common preview parts are `preview`, `toolbar`, `stage`, `preview-image`,
@@ -850,6 +932,8 @@ list.scrollToIndex(50_000, 'center');
 Use the `height` property (or `height` attribute) for the internal viewport. `visible-range-change` reports
 exclusive `endIndex` / `visibleEndIndex` values, and `item-click` reports the source item and absolute index.
 The scrollbar can be themed with inherited semantic tokens and `--hy-virtual-list-scrollbar-size`.
+Use `--hy-virtual-list-item-padding-inline` to inset each row without changing its height. The default is zero.
+The [mobile example](./examples/#mobile-virtual-list) uses 12px on each side.
 
 ## Breadcrumb
 
@@ -1060,7 +1144,7 @@ for lifecycle state. Focus returns to the launch control when the tour ends.
 
 Import `@haiyue/ui/divider` for semantic horizontal or vertical separators. Text can be supplied through the
 default slot or the `label` property. Choose `solid`, `dashed`, `dotted`, or `double` with `lineStyle`, and place
-text at `start`, `center`, or `end` with `textPlacement`. `thickness`, `color`, and `spacing` provide direct
+text at `start`, `center`, or `end` with `textPlacement`. Horizontal dividers also support `text-placement="left"` and `text-placement="right"` independently of reading direction. Without text the line spans the full separator. `thickness`, `color`, and `spacing` provide direct
 appearance controls, while the `divider`, `line`, `line-before`, `line-after`, `text`, and `fallback` shadow
 parts support product-specific styling. The internal separator exposes the correct `aria-orientation`.
 
@@ -1211,6 +1295,14 @@ Single-value mode uses `value`; interval mode exposes `lowerValue`, `upperValue`
 `--hy-range-handle-*`, `--hy-range-rail-*`, and `--hy-range-track-*` tokens for styling, or target the exported
 `rail`, `track`, `handle`, `handle-lower`, and `handle-upper` shadow parts. `value-input` reports live movement and
 `value-change` reports a committed pointer or keyboard change.
+
+Use `show-value` for persistent value bubbles or `show-value-on-drag` (`showValueOnDrag`) to show only the
+active handle's value from pointer press until release or cancellation. The drag-only option takes precedence
+when both are set. Keyboard users still get the current value through `aria-valuetext`.
+
+```html
+<hy-range value="40" show-value-on-drag aria-label="Volume"></hy-range>
+```
 
 ## Virtual keyboard
 
@@ -1867,8 +1959,10 @@ Escape restores the focused container. Disconnect closes the panel and releases 
   对单值事件中的 `date` 使用 UTC 字段读取相同的年月日时分。应用在需要同步到服务端时间轴时指定时区。
   月和年分别提交 `YYYY-MM` 和 `YYYY`，范围继续提交两个端点。
   ISO 周提交 `YYYY-Www`，季度提交 `YYYY-Qn`。选择周或季度时，日期边界与该周期有重叠即可，
-  `disabledDate` 收到周一或季度首日。非 DateTime 单值模式设置 `multiple` 后，
+  `disabledDate` 收到周一或季度首日。设置 `multiple` 后，
   通过 `multipleValues` 读写多选值，FormData 保存排序、去重后的 JSON 数组。范围仍通过 `values` 处理。
+  日期面板可点击年月选择年份，用双箭头或 `Shift + PageUp/PageDown` 切换年份。
+  `picker="datetime" range` 可选跨年时间段。`picker="datetime" multiple` 可添加多个精确到分钟的时间点，支持同日多选、逐项移除和 `need-confirm` 确认。两种模式同时开启时优先使用范围。
 - **Upload** 用 `list-type="picture|picture-card"` 显示缩略图。已有文件可提供 `url`、
   `thumbnailUrl`，本地图片直接用 File 预览。`file-preview` 可取消，`renderFile(file)`
   可自定义名称区域，同时保留内置进度、重试、移除和上传回调。自定义渲染失败时回退到文件名，
@@ -1900,7 +1994,7 @@ Escape restores the focused container. Disconnect closes the panel and releases 
 | `hy-transfer` | `@haiyue/ui/transfer` | 传入 `options` 与 `values`，支持两侧搜索、批量移动、禁用选项、`renderItem` 和 `filterMethod`。 |
 | `hy-calendar` | `@haiyue/ui/calendar` | 支持独立月视图、年视图、`header` 插槽、`viewDate`、`weekStart`、`disabledDate`、`renderCell` 和 `view-change`。选中值为本地 ISO 日期。 |
 | `hy-input-tag` | `@haiyue/ui/input-tag` | `values`、`maxCount`、`tokenSeparators`。支持 Enter、批量粘贴、退格和逐个移除。 |
-| `hy-input-otp` | `@haiyue/ui/input-otp` | `length`、`mask`、`alphanumeric`。保留前导零，支持系统验证码自动填充，用户输入完整后触发 `complete`。 |
+| `hy-input-otp` | `@haiyue/ui/input-otp` | `length`、`mask`、`alphanumeric`，用 `--hy-input-otp-digit-width` 调整输入格宽度。保留前导零，支持系统验证码自动填充，用户输入完整后触发 `complete`。 |
 
 读写控件支持 `name`、`required`、`disabled`、`readonly` 和原生表单重置。
 Transfer 和 InputTag 通过同名 FormData 条目提交多值，其余控件分别提交颜色、日期或验证码字符串。

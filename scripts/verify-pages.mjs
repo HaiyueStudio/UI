@@ -9,12 +9,14 @@ const examplePages = [
   'examples/index.html',
   'examples/mobile/index.html',
   'examples/mobile/workbench.html',
+  'examples/mobile/preview.html',
   'examples/checkbox/index.html',
   'examples/radio/index.html',
   'examples/split/index.html',
   'examples/tree/index.html',
   'examples/expandable/index.html',
   'examples/portable-ui/index.html',
+  'examples/prototype-editor/index.html',
 ];
 
 function resolveLocalReference(pagePath, reference) {

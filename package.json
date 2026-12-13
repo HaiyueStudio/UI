@@ -32,6 +32,7 @@
     "./wheel-picker": { "types": "./dist/wheel-picker.d.ts", "import": "./dist/wheel-picker.js" },
     "./index-bar": { "types": "./dist/index-bar.d.ts", "import": "./dist/index-bar.js" },
     "./bottom-panel": { "types": "./dist/bottom-panel.d.ts", "import": "./dist/bottom-panel.js" },
+    "./submit-bar": { "types": "./dist/submit-bar.d.ts", "import": "./dist/submit-bar.js" },
     "./alert": {
       "types": "./dist/alert.d.ts",
       "import": "./dist/alert.js"
@@ -395,6 +396,7 @@
     "build:pages": "npm run build && node scripts/build-pages.mjs",
     "check:pages": "npm run build:pages && node scripts/verify-pages.mjs",
     "examples": "npm run build && node scripts/serve-examples.mjs",
+    "examples:lan": "npm run build:pages && node scripts/serve-examples.mjs --lan",
     "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck:portable",
     "test": "npm run build && node --test \"test/**/*.test.mjs\"",
     "prepack": "npm run typecheck && npm test && npm run api:check",

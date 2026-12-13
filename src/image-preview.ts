@@ -1,5 +1,6 @@
 import { HYImageViewer, normalizePreviewItems } from './internal/image-viewer.js';
 import { finiteNumber } from './internal/numbers.js';
+import { upgradeProperties } from './internal/upgrade-properties.js';
 import type { HYImagePreviewItem, HYImagePreviewOpenDetail, HYImagePreviewChangeDetail } from './internal/image-viewer.js';
 export type { HYImagePreviewItem, HYImagePreviewOpenDetail, HYImagePreviewChangeDetail } from './internal/image-viewer.js';
 export class HYImagePreview extends HTMLElement {
@@ -11,7 +12,7 @@ export class HYImagePreview extends HTMLElement {
     super(); const root = this.attachShadow({ mode: 'open' });
     this._viewer = new HYImageViewer(this, root, detail => { this._reflecting = true; this.toggleAttribute('open', detail.open); this._reflecting = false; this.dispatchEvent(new CustomEvent<HYImagePreviewOpenDetail>('open-change', { detail, bubbles: true, composed: true })); }, detail => { this._reflecting = true; this.setAttribute('current', String(detail.index)); this._reflecting = false; this.dispatchEvent(new CustomEvent<HYImagePreviewChangeDetail>('preview-change', { detail, bubbles: true, composed: true })); });
   }
-  connectedCallback(): void { this._sync(); }
+  connectedCallback(): void { upgradeProperties(this, 'checkerboard'); this._sync(); }
   disconnectedCallback(): void { this._viewer.dispose(); }
   attributeChangedCallback(name: string, previous: string | null, next: string | null): void { if (this._reflecting || previous === next) return; if (name === 'images') { let value: unknown = []; try { value = JSON.parse(next ?? '[]'); } catch { /* Invalid lists are empty. */ } this._images = normalizePreviewItems(value); } this._sync(); }
   get images(): HYImagePreviewItem[] { return this._images.map(item => ({ ...item })); }
@@ -28,6 +29,8 @@ export class HYImagePreview extends HTMLElement {
   set loop(value: boolean) { this.setAttribute('loop', String(value)); }
   get wheelZoom(): boolean { return this.getAttribute('wheel-zoom') !== 'false'; }
   set wheelZoom(value: boolean) { this.setAttribute('wheel-zoom', String(value)); }
+  get checkerboard(): boolean { return this.hasAttribute('checkerboard') && this.getAttribute('checkerboard') !== 'false'; }
+  set checkerboard(value: boolean) { if (value) this.setAttribute('checkerboard', ''); else this.removeAttribute('checkerboard'); }
   get closeOnMask(): boolean { return this.getAttribute('close-on-mask') !== 'false'; }
   set closeOnMask(value: boolean) { this.setAttribute('close-on-mask', String(value)); }
   get toolbarPosition(): 'top' | 'bottom' { return this.getAttribute('toolbar-position') === 'bottom' ? 'bottom' : 'top'; }

@@ -1,5 +1,6 @@
 import type { HYIconName as HYPortableIconName } from './core/types.js';
 import { upgradeProperties } from './internal/upgrade-properties.js';
+import { previewPaths } from './internal/preview-icons.js';
 import { HY_ICONS } from './portable/icons.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
@@ -11,13 +12,12 @@ const sharedNames = {
 
 // Outline drawings share a 24-unit grid with the portable glyphs.
 const paths = {
+  ...previewPaths,
   'arrow-down': 'M12 4v16m-6-6 6 6 6-6',
   'arrow-left': 'M20 12H4m6-6-6 6 6 6',
   'arrow-right': 'M4 12h16m-6-6 6 6-6 6',
   'arrow-up': 'M12 20V4m-6 6 6-6 6 6',
   'arrow-up-right': 'M6 18 18 6M8 6h10v10',
-  'chevron-left': 'm15 5-7 7 7 7',
-  'chevron-right': 'm9 5 7 7-7 7',
   'chevron-up': 'm6 15 6-6 6 6',
   'chevrons-left': 'm12 7-5 5 5 5m6-10-5 5 5 5',
   'chevrons-right': 'm6 7 5 5-5 5m6-10 5 5-5 5',
@@ -51,8 +51,6 @@ const paths = {
   'eye-off': 'm4 4 16 16M6.5 7.5A15 15 0 0 0 2.5 12c2.8 4 6 6.2 9.5 6.2 1.7 0 3.4-.5 5-1.5M9.5 6.2c4.5-1.4 8.7.7 12 5.8-.8 1.2-1.5 2-2.3 2.8',
   lock: 'M7 10V8a5 5 0 0 1 10 0v2M5 10h14v10H5zM12 14v2',
   unlock: 'M7 10V8a5 5 0 0 1 9.4-2.4M5 10h14v10H5zM12 14v2',
-  'zoom-in': 'M16.5 10a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15 15l5 5M7 10h6m-3-3v6',
-  'zoom-out': 'M16.5 10a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15 15l5 5M7 10h6',
   'more-horizontal': 'M5 12h.01M12 12h.01M19 12h.01',
   'more-vertical': 'M12 5h.01M12 12h.01M12 19h.01',
   'log-out': 'M10 4H5v16h5m-1-8h11m-4-4 4 4-4 4',
@@ -97,6 +95,10 @@ const paths = {
   'shopping-cart': 'M3 4h3l2 11h10l2-8H7m2 12h.01m8 0h.01',
   camera: 'M4 7h4l2-3h4l2 3h4v13H4zM15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   monitor: 'M3 4h18v13H3zM12 17v3m-4 0h8',
+  gamepad: 'M7 6h10a4 4 0 0 1 3.9 3.2l1.1 5.6a2.8 2.8 0 0 1-4.7 2.6L14 14h-4l-3.3 3.4A2.8 2.8 0 0 1 2 14.8l1.1-5.6A4 4 0 0 1 7 6Zm.8 2.8v4m-2-2h4m5.3.9h.01m2.6-2.2h.01',
+  apple: 'M19.6 13.6c-2.5-1.1-3-4.3-.9-6.1-1-1-2.3-1.5-3.7-1.4-1.4.1-2.3.9-3.2.9-.9 0-2-.9-3.5-.9C5.8 6.1 4 8 4 11c0 3.6 2.6 8.9 5 8.9 1 0 1.6-.7 2.9-.7s1.9.7 3 .7c1.9 0 3.6-3.2 4.7-6.3ZM12.2 5.2c.3-1.7 1.6-3 3.4-3.2-.2 1.8-1.6 3.2-3.4 3.2Z',
+  android: 'M3 17a9 9 0 0 1 18 0H3Zm3.1-6.8L4.7 7.6m13.2 2.6 1.4-2.6M8.6 13.5h.01m6.8 0h.01',
+  wifi: 'M3 9a14 14 0 0 1 18 0m-15 3.2a9.4 9.4 0 0 1 12 0m-9 3.1a4.7 4.7 0 0 1 6 0M12 19h.01',
   volume: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10',
   code: 'm8 7-5 5 5 5m8-10 5 5-5 5m-2-13-4 16',
   'panel-left': 'M4 5h16v14H4zM10 5v14',

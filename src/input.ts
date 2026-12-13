@@ -1,4 +1,5 @@
 import { HYFormControl } from './internal/form-control.js';
+import { upgradeProperties } from './internal/upgrade-properties.js';
 
 export type HYInputType = 'text' | 'number' | 'color' | 'search' | 'password' | 'textarea';
 export type HYInputSearchSource = 'enter' | 'button' | 'api';
@@ -37,7 +38,7 @@ export class HYInput extends HTMLElement {
     return [
       'type', 'value', 'min', 'max', 'step', 'placeholder', 'disabled', 'readonly',
       'required', 'name', 'autocomplete', 'aria-label', 'title', 'prefix', 'suffix', 'minlength', 'maxlength', 'pattern',
-      'search-label', 'allow-clear', 'show-count', 'rows', 'autosize', 'max-rows',
+      'search-label', 'search-shape', 'allow-clear', 'show-count', 'rows', 'autosize', 'max-rows',
     ];
   }
 
@@ -120,6 +121,30 @@ export class HYInput extends HTMLElement {
       .search-button:hover:not(:disabled) { background: var(--hy-input-search-hover-bg, color-mix(in srgb, var(--hy-accent-color, #79a8ff) 20%, transparent)); }
       .search-button:focus-visible { outline: 2px solid var(--hy-focus-border-color, #3d6fa8); outline-offset: -3px; }
       .search-button:disabled { cursor: default; }
+      :host([type="search"]:is([search-shape="round"], [search-shape="square"])) {
+        box-sizing: border-box;
+        padding: var(--hy-input-search-padding, var(--hy-space-5, 10px) var(--hy-space-6, 12px));
+        background: var(--hy-input-search-bar-bg, var(--hy-surface-elevated-color, #181a40));
+      }
+      .search-bar {
+        height: var(--hy-input-height, var(--hy-mobile-target-size, 44px));
+        border-color: transparent;
+        background: var(--hy-input-search-field-bg, var(--hy-canvas-color, #080b21));
+        color: var(--hy-input-search-text-color, var(--hy-text-color, #d8e2f2));
+      }
+      :host([search-shape="round"]) .search-bar { border-radius: var(--hy-radius-full, 999px); }
+      .search-bar .search-button {
+        width: var(--hy-input-search-button-width, var(--hy-mobile-target-size, 44px));
+        flex-basis: var(--hy-input-search-button-width, var(--hy-mobile-target-size, 44px));
+        background: transparent;
+        border: 0;
+        border-radius: inherit;
+        color: var(--hy-input-search-color, var(--hy-secondary-text-color, #a9add4));
+      }
+      .search-bar .prefix[hidden] + input { padding-inline-start: 0; }
+      .search-bar input { appearance: none; font-size: max(16px, var(--hy-font-size-md, 14px)); }
+      .search-bar input::placeholder { color: currentColor; opacity: .6; }
+      .search-bar .clear { min-width: var(--hy-mobile-target-size, 44px); height: 100%; margin: 0; font-size: 20px; }
       @media (prefers-reduced-motion: reduce) { .control { transition: none; } }
     `;
 
@@ -149,6 +174,7 @@ export class HYInput extends HTMLElement {
   }
 
   connectedCallback(): void {
+    upgradeProperties(this, 'searchShape');
     this._input.addEventListener('input', this._onInput);
     this._input.addEventListener('change', this._onChange);
     this._input.addEventListener('keydown', this._onKeydown);
@@ -216,6 +242,13 @@ export class HYInput extends HTMLElement {
   get searchLabel(): string { return this.getAttribute('search-label')?.trim() || 'Search'; }
   set searchLabel(value: string) { this._setOptionalAttribute('search-label', value); }
 
+  /** A mobile search bar with a leading action, or the default trailing action when unset. */
+  get searchShape(): 'round' | 'square' | '' {
+    const shape = this.getAttribute('search-shape');
+    return shape === 'round' || shape === 'square' ? shape : '';
+  }
+  set searchShape(value: 'round' | 'square' | '') { this._setOptionalAttribute('search-shape', value); }
+
   get disabled(): boolean { return this.hasAttribute('disabled'); }
   set disabled(value: boolean) { this.toggleAttribute('disabled', value); }
 
@@ -263,6 +296,17 @@ export class HYInput extends HTMLElement {
     if (editor.disabled !== disabled) editor.disabled = disabled;
     if (editor.readOnly !== this.readOnly) editor.readOnly = this.readOnly;
     if (editor.required !== this.hasAttribute('required')) editor.required = this.hasAttribute('required');
+    const leading = type === 'search' && Boolean(this.searchShape);
+    if (leading !== this._control.classList.contains('search-bar')) {
+      this._control.classList.toggle('search-bar', leading);
+      if (leading) {
+        this._searchButton.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg>';
+        this._control.prepend(this._searchButton);
+      } else {
+        this._searchButton.textContent = '⌕';
+        this._control.append(this._searchButton);
+      }
+    }
     this._searchButton.hidden = type !== 'search';
     this._searchButton.disabled = disabled;
     this._searchButton.setAttribute('aria-label', this.searchLabel);

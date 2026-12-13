@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+
+const deviceIcons = ['gamepad', 'apple', 'android', 'wifi'];
 import { mount } from './comparison-audit-fixture.mjs';
 
 test('Icon registers explicitly and renders every published SVG name', async ({ page }) => {
@@ -29,7 +31,9 @@ test('Icon registers explicitly and renders every published SVG name', async ({ 
   expect(result).toMatchObject({ explicit: true, isolated: true, registered: true, catalog: true, blank: [] });
   expect(result.names).toEqual([...new Set(result.names)].sort());
   expect(result.names.length).toBeGreaterThanOrEqual(80);
-  expect(result.names).toEqual(expect.arrayContaining(['arrow-left', 'search', 'plus', 'success', 'folder', 'chart-bar', 'fullscreen', 'fullscreen-exit']));
+  expect(result.names).toEqual(expect.arrayContaining([
+    'arrow-left', 'search', 'plus', 'success', 'folder', 'chart-bar', 'fullscreen', 'fullscreen-exit', ...deviceIcons,
+  ]));
 });
 
 test('Icon styles and labels a glyph and switches between slotted and built-in SVGs', async ({ page }) => {
@@ -108,6 +112,12 @@ test('gallery displays searchable icons and an icon slotted into a Button', asyn
   await query.fill('chevron');
   await expect(demo.locator('#icon-catalog li')).toHaveCount(7);
   await expect(demo.locator('#icon-count')).toHaveText('7 个图标');
+  for (const name of deviceIcons) {
+    await query.fill(name.toUpperCase());
+    const entries = demo.locator('#icon-catalog li');
+    await expect(entries).toHaveText([name]);
+    await expect(entries.locator('hy-icon svg')).toBeVisible();
+  }
   await query.fill('nomatch');
   await expect(demo.locator('#icon-count')).toHaveText('没有匹配的图标');
 });

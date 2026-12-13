@@ -1,4 +1,5 @@
 import { HYImageViewer } from './internal/image-viewer.js';
+import { upgradeProperties } from './internal/upgrade-properties.js';
 import type { HYImagePreviewOpenDetail } from './internal/image-viewer.js';
 export type HYImageStatus = 'empty' | 'loading' | 'loaded' | 'error';
 export interface HYImageLoadDetail { src: string; naturalWidth: number; naturalHeight: number; }
@@ -35,7 +36,7 @@ export class HYImage extends HTMLElement {
     this._viewer = new HYImageViewer(this, root, detail => this.dispatchEvent(new CustomEvent<HYImagePreviewOpenDetail>('preview-open-change', { detail, bubbles: true, composed: true })), () => {});
     this._preview.addEventListener('click', () => this.showPreview());
   }
-  connectedCallback(): void { this._sourceKey = ''; this._sync(); }
+  connectedCallback(): void { upgradeProperties(this, 'checkerboard'); this._sourceKey = ''; this._sync(); }
   disconnectedCallback(): void { this._loadListeners?.abort(); this._loadListeners = null; this._viewer.dispose(); }
   attributeChangedCallback(): void { this._sync(); }
   get src(): string { return this.getAttribute('src') ?? ''; }
@@ -46,6 +47,8 @@ export class HYImage extends HTMLElement {
   set fallback(value: string) { this.setAttribute('fallback', value); }
   get preview(): boolean { return this.getAttribute('preview') !== 'false'; }
   set preview(value: boolean) { this.setAttribute('preview', String(value)); }
+  get checkerboard(): boolean { return this.hasAttribute('checkerboard') && this.getAttribute('checkerboard') !== 'false'; }
+  set checkerboard(value: boolean) { if (value) this.setAttribute('checkerboard', ''); else this.removeAttribute('checkerboard'); }
   get previewSrc(): string { return this.getAttribute('preview-src') || (this._usedFallback ? this.fallback : this._image?.currentSrc || this.src); }
   set previewSrc(value: string) { this.setAttribute('preview-src', value); }
   get width(): string { return this.getAttribute('width') ?? ''; }

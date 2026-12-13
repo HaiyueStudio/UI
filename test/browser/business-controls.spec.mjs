@@ -49,6 +49,46 @@ test('standalone business controls submit native form values and reset', async (
   await expect(page.locator('hy-input-tag [part="tag"]')).toHaveCount(0);
 });
 
+test('OTP example configures the mask, length and digit width', async ({ page }) => {
+  await page.goto('/examples/#input-otp');
+  const demo = page.locator('#input-otp');
+  const otp = demo.locator('hy-input-otp');
+  const input = otp.locator('[part="input"]');
+  const digits = otp.locator('[part="digit"]');
+  await expect(digits).toHaveText(Array(6).fill('•'));
+  await expect(input).toHaveAttribute('type', 'password');
+  const defaultWidth = (await digits.first().boundingBox()).width;
+  expect(defaultWidth).toBeGreaterThanOrEqual(36);
+
+  const mask = demo.getByRole('switch', { name: '掩码（圆点）' });
+  await mask.press('Space');
+  await expect(input).toHaveAttribute('type', 'text');
+  await expect(input).toHaveValue('012345');
+  await expect(digits).toHaveText(['0', '1', '2', '3', '4', '5']);
+
+  await demo.getByLabel('验证码位数').selectOption('8');
+  await expect(digits).toHaveCount(8);
+  await demo.getByLabel('输入格宽度').selectOption('52px');
+  await expect(digits.first()).toHaveCSS('width', '52px');
+  await demo.getByRole('switch', { name: '允许输入字母' }).press('Space');
+  await input.fill('01A2B345');
+  await expect(digits).toHaveText(['0', '1', 'A', '2', 'B', '3', '4', '5']);
+  await mask.press('Space');
+  await expect(digits).toHaveText(Array(8).fill('•'));
+  await expect(input).toHaveValue('01A2B345');
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  const layout = await otp.evaluate(element => {
+    const { left, right } = element.getBoundingClientRect();
+    const boxes = [...element.shadowRoot.querySelectorAll('[part="digit"]')].map(digit => digit.getBoundingClientRect());
+    return {
+      wrapped: boxes[0].top < boxes.at(-1).top,
+      contained: boxes.every(box => box.left >= left - 1 && box.right <= right + 1),
+    };
+  });
+  expect(layout).toEqual({ wrapped: true, contained: true });
+});
+
 test('table confirms draft filters, keeps tree ancestors, and spans only available body cells', async ({ page }) => {
   await setup(page, '<hy-table tree virtual pagination="false"></hy-table>');
   const table = page.locator('hy-table');

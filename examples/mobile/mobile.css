@@ -10,7 +10,7 @@
 }
 :root[data-hy-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--canvas); color: var(--ink); font: 14px/1.55 var(--hy-font-family, system-ui, sans-serif); }
+body { margin: 0; overflow: hidden; background: var(--canvas); color: var(--ink); font: 14px/1.55 var(--hy-font-family, system-ui, sans-serif); }
 [hidden] { display: none !important; }
 button, input { font: inherit; }
 button { color: inherit; }
@@ -20,7 +20,7 @@ hy-icon { font-size: 19px; }
   display: grid;
   place-items: center;
   inline-size: var(--hy-mobile-target-size, 44px);
-  block-size: var(--hy-mobile-target-size, 44px);
+  block-size: var(--hy-nav-bar-height, var(--hy-mobile-target-size, 40px));
   border: 0;
   border-radius: var(--hy-radius-md, 6px);
   background: transparent;
@@ -28,6 +28,7 @@ hy-icon { font-size: 19px; }
 }
 .icon-action:hover { background: var(--hy-hover-bg-color, #edf0fa); }
 .workbench-main { max-inline-size: none; margin: 0; padding: 0; }
+.workbench-main > :is(hy-action-sheet, hy-bottom-panel, hy-toast, hy-modal) { position: absolute; }
 .preview { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; block-size: 100vh; block-size: 100dvh; overflow: hidden; background: var(--surface); }
 .preview-content { min-inline-size: 0; overflow: auto; background: var(--canvas); padding: 14px 12px; }
 .preview-content > section { max-inline-size: 740px; margin-inline: auto; }
@@ -35,7 +36,8 @@ hy-icon { font-size: 19px; }
 .section-title { display: flex; min-block-size: 40px; justify-content: space-between; gap: 8px; align-items: center; }
 .section-title :is(span, output), .demo-status { color: var(--muted); font-size: 12px; }
 .demo-status { display: block; margin-block: 8px; }
-hy-notice-bar { --hy-notice-bar-bg-color: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.component-samples .shared-demo:has(> :is(hy-notice-bar, hy-swipe-cell)) { padding: 0; background: transparent; border: 0; }
+.restore-row { min-block-size: 44px; color: var(--accent); background: var(--surface); border: 0; border-radius: 6px; }
 hy-pull-refresh { --hy-pull-refresh-max-height: 186px; }
 .rows, hy-pull-refresh { overflow: hidden; border: 1px solid var(--line); border-radius: var(--hy-radius-lg, 8px); }
 .row-action { min-inline-size: 58px; padding-inline: 10px; border: 0; background: var(--hy-accent-strong-color, #554cc6); color: var(--hy-selected-text-color, #fff); cursor: pointer; }
@@ -48,13 +50,169 @@ hy-pull-refresh { --hy-pull-refresh-max-height: 186px; }
 #directory h3 { margin: 0; padding: 5px 14px; font-size: 13px; color: var(--muted); background: var(--canvas); }
 .booking-action { display: block; width: 100%; min-block-size: 44px; margin-block-start: 12px; border: 0; border-radius: var(--hy-radius-lg, 8px); color: var(--hy-selected-text-color, #fff); background: var(--hy-accent-strong-color, #554cc6); cursor: pointer; }
 .shared-grid { display: grid; gap: 12px; align-items: start; }
-.shared-demo { min-inline-size: 0; display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.shared-demo :is(hy-input, hy-select, hy-date-picker, hy-range, hy-progress) { width: 100%; --hy-control-height-md: 44px; }
+.shared-demo {
+  --hy-default-control-height: var(--hy-mobile-target-size, 44px);
+  --hy-input-search-button-width: var(--hy-mobile-target-size, 44px);
+  --hy-input-font: max(16px, var(--hy-font-size-md, 14px)) var(--hy-font-family, system-ui, sans-serif);
+  min-inline-size: 0;
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--hy-radius-lg, 8px);
+  background: var(--surface);
+  scroll-margin-block-start: 14px;
+}
+.shared-demo :is(hy-input, hy-select, hy-date-picker, hy-range, hy-progress) { width: 100%; }
+.component-samples .shared-demo:has(> hy-range) { padding: 40px 18px 16px; }
+.shared-demo hy-input::part(clear-button) {
+  min-inline-size: var(--hy-mobile-target-size, 44px);
+  min-block-size: var(--hy-mobile-target-size, 44px);
+  margin-inline: 0;
+}
+.shared-demo hy-input-number::part(input), .shared-demo hy-input-otp::part(input) {
+  font-size: max(16px, var(--hy-font-size-md, 14px));
+}
+.shared-demo hy-input-otp { --hy-input-otp-digit-width: clamp(36px, 12vw, var(--hy-mobile-target-size, 44px)); }
+.shared-demo hy-input-number::part(increase), .shared-demo hy-input-number::part(decrease) {
+  min-inline-size: var(--hy-mobile-target-size, 44px);
+}
+.shared-demo hy-segmented::part(item), .shared-demo hy-switch::part(label) { min-block-size: var(--hy-mobile-target-size, 44px); }
+.shared-demo hy-scrollbar::part(retry) { min-block-size: var(--hy-mobile-target-size, 44px); }
+.shared-demo [role="status"] { margin: 0; }
 .shared-label { display: grid; gap: 4px; }
 .shared-field { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.shared-field hy-button { --hy-button-height: 44px; }
 .shared-demo fieldset { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; border: 1px solid var(--line); border-radius: 6px; }
+[data-demo-close] { cursor: pointer; }
+hy-action-sheet:not([hide-cancel][closable="false"]) > [data-demo-close],
+:is(hy-bottom-panel, hy-modal):not([closable="false"]) > [data-demo-close] { display: none; }
+hy-tab-bar::part(item) { font-size: var(--hy-font-size-sm, 12px); }
 @media (min-width: 700px) {
   .shared-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #shared-form { grid-row: span 2; }
 }
+
+.component-samples { block-size: 100dvh; padding: 20px 12px; }
+.phone-samples {
+  padding: calc(20px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+    calc(20px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+}
+.component-samples > section + section { margin-block-start: 24px; }
+.component-samples h2 { margin: 0 4px 8px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.component-samples .shared-demo { grid-template-columns: minmax(0, 1fr); }
+.component-samples .shared-demo > * { min-inline-size: 0; max-inline-size: 100%; }
+.component-samples hy-virtual-list { --hy-virtual-list-item-padding-inline: 12px; }
+.component-samples .shared-demo:has(> hy-layout) {
+  display: block;
+  max-block-size: 312px;
+  overflow: auto;
+  padding: 0;
+}
+.component-samples hy-layout [slot="header"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 46px;
+  padding-inline: 14px;
+  border-block-end: 1px solid var(--line);
+  background: var(--surface);
+  font-weight: 600;
+}
+.component-samples hy-layout hy-icon { color: var(--accent); flex: none; }
+.component-samples hy-layout::part(aside) { background: var(--canvas); }
+.component-samples hy-layout nav { display: grid; padding: 6px; gap: 4px; position: sticky; inset-block-start: 0; }
+.component-samples hy-layout[sticky-header] nav { inset-block-start: 46px; }
+.component-samples hy-layout button {
+  min-block-size: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+.component-samples hy-layout button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--ink);
+  font-weight: 600;
+}
+.component-samples hy-layout ul { margin: 0; padding: 0 12px; list-style: none; }
+.component-samples hy-layout li:not([hidden]) { display: flex; gap: 10px; align-items: center; min-block-size: 56px; }
+.component-samples hy-layout li:not([hidden]) ~ li:not([hidden]) { border-block-start: 1px solid var(--line); }
+.component-samples hy-layout small { display: block; color: var(--muted); font-size: 12px; }
+.component-samples hy-layout::part(footer) { position: sticky; inset-block-end: 0; background: var(--surface); }
+.component-samples hy-layout [slot="footer"] {
+  padding: 8px 14px;
+  border-block-start: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.component-samples hy-layout[data-hide-footer] [slot="footer"] { display: none; }
+@media (max-width: 540px) {
+  .component-samples hy-layout:not([responsive="false"]) nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.component-samples .shared-demo:has(> :is(hy-nav-bar, hy-tab-bar)) { padding: 0; overflow: hidden; gap: 0; }
+.component-samples .shared-demo > :is(hy-nav-bar, hy-tab-bar) { background: var(--surface); }
+.component-samples hy-nav-bar > button { border: 0; padding-inline: 8px; background: transparent; color: var(--accent); cursor: pointer; }
+.component-samples .shared-demo:has(> hy-nav-bar) output { text-align: center; color: var(--muted); }
+.component-samples .booking-action { margin: 0; }
+.component-samples output:empty { display: none; }
+.component-samples .shared-demo:has(> hy-input[search-shape]) { padding: 0; overflow: hidden; gap: 0; }
+.component-samples hy-input[search-shape] + output { padding: 0 12px 10px; color: var(--muted); overflow-wrap: anywhere; }
+.component-samples :is(hy-action-sheet, hy-modal, hy-dialog, hy-drawer, hy-bottom-panel, hy-toast, hy-notification, hy-image-preview, hy-tour) { position: absolute; }
+.component-samples :is(hy-avatar, hy-icon, hy-badge, hy-tag, hy-qr-code, hy-image, hy-float-button, hy-backtop, hy-button-group) { justify-self: start; }
+.component-samples :is(.block, hy-dropzone, hy-selection-box button, .shared-demo > input) {
+  display: grid; min-block-size: 48px; padding: 10px; place-items: center; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--canvas); color: var(--ink);
+}
+.component-samples button { cursor: pointer; }
+.component-samples .scroll-sample { block-size: 144px; overflow: auto; }
+.component-samples .scroll-sample > .block { min-block-size: 84px; }
+.component-samples hy-carousel { --hy-carousel-height: 160px; }
+.component-samples hy-carousel .block { height: 100%; font-size: 20px; }
+.component-samples .shared-demo:has(> :is(hy-draggable, hy-resizable)), .mouse-area {
+  position: relative; block-size: 206px; overflow: hidden;
+}
+.component-samples .mouse-area { transform: translateZ(0); background: var(--surface); cursor: crosshair; }
+.component-samples :is(hy-expandable, hy-splitter, hy-split, hy-selection-box, hy-listy, hy-tree) { height: 176px; --hy-listy-height: 176px; }
+.component-samples :is(hy-expandable, hy-splitter, hy-split, hy-resizable) > .block { height: 100%; }
+.component-samples hy-selection-box { display: flex; align-items: center; justify-content: space-around; }
+.component-samples hy-selection-box button[aria-pressed=true] { background: var(--accent); color: white; }
+.component-samples hy-watermark .block { min-block-size: 164px; }
+.component-samples hy-watermark { display: block; }
+.component-samples hy-image { background: var(--canvas); }
+.component-samples hy-index-bar h3 { padding-inline: 10px; font-size: 13px; }
+.component-samples[data-demo="icon"] {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); align-content: start; gap: 8px;
+}
+.component-samples[data-demo="icon"] > section { margin: 0; min-inline-size: 0; max-inline-size: none; }
+.component-samples[data-demo="icon"] > section:first-child { grid-column: 1 / -1; margin-bottom: 8px; }
+.component-samples[data-demo="icon"] .shared-demo > hy-icon { justify-self: center; }
+.component-samples[data-demo="icon"] > section + section {
+  position: relative; display: flex; flex-direction: column-reverse; justify-content: start;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+}
+.component-samples[data-demo="icon"] section + section .shared-demo { padding: 14px 0 8px; background: none; border: none; }
+.component-samples[data-demo="icon"] section + section h2 { font: 11px/1.3 var(--hy-font-family, system-ui); text-align: center; }
+.component-samples[data-demo="icon"] h2 button { border: 0; background: none; padding: 0; overflow-wrap: anywhere; }
+.component-samples[data-demo="icon"] h2 button::after { content: ""; position: absolute; inset: 0; }
+.component-samples[data-demo="icon"] section + section:is(:hover, :focus-within) { border-color: var(--accent); color: var(--accent); }
+.component-samples :is(hy-date-picker, hy-date-picker-panel) {
+  --hy-date-picker-period-height: 44px;
+  --hy-date-picker-panel-width: min(340px, calc(100vw - 50px));
+  --hy-control-height-sm: 36px;
+}
+.component-samples hy-date-picker-panel { justify-self: center; width: min(340px, 100%); }
+.component-samples :is(hy-date-picker, hy-date-picker-panel) + output {
+  color: var(--muted); font-size: 12px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
+
+.keyboard-target {
+  width: 100%; min-height: 44px; padding-inline: 12px; border: 1px solid var(--line); border-radius: 8px;
+  color: var(--ink); background: var(--surface); font: inherit;
+}
+.refresh-sample { display: inline-flex; align-items: center; gap: 8px; }
+.refresh-sample::before {
+  content: ""; inline-size: 12px; block-size: 12px; border-radius: 50%; border: 2px solid currentColor;
+  border-inline-start-color: transparent; animation: refresh-spin .7s linear infinite;
+}
+@keyframes refresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .refresh-sample::before { animation: none; } }

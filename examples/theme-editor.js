@@ -43,6 +43,54 @@ function isValid(field, value) {
   return (!field.unit || /^\d+(?:\.\d+)?px$/.test(value)) && Number.isFinite(numeric) && numeric >= field.min && numeric <= field.max;
 }
 
+export function validThemeOverrides(values) {
+  const overrides = {};
+  for (const field of catalog) {
+    const value = values?.[field.token];
+    if (isValid(field, value)) overrides[field.token] = value.trim();
+  }
+  return overrides;
+}
+
+function readSavedTheme() {
+  let skin = 'dark';
+  const overrides = {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (['light', 'dark', 'custom'].includes(saved?.skin)) skin = saved.skin;
+    Object.assign(overrides, validThemeOverrides(saved?.overrides));
+  } catch { /* Storage may be unavailable or contain an older, invalid value. */ }
+  return { skin, overrides };
+}
+
+function readTerracottaDefaults() {
+  // Read the actual theme files and the documented terracotta overrides, without duplicating their defaults.
+  const probe = document.createElement('div');
+  probe.hidden = true;
+  probe.dataset.hyTheme = 'light';
+  probe.dataset.designSkin = 'terracotta';
+  document.body.append(probe);
+  const computed = getComputedStyle(probe);
+  const defaults = Object.fromEntries(catalog.map(field => [field.token, computed.getPropertyValue(field.token).trim()]));
+  probe.remove();
+  return defaults;
+}
+
+function setPageTheme(root, skin, customCanvas) {
+  root.dataset.hyTheme = skin === 'custom' ? 'light' : skin;
+  root.dataset.gallerySkin = skin;
+  document.querySelector('meta[name="theme-color"]').content = skin === 'custom' ? customCanvas
+    : skin === 'light' ? '#edf8ff' : '#080b21';
+}
+
+export function applySavedGalleryTheme() {
+  const root = document.documentElement;
+  const { skin, overrides } = readSavedTheme();
+  const tokens = skin === 'custom' ? { ...readTerracottaDefaults(), ...overrides } : {};
+  setPageTheme(root, skin, tokens['--hy-canvas-color']);
+  for (const [token, value] of Object.entries(tokens)) root.style.setProperty(token, value);
+}
+
 export function initializeGalleryThemes() {
   const byId = id => document.getElementById(id);
   const root = document.documentElement;
@@ -60,26 +108,8 @@ export function initializeGalleryThemes() {
   const fields = byId('theme-editor-fields');
   const status = byId('theme-editor-status');
 
-  // Read the actual theme files and the documented terracotta overrides, without duplicating their defaults.
-  const probe = document.createElement('div');
-  probe.hidden = true;
-  probe.dataset.hyTheme = 'light';
-  probe.dataset.designSkin = 'terracotta';
-  document.body.append(probe);
-  const computed = getComputedStyle(probe);
-  const defaults = Object.fromEntries(catalog.map(field => [field.token, computed.getPropertyValue(field.token).trim()]));
-  probe.remove();
-
-  let skin = 'dark';
-  let overrides = {};
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (['light', 'dark', 'custom'].includes(saved?.skin)) skin = saved.skin;
-    for (const field of catalog) {
-      const value = saved?.overrides?.[field.token];
-      if (isValid(field, value)) overrides[field.token] = value.trim();
-    }
-  } catch { /* Storage may be unavailable or contain an older, invalid value. */ }
+  const defaults = readTerracottaDefaults();
+  let { skin, overrides } = readSavedTheme();
 
   const customStyle = document.createElement('style');
   customStyle.id = 'custom-theme-css';
@@ -99,11 +129,7 @@ export function initializeGalleryThemes() {
   }
   function setTheme(next) {
     skin = next;
-    root.dataset.hyTheme = skin === 'custom' ? 'light' : skin;
-    root.dataset.gallerySkin = skin;
-    document.querySelector('meta[name="theme-color"]').content = skin === 'custom'
-      ? overrides['--hy-canvas-color'] ?? defaults['--hy-canvas-color']
-      : skin === 'light' ? '#edf8ff' : '#080b21';
+    setPageTheme(root, skin, overrides['--hy-canvas-color'] ?? defaults['--hy-canvas-color']);
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.theme === skin));
     root.dispatchEvent(new Event('gallery-theme-change'));
   }
@@ -232,6 +258,7 @@ export function initializeGalleryThemes() {
   byId('theme-apply').addEventListener('click', () => { setTheme('custom'); persist(); settings.close(); });
   return {
     chooseSkin,
-    previewTheme: () => ({ theme: root.dataset.hyTheme, tokens: skin === 'custom' ? { ...defaults, ...overrides } : {} }),
+    previewTheme: () => ({ theme: root.dataset.hyTheme, tokens: skin === 'custom' ? { ...defaults, ...overrides } : {},
+      skin, overrides: skin === 'custom' ? { ...overrides } : {} }),
   };
 }

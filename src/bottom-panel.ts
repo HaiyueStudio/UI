@@ -1,6 +1,6 @@
 import { HYModal } from './internal/modal.js';
-import { HYPointerDrag } from './internal/pointer-drag.js';
-import { finiteNumber } from './internal/numbers.js';
+import { dragTargetAllowed, HY_DRAG_CANCEL, HYPointerDrag } from './internal/pointer-drag.js';
+import { boundedMilliseconds, finiteNumber } from './internal/numbers.js';
 import { hyText, watchLocale } from './internal/locale.js';
 import { upgradeProperties } from './internal/upgrade-properties.js';
 
@@ -12,37 +12,49 @@ export interface HYBottomPanelSnapDetail {
 }
 
 const defaultPoints = [240, 440, 640];
+const resizeAttributes = ['snap-index', 'resize-disabled', 'min-height', 'initial-height', 'height', 'max-height', 'drag-to-close', 'close-threshold', 'drag-header', 'magnetic', 'content-draggable'];
+type Resize = { move(y: number): void; end(y: number, cancelled: boolean): void };
 
 /** Modal bottom panel with a dedicated resize handle and independently scrolling content. */
 export class HYBottomPanel extends HYModal {
   private readonly _surface: HTMLDialogElement;
+  private readonly _body: HTMLElement;
+  private _touch: { origin: Touch; resize?: Resize } | undefined;
+  private _freeHeight: number | undefined;
+  private _dragHeight: number | undefined;
   private readonly _handle = document.createElement('div');
   private readonly _resizeDrag = new HYPointerDrag();
   private _points = [...defaultPoints];
+  private _activeInitialHeight = 0;
   private _listeners: AbortController | undefined;
   private _stopResizeLocale: (() => void) | undefined;
 
   static override get observedAttributes(): string[] {
-    return [...super.observedAttributes, 'snap-index', 'resize-label', 'resize-disabled'];
+    return [...new Set([...super.observedAttributes, ...resizeAttributes, 'resize-label'])];
   }
 
   constructor() {
     super();
     const root = this.shadowRoot!;
     this._surface = root.querySelector('dialog')!;
+    this._body = root.querySelector('[part="body"]')!;
     const style = document.createElement('style');
     style.textContent = `
-      :host dialog, :host([centered="false"]) dialog { inset: auto 0 0; margin: 0 auto; width: min(100%, var(--_hy-modal-width, var(--hy-bottom-panel-max-width, 560px))); max-width: 100%; height: var(--_hy-bottom-panel-height); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); border-radius: var(--hy-bottom-panel-radius, var(--hy-radius-xl, 12px)) var(--hy-bottom-panel-radius, var(--hy-radius-xl, 12px)) 0 0; transition: height var(--hy-bottom-panel-duration, 180ms) ease; }
+      :host dialog, :host([centered="false"]) dialog { inset: auto 0 0; margin: 0 auto; width: min(100%, var(--_hy-modal-width, var(--hy-bottom-panel-max-width, 560px))); max-width: 100%; height: var(--_hy-bottom-panel-height); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); border-radius: var(--hy-bottom-panel-radius, var(--hy-radius-xl, 12px)) var(--hy-bottom-panel-radius, var(--hy-radius-xl, 12px)) 0 0; transform: translateY(var(--_hy-bottom-panel-offset, 0px)); transition: height var(--hy-bottom-panel-duration, 180ms) ease, transform var(--hy-bottom-panel-duration, 180ms) ease; }
       :host dialog[open] { animation: hy-bottom-panel-enter var(--hy-bottom-panel-duration, 180ms) ease-out; }
-      :host dialog[data-resizing] { transition: none; }
+      :host(:not([open])) dialog[open] { pointer-events: none; }
+      :host dialog[data-resizing] { transition: none; user-select: none; }
       @keyframes hy-bottom-panel-enter { from { transform: translateY(100%); } to { transform: none; } }
-      .resize-handle { display: grid; place-items: center; flex: 0 0 auto; min-block-size: var(--hy-mobile-target-size, 44px); touch-action: none; user-select: none; cursor: ns-resize; }
+      .resize-handle { display: grid; place-items: center; flex: 0 0 auto; min-block-size: var(--hy-bottom-panel-handle-height, 24px); touch-action: none; user-select: none; cursor: ns-resize; }
       .resize-handle::after { content: ""; inline-size: 44px; block-size: 4px; border-radius: 999px; background: var(--hy-bottom-panel-handle-color, var(--hy-border-strong-color, #484b84)); }
       .resize-handle[aria-disabled="true"] { cursor: default; }
+      :host([drag-header]:not([resize-disabled])) [part="header"] { touch-action: none; cursor: ns-resize; user-select: none; }
+      :host([round="false"]) dialog { border-radius: 0; }
+      :host([hide-handle][resize-disabled]) .resize-handle { display: none; }
       .resize-handle:focus-visible { outline: 2px solid var(--hy-focus-border-color, #799cff); outline-offset: -3px; }
-      [part="header"] { min-height: max(44px, var(--hy-mobile-target-size, 44px)); }
+      [part="header"] { min-height: var(--hy-mobile-target-size, 44px); padding: 0 var(--hy-space-2, 4px) 0 var(--hy-space-8, 16px); }
       [part="close-button"] { min-width: var(--hy-mobile-target-size, 44px); min-height: var(--hy-mobile-target-size, 44px); }
-      [part="body"] { overscroll-behavior-y: contain; padding-block-end: max(var(--hy-space-7, 14px), env(safe-area-inset-bottom, 0px)); }
+      [part="body"] { overscroll-behavior-y: contain; padding-block-start: var(--hy-space-5, 10px); padding-block-end: max(var(--hy-space-7, 14px), env(safe-area-inset-bottom, 0px)); }
       [part="footer"] { padding-block-end: max(var(--hy-space-6, 12px), env(safe-area-inset-bottom, 0px)); }
       @media (prefers-reduced-motion: reduce) { :host dialog[open] { animation: none; transition: none; } }
     `;
@@ -50,43 +62,71 @@ export class HYBottomPanel extends HYModal {
     this._handle.setAttribute('role', 'slider');
     this._handle.setAttribute('aria-orientation', 'vertical');
     this._handle.addEventListener('pointerdown', this._beginResize);
+    this._body.addEventListener('pointerdown', event => {
+      if (event.pointerType !== 'touch' && this._canDragContent(event)) this._beginResize(event);
+    });
+    this._body.addEventListener('touchstart', event => {
+      if (event.touches.length !== 1) { this._cancelResize(); return; }
+      if (this._canDragContent(event)) this._touch = { origin: event.touches[0]! };
+    }, { passive: true });
+    this._body.addEventListener('touchmove', this._moveContent, { passive: false });
+    for (const name of ['touchend', 'touchcancel'] as const) {
+      this._body.addEventListener(name, event => {
+        const gesture = this._touch;
+        if (!gesture) return;
+        const touch = [...event.changedTouches].find(touch => touch.identifier === gesture.origin.identifier);
+        if (!touch) return;
+        this._touch = undefined;
+        gesture.resize?.end(touch.clientY, name === 'touchcancel');
+      });
+    }
+    const header = root.querySelector('header')!;
+    header.addEventListener('pointerdown', event => {
+      if (this.dragHeader && !this.draggable && dragTargetAllowed(event, header)) this._beginResize(event);
+    });
     this._handle.addEventListener('keydown', this._keydown);
     this._surface.addEventListener('cancel', event => {
       if (!this._surface.hasAttribute('data-resizing')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      this._resizeDrag.cancel();
+      this._cancelResize();
     }, { capture: true });
     this._surface.prepend(this._handle);
     root.append(style);
   }
 
   override connectedCallback(): void {
-    upgradeProperties(this, 'snapPoints', 'snapIndex', 'resizeDisabled', 'open');
+    upgradeProperties(this, 'snapPoints', 'snapIndex', 'resizeDisabled', 'height', 'minHeight', 'maxHeight',
+      'initialHeight', 'dragToClose', 'dragHeader', 'magnetic', 'contentDraggable', 'closeThreshold', 'closeAnimated', 'closeDuration', 'open');
     this._stopResizeLocale = watchLocale(this, () => this._sync());
     this._listeners = new AbortController();
     const view = this.ownerDocument.defaultView;
-    const resize = () => { this._resizeDrag.cancel(); this._sync(); };
+    const resize = () => { this._cancelResize(); this._sync(); };
+    view?.addEventListener('blur', () => this._cancelResize(), { signal: this._listeners.signal });
     view?.addEventListener('resize', resize, { signal: this._listeners.signal });
     view?.visualViewport?.addEventListener('resize', resize, { signal: this._listeners.signal });
     this.ownerDocument.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || !this._surface.hasAttribute('data-resizing')) return;
       event.preventDefault();
       event.stopPropagation();
-      this._resizeDrag.cancel();
+      this._cancelResize();
     }, { capture: true, signal: this._listeners.signal });
+    if (this.open) this._resetOpeningHeight();
     this._sync();
     super.connectedCallback();
   }
 
   override disconnectedCallback(): void {
-    this._resizeDrag.cancel(); this._listeners?.abort(); this._listeners = undefined;
+    this._cancelResize(); this._listeners?.abort(); this._listeners = undefined;
     this._stopResizeLocale?.(); this._stopResizeLocale = undefined;
     super.disconnectedCallback();
   }
 
   override attributeChangedCallback(name: string, before: string | null, value: string | null): void {
-    if (before !== value && ['open', 'snap-index', 'resize-disabled', 'max-height'].includes(name)) this._resizeDrag.cancel();
+    if (before === value) return;
+    if (name === 'open' || resizeAttributes.includes(name)) this._cancelResize();
+    if (name === 'snap-index' || name === 'magnetic' || name === 'height') this._freeHeight = undefined;
+    if (name === 'open' && value !== null) this._resetOpeningHeight();
     this._sync();
     super.attributeChangedCallback(name, before, value);
   }
@@ -94,23 +134,89 @@ export class HYBottomPanel extends HYModal {
   get snapPoints(): readonly number[] { return [...this._points]; }
   set snapPoints(points: readonly number[]) {
     const normalized = [...new Set(points.filter(Number.isFinite).map(Math.round).filter(point => point > 0))].sort((a, b) => a - b);
-    this._resizeDrag.cancel();
+    this._cancelResize();
+    this._freeHeight = undefined;
     this._points = normalized.length ? normalized : [...defaultPoints];
     this._sync();
   }
 
   get snapIndex(): number {
-    return Math.max(0, Math.min(this._points.length - 1, Math.trunc(finiteNumber(this.getAttribute('snap-index'), 0))));
+    return Math.max(0, Math.min(this._heights().length - 1, Math.trunc(finiteNumber(this.getAttribute('snap-index'), 0))));
   }
-  set snapIndex(value: number) { this.setAttribute('snap-index', String(value)); }
+  set snapIndex(value: number) {
+    if (String(value) === this.getAttribute('snap-index') && this._freeHeight !== undefined) {
+      this._cancelResize(); this._freeHeight = undefined; this._sync();
+    } else this.setAttribute('snap-index', String(value));
+  }
   get resizeDisabled(): boolean { return this.hasAttribute('resize-disabled'); }
   set resizeDisabled(disabled: boolean) { this.toggleAttribute('resize-disabled', Boolean(disabled)); }
 
-  private _heights(): number[] {
+  get minHeight(): number { return Math.max(0, finiteNumber(this.getAttribute('min-height'), 0)); }
+  set minHeight(value: number) { this.setAttribute('min-height', String(value)); }
+  get initialHeight(): number { return Math.max(0, finiteNumber(this.getAttribute('initial-height'), 0)); }
+  set initialHeight(value: number) { this.setAttribute('initial-height', String(value)); }
+  get dragToClose(): boolean { return this.getAttribute('drag-to-close') !== 'false'; }
+  set dragToClose(value: boolean) { this.setAttribute('drag-to-close', String(Boolean(value))); }
+  get dragHeader(): boolean { return this.hasAttribute('drag-header'); }
+  set dragHeader(value: boolean) { this.toggleAttribute('drag-header', Boolean(value)); }
+  get contentDraggable(): boolean { return this.hasAttribute('content-draggable'); }
+  set contentDraggable(value: boolean) { this.toggleAttribute('content-draggable', Boolean(value)); }
+  get magnetic(): boolean { return this.getAttribute('magnetic') !== 'false'; }
+  set magnetic(value: boolean) { this.setAttribute('magnetic', String(Boolean(value))); }
+  get currentHeight(): number {
+    if (this._dragHeight !== undefined) return this._dragHeight;
+    const heights = this._heights();
+    return this._freeHeight === undefined ? heights[this.snapIndex]! : Math.max(heights[0]!, Math.min(heights.at(-1)!, this._freeHeight));
+  }
+  get closeThreshold(): number { return Math.max(0, finiteNumber(this.getAttribute('close-threshold'), 64)); }
+  set closeThreshold(value: number) { this.setAttribute('close-threshold', String(value)); }
+  get closeAnimated(): boolean { return this.getAttribute('close-animated') !== 'false'; }
+  set closeAnimated(value: boolean) { this.setAttribute('close-animated', String(Boolean(value))); }
+  get closeDuration(): number {
+    if (this.hasAttribute('close-duration')) return boundedMilliseconds(this.getAttribute('close-duration'), 180);
+    const style = getComputedStyle(this);
+    return boundedMilliseconds(style.getPropertyValue('--hy-bottom-panel-close-duration').trim()
+      || style.getPropertyValue('--hy-bottom-panel-duration').trim(), 180);
+  }
+  set closeDuration(value: number) { this.setAttribute('close-duration', String(value)); }
+
+  protected override _syncPanelHeight(_dialog: HTMLDialogElement): void {
+    // The same effective heights drive snapping, dragging and CSS layout.
+  }
+
+  protected override _animateClose(dialog: HTMLDialogElement): Animation | undefined {
+    if (!this.closeAnimated || this.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const duration = this.closeDuration;
+    if (duration > 0) return dialog.animate(
+      [{ transform: getComputedStyle(dialog).transform }, { transform: 'translateY(100%)' }],
+      { duration, easing: 'ease-in', fill: 'forwards' },
+    );
+  }
+
+  private _heightLimits(): { minimum: number; maximum: number } {
     const view = this.ownerDocument.defaultView;
     const viewport = view ? Math.min(view.innerHeight, view.visualViewport?.height ?? Infinity) : Infinity;
-    const limit = Math.max(1, viewport - (this.maxHeight ? 32 : 16));
-    return this._points.map(point => Math.min(Math.max(96, point), this.maxHeight || Infinity, limit));
+    const maximum = Math.min(this.maxHeight || Infinity, Math.max(1, viewport - 16));
+    return { minimum: Math.min(maximum, this.minHeight || 96), maximum };
+  }
+
+  private _heights(): number[] {
+    const { minimum, maximum } = this._heightLimits();
+    const points = [...this._points];
+    if (this.minHeight) points.push(minimum);
+    if (this.maxHeight) points.push(maximum);
+    const opening = (this.open ? this._activeInitialHeight : this.initialHeight) || this.height;
+    if (opening) points.push(opening);
+    return [...new Set(points.map(point => Math.min(maximum, Math.max(minimum, point))))].sort((a, b) => a - b);
+  }
+
+  private _resetOpeningHeight(): void {
+    this._freeHeight = undefined;
+    this._activeInitialHeight = this.initialHeight;
+    const opening = this._activeInitialHeight || this.height;
+    if (!opening) return;
+    const { minimum, maximum } = this._heightLimits();
+    this.snapIndex = this._heights().indexOf(Math.min(maximum, Math.max(minimum, opening)));
   }
 
   private _paint(height: number): void {
@@ -118,57 +224,145 @@ export class HYBottomPanel extends HYModal {
   }
 
   private _sync(): void {
-    const height = this._heights()[this.snapIndex]!;
-    const disabled = this.resizeDisabled || this._points.length < 2;
-    this._paint(height);
+    const heights = this._heights();
+    const index = this.snapIndex;
+    const height = this.currentHeight;
+    const disabled = this.resizeDisabled || (heights.length < 2 && !this.dragToClose);
+    if (this._dragHeight === undefined && (this.open || !this._surface.open)) {
+      this._paint(height);
+      this._surface.style.removeProperty('--_hy-bottom-panel-offset');
+    }
     this._handle.tabIndex = disabled ? -1 : 0;
     this._handle.setAttribute('aria-disabled', String(disabled));
     this._handle.setAttribute('aria-label', this.getAttribute('resize-label') ?? hyText(this, 'Panel height'));
-    this._handle.setAttribute('aria-valuemin', '1');
-    this._handle.setAttribute('aria-valuemax', String(this._points.length));
-    this._handle.setAttribute('aria-valuenow', String(this.snapIndex + 1));
+    this._handle.setAttribute('aria-valuemin', String(this.magnetic ? 1 : heights[0]));
+    this._handle.setAttribute('aria-valuemax', String(this.magnetic ? heights.length : heights.at(-1)));
+    this._handle.setAttribute('aria-valuenow', String(this.magnetic ? index + 1 : height));
     this._handle.setAttribute('aria-valuetext', hyText(this, '{0} pixels', Math.round(height)));
   }
 
-  private _change(index: number, source: HYBottomPanelSnapDetail['source']): void {
+  private _change(index: number, source: HYBottomPanelSnapDetail['source'], freeHeight?: number): void {
     const previousIndex = this.snapIndex;
+    const previousHeight = this.currentHeight;
     if (index !== previousIndex) this.snapIndex = index;
-    else this._sync();
-    if (index === previousIndex) return;
-    const detail: HYBottomPanelSnapDetail = { index, previousIndex, height: this._heights()[index]!, source };
+    this._freeHeight = freeHeight;
+    this._sync();
+    if (index === previousIndex && previousHeight === this.currentHeight) return;
+    const detail: HYBottomPanelSnapDetail = { index, previousIndex, height: this.currentHeight, source };
     this.dispatchEvent(new CustomEvent('snap-change', { detail, bubbles: true, composed: true }));
   }
 
-  private _beginResize = (origin: PointerEvent): void => {
-    if (origin.defaultPrevented || !this.open || this.resizeDisabled || this._points.length < 2) return;
+  private _cancelResize(): void {
+    this._resizeDrag.cancel();
+    const touch = this._touch;
+    this._touch = undefined;
+    touch?.resize?.end(touch.origin.clientY, true);
+  }
+
+  private _canDragContent(event: Event): boolean {
+    if (!this.contentDraggable || !this.open || this.resizeDisabled || this._body.scrollTop > 0 || event.defaultPrevented ||
+        !dragTargetAllowed(event, this._body, '', HY_DRAG_CANCEL + ',[data-no-panel-drag],[role=slider],hy-pull-refresh,hy-wheel-picker')) return false;
+    for (const node of event.composedPath()) {
+      if (node === this._body) break;
+      if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight + 1 &&
+          /^(auto|scroll)$/.test(getComputedStyle(node).overflowY)) return false;
+    }
+    return true;
+  }
+
+  private _canClaim(dx: number, dy: number): boolean {
+    if (Math.abs(dy) <= Math.abs(dx) || this._body.scrollTop > 0) return false;
     const heights = this._heights();
-    const initial = this._surface.getBoundingClientRect().height;
-    const heightAt = (event: PointerEvent) => Math.max(heights[0]!, Math.min(heights.at(-1)!, initial + origin.clientY - event.clientY));
-    this._resizeDrag.start(origin, this._handle, {
-      start: () => { this._surface.setAttribute('data-resizing', ''); return true; },
-      move: event => this._paint(heightAt(event)),
-      end: (event, cancelled) => {
-        this._surface.removeAttribute('data-resizing');
-        if (cancelled || !this.open) { this._sync(); return; }
-        const height = heightAt(event);
-        let nearest = this.snapIndex;
-        for (const [index, point] of heights.entries()) {
-          if (Math.abs(point - height) < Math.abs(heights[nearest]! - height)) nearest = index;
+    return dy < 0 ? this.currentHeight < heights.at(-1)! : this.dragToClose || this.currentHeight > heights[0]!;
+  }
+
+  // Keep native scrolling at full height. Claim only a vertical, cancelable touch from the top.
+  private _moveContent = (event: TouchEvent): void => {
+    const gesture = this._touch;
+    if (!gesture) return;
+    const touch = event.touches[0];
+    if (!event.cancelable || event.defaultPrevented || event.touches.length !== 1 || touch?.identifier !== gesture.origin.identifier) {
+      this._cancelResize(); return;
+    }
+    if (!gesture.resize) {
+      const dx = touch.clientX - gesture.origin.clientX, dy = touch.clientY - gesture.origin.clientY;
+      if (Math.hypot(dx, dy) < 5) return;
+      if (!this._canClaim(dx, dy)) { this._touch = undefined; return; }
+      gesture.resize = this._startResize(gesture.origin.clientY);
+    }
+    event.preventDefault();
+    gesture.resize.move(touch.clientY);
+  };
+
+  private _beginResize = (origin: PointerEvent): void => {
+    if (origin.defaultPrevented || !this.open || this.resizeDisabled || this._touch) return;
+    const target = origin.currentTarget as HTMLElement;
+    let resize: Resize | undefined;
+    this._resizeDrag.start(origin, target, {
+      start: () => this.open && !this.resizeDisabled && (this._heights().length > 1 || this.dragToClose),
+      move: event => {
+        if (!resize && target === this._body && !this._canClaim(event.clientX - origin.clientX, event.clientY - origin.clientY)) {
+          this._resizeDrag.cancel(); return;
         }
-        this._change(nearest, 'drag');
+        resize ??= this._startResize(origin.clientY);
+        resize.move(event.clientY);
       },
+      end: (event, cancelled) => resize?.end(event.clientY, cancelled),
     }, 5);
   };
 
+  private _startResize(originY: number): Resize {
+    const heights = this._heights();
+    const initial = this._surface.getBoundingClientRect().height;
+    const minimum = heights[0]!;
+    const paintDrag = (y: number) => {
+      const requested = initial + originY - y;
+      const height = Math.max(minimum, Math.min(heights.at(-1)!, requested));
+      this._dragHeight = height;
+      this._paint(height);
+      const offset = this.dragToClose ? Math.max(0, minimum - requested) : 0;
+      this._surface.style.setProperty('--_hy-bottom-panel-offset', `${offset}px`);
+      return { height, offset };
+    };
+    this._surface.getAnimations().find(animation =>
+      'animationName' in animation && animation.animationName === 'hy-bottom-panel-enter')?.cancel();
+    this._surface.setAttribute('data-resizing', '');
+    return {
+      move: y => {
+        const detail = paintDrag(y);
+        this.dispatchEvent(new CustomEvent('height-change', { detail, bubbles: true, composed: true }));
+      },
+      end: (y, cancelled) => {
+        const position = !cancelled && this.open ? paintDrag(y) : undefined;
+        this._dragHeight = undefined;
+        this._surface.removeAttribute('data-resizing');
+        if (!position) { this._sync(); return; }
+        if (position.offset > 0 && position.offset >= this.closeThreshold) {
+          this._requestAction('drag');
+          if (this.open) this._sync();
+          return;
+        }
+        let nearest = this.snapIndex;
+        for (const [index, point] of heights.entries()) {
+          if (Math.abs(point - position.height) < Math.abs(heights[nearest]! - position.height)) nearest = index;
+        }
+        this._change(nearest, 'drag', this.magnetic ? undefined : position.height);
+      },
+    };
+  }
+
   private _keydown = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || this.resizeDisabled || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const current = this.snapIndex;
-    const index = event.key === 'Home' ? 0 : event.key === 'End' ? this._points.length - 1
-      : event.key === 'ArrowUp' || event.key === 'ArrowRight' ? current + 1
-        : event.key === 'ArrowDown' || event.key === 'ArrowLeft' ? current - 1 : null;
+    if (event.defaultPrevented || !this.open || this.resizeDisabled || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const heights = this._heights();
+    const last = heights.length - 1;
+    const current = this.currentHeight;
+    const next = heights.findIndex(height => height > current);
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? last
+      : event.key === 'ArrowUp' || event.key === 'ArrowRight' ? (next < 0 ? last : next)
+        : event.key === 'ArrowDown' || event.key === 'ArrowLeft' ? heights.findLastIndex(height => height < current) : null;
     if (index === null) return;
     event.preventDefault();
-    this._change(Math.max(0, Math.min(this._points.length - 1, index)), 'keyboard');
+    this._change(Math.max(0, Math.min(last, index)), 'keyboard');
   };
 }
 

@@ -1,0 +1,28 @@
+.range-grip {
+  --hy-range-handle-size: 32px;
+  --hy-range-handle-radius: 10px;
+  --hy-range-handle-border-width: 0;
+  --hy-range-handle-color: var(--hy-accent-color);
+  --hy-range-rail-height: 6px;
+}
+.range-grip::part(handle)::after {
+  content: "";
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--hy-on-accent-color);
+  box-shadow: -4px 0 var(--hy-on-accent-color), 4px 0 var(--hy-on-accent-color);
+}
+
+.range-gradient {
+  --hy-range-rail-height: 10px;
+  --hy-range-rail-radius: 5px;
+  --hy-range-track-shadow: none;
+}
+.range-gradient::part(rail) {
+  background: repeating-linear-gradient(120deg,
+    var(--hy-border-color) 0 5px, var(--hy-border-strong-color) 5px 7px);
+}
+.range-gradient::part(track) {
+  background: linear-gradient(90deg, var(--hy-success-color), var(--hy-accent-color));
+}

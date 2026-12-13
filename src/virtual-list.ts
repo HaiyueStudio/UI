@@ -92,6 +92,7 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
         display: flex;
         align-items: center;
         width: 100%;
+        padding-inline: var(--hy-virtual-list-item-padding-inline, 0);
         overflow: hidden;
         border-bottom: 1px solid var(--hy-border-subtle-color, var(--hy-border-color, #3d4654));
         background: var(--hy-surface-color, #171d27);

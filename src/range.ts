@@ -1,4 +1,5 @@
 import { HYValueField } from './internal/value-field.js';
+import { upgradeProperties } from './internal/upgrade-properties.js';
 
 export type HYRangeHandle = 'single' | 'lower' | 'upper';
 export type HYRangeValue = number | readonly [number, number];
@@ -131,7 +132,8 @@ export class HYRange extends HTMLElement {
         font: var(--hy-font-size-xs, 10px)/var(--hy-line-height-compact, 1.2) var(--hy-font-family-mono, ui-monospace, monospace);
         white-space: nowrap;
       }
-      :host([show-value]) .bubble { display: block; }
+      :host([show-value]:not([show-value-on-drag])) .bubble,
+      :host([show-value-on-drag]) .handle[data-active="true"] .bubble { display: block; }
       .marks { position: absolute; inset: 0; pointer-events: none; }
       .mark { position: absolute; top: 100%; left: var(--_mark); transform: translateX(-50%); white-space: nowrap; }
       .mark::before { content: ''; display: block; width: 1px; height: 4px; margin: auto; background: currentColor; }
@@ -162,6 +164,7 @@ export class HYRange extends HTMLElement {
   connectedCallback(): void {
     if (this._connected) return;
     this._connected = true;
+    upgradeProperties(this, 'showValue', 'showValueOnDrag');
     this._stage.addEventListener('pointerdown', this._onPointerDown);
     this._stage.addEventListener('keydown', this._onKeyDown);
     this._render();
@@ -259,6 +262,9 @@ export class HYRange extends HTMLElement {
 
   get showValue(): boolean { return this.hasAttribute('show-value'); }
   set showValue(value: boolean) { this.toggleAttribute('show-value', Boolean(value)); }
+  /** Show only the active handle's value during a drag, overriding showValue. */
+  get showValueOnDrag(): boolean { return this.hasAttribute('show-value-on-drag'); }
+  set showValueOnDrag(value: boolean) { this.toggleAttribute('show-value-on-drag', Boolean(value)); }
   get vertical(): boolean { return this.hasAttribute('vertical'); }
   set vertical(value: boolean) { this.toggleAttribute('vertical', value); }
   get marks(): Readonly<Record<number, string>> { return { ...this._marks }; }

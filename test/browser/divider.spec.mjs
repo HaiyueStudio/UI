@@ -22,3 +22,41 @@ test('component gallery demonstrates text and line-style controls', async ({ pag
   await page.locator('#divider-style').selectOption('dotted'); await expect(divider.locator('[part~="line"]').first()).toHaveCSS('border-top-style', 'dotted');
   await page.locator('#divider-label').fill('Assets'); await expect(divider.locator('[part="text"]')).toContainText('Assets');
 });
+
+test('a divider without text uses one continuous line, including after clearing a slot or label', async ({ page }) => {
+  const divider = page.locator('#plain');
+  const continuous = () => expect.poll(() => divider.evaluate(host => {
+    const root = host.shadowRoot;
+    const box = root.querySelector('.divider').getBoundingClientRect();
+    const line = root.querySelector('.before').getBoundingClientRect();
+    return root.querySelector('.after').getClientRects().length === 0
+      && (host.orientation === 'vertical' ? line.height === box.height : line.width === box.width);
+  })).toBe(true);
+  await continuous();
+  await divider.evaluate(host => { host.textPlacement = 'left'; host.textContent = '  '; host.label = 'Assets'; });
+  await expect(divider.locator('.fallback')).toBeVisible();
+  await divider.evaluate(host => { host.label = ' '; host.firstChild.data = 'Slot'; });
+  await expect(divider.locator('.label')).toBeVisible();
+  await divider.evaluate(host => { host.firstChild.data = ' '; });
+  await continuous();
+  await divider.evaluate(host => { host.textPlacement = 'start'; host.orientation = 'vertical'; });
+  await continuous();
+});
+
+test('left and right keep the label on the requested side in both reading directions', async ({ page }) => {
+  const divider = page.locator('#labelled');
+  for (const direction of ['ltr', 'rtl']) {
+    for (const placement of ['left', 'right', 'center']) {
+      const fraction = await divider.evaluate((host, { direction, placement }) => {
+        host.dir = direction;
+        host.textPlacement = placement;
+        const label = host.shadowRoot.querySelector('.label').getBoundingClientRect();
+        const box = host.getBoundingClientRect();
+        return (label.left + label.width / 2 - box.left) / box.width;
+      }, { direction, placement });
+      if (placement === 'left') expect(fraction).toBeLessThan(.25);
+      if (placement === 'right') expect(fraction).toBeGreaterThan(.75);
+      if (placement === 'center') expect(fraction).toBeCloseTo(.5, 2);
+    }
+  }
+});

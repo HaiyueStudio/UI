@@ -2,11 +2,16 @@ import { hyText, watchLocale } from './locale.js';
 import { focusableElements, focusedElement } from './focus.js';
 import { dragTargetAllowed, HYPointerDrag } from './pointer-drag.js';
 import { finiteNumber } from './numbers.js';
-export type HYModalCloseReason = 'ok' | 'cancel' | 'close-button' | 'mask' | 'escape' | 'programmatic';
+export type HYModalCloseReason = 'ok' | 'cancel' | 'close-button' | 'mask' | 'escape' | 'drag' | 'popstate' | 'programmatic';
 export interface HYModalActionDetail { readonly reason: Exclude<HYModalCloseReason, 'programmatic'>; }
 export interface HYModalCloseDetail { readonly reason: HYModalCloseReason | string; }
 
-const scrollLocks = new WeakMap<Document, { count: number; value: string; priority: string }>();
+const scrollLocks = new WeakMap<Document, { stack: Set<HYModal>; value: string; priority: string }>();
+
+/** Topmost Haiyue dialog in the document, including a panel animating out. */
+export function topModal(document: Document): HYModal | undefined {
+  return [...(scrollLocks.get(document)?.stack ?? [])].at(-1);
+}
 
 /** A native modal with default actions, async confirmation support and slotted content. */
 export class HYModal extends HTMLElement {
@@ -28,6 +33,7 @@ export class HYModal extends HTMLElement {
   private _scrollDocument: Document | null = null;
   private _session = 0;
   private _closeReason: HYModalCloseDetail['reason'] = 'programmatic';
+  private _closeAnimation: Animation | undefined;
   private _pointerDownOutside = false;
   private readonly _drag = new HYPointerDrag();
   private _dragX = 0;
@@ -121,7 +127,7 @@ export class HYModal extends HTMLElement {
     this._dialog.addEventListener('close', () => {
       // Native close is queued; an old event must not close a newly opened session.
       if (!this.isConnected || this._dialog.open || !this._shown) return;
-      this._finalizeClose(this._dialog.returnValue || 'programmatic');
+      this._finalizeClose(this._dialog.returnValue || this._closeReason);
     });
   }
 
@@ -137,6 +143,7 @@ export class HYModal extends HTMLElement {
 
   disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null;
     this._drag.cancel();
+    this._cancelCloseAnimation();
     this.ownerDocument.defaultView?.removeEventListener('resize', this._reposition);
     this._contentObserver.disconnect(); this._shown = false; this._session++; this._pointerDownOutside = false;
     if (this._dialog.open) this._dialog.close();
@@ -205,6 +212,7 @@ export class HYModal extends HTMLElement {
 
   showModal(): void { this.open = true; if (this.isConnected) this._syncOpen(); }
   close(reason: HYModalCloseDetail['reason'] = 'programmatic'): void {
+    if (this._closeAnimation) return;
     this._closeReason = reason;
     this.open = false;
     if (this.isConnected) this._syncOpen();
@@ -217,10 +225,8 @@ export class HYModal extends HTMLElement {
     if (label) { this._dialog.setAttribute('aria-label', label); this._dialog.removeAttribute('aria-labelledby'); }
     else { this._dialog.removeAttribute('aria-label'); this._dialog.setAttribute('aria-labelledby', 'modal-heading'); }
     if (this.hasAttribute('width')) this._dialog.style.setProperty('--_hy-modal-width', `${this.width}px`); else this._dialog.style.removeProperty('--_hy-modal-width');
-    const panel = this._dialog.style;
-    panel.height = this.height ? `${this.height}px` : '';
-    panel.maxWidth = this.maxWidth ? `min(${this.maxWidth}px, calc(100vw - 32px))` : '';
-    panel.maxHeight = this.maxHeight ? `min(${this.maxHeight}px, calc(100dvh - 32px))` : '';
+    this._dialog.style.maxWidth = this.maxWidth ? `min(${this.maxWidth}px, calc(100vw - 32px))` : '';
+    this._syncPanelHeight(this._dialog);
     const header = this._dialog.querySelector('header')!;
     if (this.draggable) header.tabIndex = 0;
     else { header.removeAttribute('tabindex'); this._drag.cancel(); if (this._dragX || this._dragY) this._moveTo(0, 0); }
@@ -233,7 +239,25 @@ export class HYModal extends HTMLElement {
     this._spinner.hidden = !this.confirmLoading;
   }
 
+  protected _syncPanelHeight(dialog: HTMLDialogElement): void {
+    dialog.style.height = this.height ? `${this.height}px` : '';
+    dialog.style.maxHeight = this.maxHeight ? `min(${this.maxHeight}px, calc(100dvh - 32px))` : '';
+  }
+
+  protected _animateClose(_dialog: HTMLDialogElement): Animation | undefined { return undefined; }
+
+  private _cancelCloseAnimation(): void {
+    const animation = this._closeAnimation;
+    this._closeAnimation = undefined;
+    animation?.cancel();
+  }
+
   private _syncOpen(): void {
+    if (this.open && this._closeAnimation) {
+      this._session++;
+      this._closeReason = 'programmatic';
+      this._cancelCloseAnimation();
+    }
     if (this.open && !this._shown) {
       this._restoreContent(); this._syncView();
       this._returnFocus = focusedElement(this.ownerDocument);
@@ -242,15 +266,24 @@ export class HYModal extends HTMLElement {
       try { this._dialog.showModal(); }
       catch (error) { this._shown = false; this._unlockScroll(); throw error; }
       if (this._shown && session === this._session) this.dispatchEvent(new CustomEvent('modal-open', { bubbles: true, composed: true }));
-    } else if (!this.open && this._shown) {
-      const reason = this._closeReason; const session = this._session; this._shown = false;
-      if (this._dialog.open) this._dialog.close();
-      if (session === this._session) this._finalizeClose(reason);
-      else this.dispatchEvent(new CustomEvent<HYModalCloseDetail>('modal-close', { detail: { reason }, bubbles: true, composed: true }));
+    } else if (!this.open && this._shown && !this._closeAnimation) {
+      const animation = this._dialog.open ? this._animateClose(this._dialog) : undefined;
+      if (!animation) { this._completeClose(); return; }
+      this._closeAnimation = animation;
+      const finish = () => { if (this._closeAnimation === animation) this._completeClose(); };
+      void animation.finished.then(finish, finish);
     }
   }
 
+  private _completeClose(): void {
+    const reason = this._closeReason; const session = this._session; this._shown = false;
+    if (this._dialog.open) this._dialog.close();
+    if (session === this._session) this._finalizeClose(reason);
+    else this.dispatchEvent(new CustomEvent<HYModalCloseDetail>('modal-close', { detail: { reason }, bubbles: true, composed: true }));
+  }
+
   private _finalizeClose(reason: HYModalCloseDetail['reason']): void {
+    this._cancelCloseAnimation();
     this._shown = false; this._closeReason = 'programmatic'; this._pointerDownOutside = false;
     this.resetPosition();
     this.removeAttribute('open'); this._unlockScroll();
@@ -259,8 +292,8 @@ export class HYModal extends HTMLElement {
     this.dispatchEvent(new CustomEvent<HYModalCloseDetail>('modal-close', { detail: { reason }, bubbles: true, composed: true }));
   }
 
-  private _requestAction(reason: HYModalActionDetail['reason']): void {
-    if (!this._shown || this.confirmLoading || (reason === 'ok' && this.confirmDisabled)) return;
+  protected _requestAction(reason: HYModalActionDetail['reason']): void {
+    if (!this.open || !this._shown || this.confirmLoading || (reason === 'ok' && this.confirmDisabled)) return;
     const session = this._session;
     const accepted = this.dispatchEvent(new CustomEvent<HYModalActionDetail>(reason === 'ok' ? 'modal-ok' : 'modal-cancel', {
       detail: { reason }, bubbles: true, composed: true, cancelable: true,
@@ -282,13 +315,14 @@ export class HYModal extends HTMLElement {
   private _lockScroll(): void {
     if (this._scrollDocument) return;
     const document = this.ownerDocument; const style = document.documentElement.style;
-    const state = scrollLocks.get(document) ?? { count: 0, value: style.getPropertyValue('overflow'), priority: style.getPropertyPriority('overflow') };
-    state.count++; scrollLocks.set(document, state); style.setProperty('overflow', 'hidden'); this._scrollDocument = document;
+    const state = scrollLocks.get(document) ?? { stack: new Set<HYModal>(), value: style.getPropertyValue('overflow'), priority: style.getPropertyPriority('overflow') };
+    state.stack.add(this); scrollLocks.set(document, state); style.setProperty('overflow', 'hidden'); this._scrollDocument = document;
   }
   private _unlockScroll(): void {
     const document = this._scrollDocument; if (!document) return;
     this._scrollDocument = null; const state = scrollLocks.get(document); if (!state) return;
-    if (--state.count > 0) return;
+    state.stack.delete(this);
+    if (state.stack.size) return;
     scrollLocks.delete(document); const style = document.documentElement.style;
     if (style.getPropertyValue('overflow') !== 'hidden' || style.getPropertyPriority('overflow')) return;
     if (state.value) style.setProperty('overflow', state.value, state.priority); else style.removeProperty('overflow');

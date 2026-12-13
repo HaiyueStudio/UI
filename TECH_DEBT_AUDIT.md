@@ -2,6 +2,95 @@
 
 本文件记录 `D:\HaiyueStudio\UI` 独立仓库历次技术债审查，最新轮次在前。
 
+## 第十轮审查 · 移动组件、交互和设备示例 · 2026-12-13
+
+### 摘要
+
+- 以 808699f 和当前工作区为对照，检查 [移动端能力清单](review/mobile-component-comparison.md) 的 13 个专用组件、共用弹层及示例设置。保留第九轮及以前记录。此前没有同范围的未关闭 R10 项。
+- 记录 33 项，其中 27 项在本轮处理，包括 6 项 High。剩下 4 项 Medium、2 项 Low。下表按影响给出源位置、处理方式和测试依据。RESOLVED 表示当前工作区已修改。
+- 风险最高的是异步许可返回后的误删除、WebKit 触摸漏键与字素边界、滚动同帧确认旧值，以及操作回调重入。见 R10-01 至 R10-06。
+- 主要盲区是 iOS 真机手势、旧版 WebView 以及动画时序。浏览器模拟不能覆盖系统边缘返回及真实惯性。见 R10-28 至 R10-32。
+- 完成 Chromium 61 项移动测试与 12 项弹窗测试。WebKit 分批运行、按用例去重，58 项通过，3 项 CDP 用例跳过。一个拖动高度断言曾超时，隔离两次及最后一次复测均通过，仍保留 R10-29。
+
+### 架构模型
+
+公开入口和注册在 `src/index.ts:14–28,676–684`。独立子路径加载组件及直接辅助模块，CellGroup 与 Cell 共用注册函数。选择逻辑由 `src/core/selection.ts:6` 的受控控制器处理，触摸、焦点、视口和生命周期由 Web Components 管理。应用持有数据、权限判断和业务副作用。边界与 `docs/portable-ui.md:3`、`docs/web-adapter.md:3` 一致。
+
+热路径是指针移动、滚动对齐、抬手及异步完成。共用的捕获和取消见 `src/internal/pointer-drag.ts:15–72`，浏览器触摸滚动另由组件仲裁。ActionSheet、BottomPanel 共享 `src/internal/modal.ts:254–327` 的原生对话框生命周期和滚动锁。示例在 iframe 里建实例，外面板只修改首个实例，见 `examples/mobile/device-preview.js:58–87`。因此示例中序列化的开销应和库内的手势开销分别测试。
+
+### 审查发现
+
+工作量 S 为局部修改，M 为涉及多个状态、设备或组件的修改，L 为跨层调整。回归引用缩写对应 `test/browser/mobile-gestures-extra.spec.mjs`（G）、`mobile-feedback-extra.spec.mjs`（F）、`mobile-picker-extra.spec.mjs`（P）和 `mobile-navigation-extra.spec.mjs`（N）。数字是各自文件的行号。
+
+| ID / 状态 | 类别 | 文件与行号 | 严重度 | 工作量 | 问题与证据 | 处理或建议 |
+| --- | --- | --- | --- | --- | --- | --- |
+| R10-01 NEW → RESOLVED | 手势 | `src/swipe-cell.ts:199,230` | High | M | 滑动删除等待异步许可时，换掉按钮、禁用行或重新挂载会让原许可作用于新内容。 | 会话失效并在请求和点击前复核动作归属。G129 |
+| R10-02 NEW → RESOLVED | 兼容性 | `src/number-keyboard.ts:48` | High | S | WebKit 在触屏 pointerdown 被取消时没有派发 click。选中 0012 的中间两位后点 7，仍显示 0012。 | 只阻止 mousedown 的焦点转移，保留触摸点击。F19 |
+| R10-03 NEW → RESOLVED | 输入契约 | `src/number-keyboard.ts:183,220` | High | S | beforeinput 中改变选区、长度限制或绑定目标后仍会根据旧数据写入，曾把 0012 错删成 02。 | 写入前重验选区、目标、值和两个上限。F56、F80 |
+| R10-04 NEW → RESOLVED | 兼容性 | `src/number-keyboard.ts:192–210` | High | M | WebKit 对代理对边界的 containing 查询可能包含前一位数字。删除 1👩‍💻2 中的图符曾只剩 2。 | 按字素迭代边界删除，纯数字保持直接切片。F80 |
+| R10-05 NEW → RESOLVED | 选择 | `src/wheel-picker.ts:264,469` | High | S | 滚动和确认在同一帧发生时，scroll 事件尚未更新计时器，可能提交上一个值。 | 确认前停止滑行并对齐可见项。P60 |
+| R10-06 NEW → RESOLVED | 生命周期 | `src/action-sheet.ts:156` | High | S | action-select 回调把被选项切到 loading 后，面板仍自动关闭。 | 回调结束后重新查询该项和打开会话。F180 |
+| R10-07 NEW → RESOLVED | 手势 | `src/bottom-panel.ts:262–295` | Medium | M | 内容区上下拖动与原生滚动、内层可滚区域、表单控件争用。 | 只从顶部接管可取消的纵向手势。满高上推保留原生滚动。G30、G62 |
+| R10-08 NEW → RESOLVED | 状态一致性 | `src/bottom-panel.ts:167,321` | Medium | S | 自由拖动期间 currentHeight 返回旧吸附高度，与 height-change 不一致。 | 按活动高度、自由高度、吸附高度依次读取。G30 |
+| R10-09 NEW → RESOLVED | 手势 | `src/pull-refresh.ts:149–162` | Medium | S | 最内层列表在顶部时，外层仍有滚动距离也会触发刷新。 | 检查沿途可滚容器，并排除独立滚轮等控件。G78 |
+| R10-10 NEW → RESOLVED | 手势 | `src/pull-refresh.ts:171,188,220` | Medium | S | 最后一次移动被合并到抬手事件时，回撤仍可能触发刷新。 | 用松手坐标计算最终阈值并单独处理取消。G78 |
+| R10-11 NEW → RESOLVED | 选择 | `src/wheel-picker.ts:270–272` | Medium | S | confirm 回调设置新值后，旧快照覆盖了新的撤销基线。 | 回调后比较整条选中路径。P60 |
+| R10-12 NEW → RESOLVED | 选择 | `src/wheel-picker.ts:155` | Medium | S | 显示或隐藏工具栏改变了未确认选择的撤销起点。 | 只在写入值或成功确认时更新快照。P79 |
+| R10-13 NEW → RESOLVED | 兼容性 | `src/wheel-picker.ts:82–85` | Medium | S | 开启惯性后即使滚轮禁用仍拦截页面纵向滚动。 | 禁用和只读时允许 pan-y。P79 |
+| R10-14 NEW → RESOLVED | 生命周期 | `src/wheel-picker.ts:292` | Low | S | 级联切换后已移除的旧列仍可能上报选中事件。 | 同时检查当前列引用和原始事件源。P79 |
+| R10-15 NEW → RESOLVED | 错误处理 | `src/wheel-picker.ts:225–231` | Medium | S | 选项模板抛错后值已变为 2，屏幕仍显示旧值 one。 | 逐项回退至当前 label 并报告 option-render-error。P126 |
+| R10-16 NEW → RESOLVED | 性能 | `src/wheel-picker.ts:306,418,543` | Medium | S | 在 findIndex 内重复线性求值会产生二次查找，联动还会重复创建同一列。 | 先取选中值，选项引用未变时复用该列。P36 覆盖行为，未做耗时门禁 |
+| R10-17 NEW → RESOLVED | 生命周期 | `src/index-bar.ts:290–292` | Medium | S | 拖动开始的 index-change 回调中移除组件，可能早于取消会话生效，留下提示。 | 安装取消逻辑后才通知。P97 |
+| R10-18 NEW → RESOLVED | 兼容性 | `src/index-bar.ts:211–216,250` | Medium | S | 拖动中外部挂载点消失后，内联提示仍不可见。 | 下次定位时清理失效挂载并恢复内联提示。P97 |
+| R10-19 NEW → RESOLVED | 性能 | `src/index-bar.ts:177` | Low | S | 同组滚动每帧重写标题与全组按钮属性。 | 仅跨组时更新。P97 覆盖分组行为 |
+| R10-20 NEW → RESOLVED | 投影 | `src/notice-bar.ts:105,152` | Medium | S | 挂载前关闭滚动，第一条自定义消息仍可能被隐藏的动画槽占用。 | 连接时重新分配当前消息槽。F102 |
+| R10-21 NEW → RESOLVED | 可访问性 | `src/action-sheet.ts:140–144` | Medium | S | 当前行变为不可选且隐藏取消按钮时，焦点会丢失。 | 恢复到可用行、其他可聚焦控件或对话框本身。F180 |
+| R10-22 NEW → RESOLVED | 弹层 | `src/action-sheet.ts:103`、`src/internal/modal.ts:12` | Medium | M | 普通 Modal 位于操作面板上层时，浏览器后退会关闭被覆盖的面板。 | 用同一文档的滚动锁栈核对最上层。F198、F222 |
+| R10-23 NEW → RESOLVED | 生命周期 | `src/number-keyboard.ts:118–134` | Medium | S | 原生输入框被卸载后键盘仍停留在底部，点击无效。 | 仅弹出期间跟踪目标祖先，移除后解除绑定并关闭。F212 |
+| R10-24 NEW → RESOLVED | 导航 | `src/tab-bar.ts:38–56,131,172` | Medium | M | 连续申请切换、重复点当前项或替换数据时，早先的异步许可可能覆盖最新意图。 | 以版本号作废过期回调，切换和跳转前分次检查。N32 |
+| R10-25 NEW → RESOLVED | 导航 | `src/tab-bar.ts:163–165` | Medium | S | 选中项被禁用后仍带选中标记。 | 回退到首个可用项，无可用项时清空。N32 |
+| R10-26 NEW → RESOLVED | 示例 | `examples/mobile/mobile-demos.js:21–29` | Medium | S | 切换内联与弹出模式时先换绑定会覆盖用户输入，包括前导零。 | 先读出原值再换目标。N100 |
+| R10-27 NEW → RESOLVED | 文档 | `README.md:89–92` | Low | S | TabBar 标签结尾误写为提交栏表格内容，复制示例不完整。 | 恢复闭合标签和时长属性，检查示例片段 |
+| R10-28 NEW | 真机覆盖 | `test/browser/mobile-gestures-extra.spec.mjs:62`、`test/browser/mobile.spec.mjs:513,756` | Medium | M | 三项触摸注入依赖 CDP，WebKit 跳过。鼠标拖动和 tap 无法证明 iOS 弹性滚动、多指中断及系统边缘手势。 | 补 iOS 真机的纵向接管、第二指取消和屏幕边缘返回矩阵 |
+| R10-29 NEW | 测试稳定性 | `test/browser/mobile.spec.mjs:718–719,747` | Medium | S | 并发运行多套浏览器时 End 后的高度检查出现一次 5 秒超时，隔离两次和最终复测通过，根因未证实。 | 失败时同时记录视口、动画、实际高度和可访问值，区分布局未完成与进程调度延迟 |
+| R10-30 NEW | 性能 | `examples/mobile/mobile-demos.js:138–140`、`examples/mobile/settings.js:77,131`、`src/wheel-picker.ts:237` | Medium | S | 示例每次选择都同步所有字段，读取 columns 会深拷贝树并再次格式化 JSON。大数据下可能阻塞下一次点击。 | 把数据编辑器同步限定在换数据或重置时，用长列表跟踪主线程开销 |
+| R10-31 NEW | 兼容性 | `src/number-keyboard.ts:197`、`src/bottom-panel.ts:362`、`src/wheel-picker.ts:237` | Medium | M | 字素编辑、反向键盘步进和多列复制直接依赖 Intl.Segmenter、findLastIndex、structuredClone。未验证缺少这些 API 的旧 WebView。 | 明确支持范围，针对缺少能力的运行时加特性探测和隔离入口测试 |
+| R10-32 NEW | 测试覆盖 | `test/browser/mobile-feedback-extra.spec.mjs:129`、`src/notice-bar.ts:55–56` | Low | S | 自定义通知切换由测试派发 animationiteration，不能证明 fade 和 none 下浏览器真实计时及后台恢复。 | 增加真实 replay 与页面恢复检查，保留现有快速投影断言 |
+| R10-33 NEW | 交互边界 | `src/number-keyboard.ts:120–133` | Low | M | 观察器记录打开时的祖先。目标移动到另一容器后只移除新祖先，可能遗漏卸载。 | 为同文档重挂载补用例，必要时按新祖先链刷新观察范围 |
+
+### 最值得优先处理的五项
+
+1. **R10-01** 已在 `src/swipe-cell.ts:199–220` 为等待中的删除分配独立会话。保留在异步许可后及可取消事件后两次检查。回归要替换按钮和整行，确认旧许可均不能删除新数据。
+2. **R10-02** 已在 `src/number-keyboard.ts:48` 缩小默认行为拦截范围。保持 `tap()` 与实际输入结果一起断言，避免仅测 `click()` 掩盖触摸丢键。
+3. **R10-03 / R10-04** 已在 `src/number-keyboard.ts:183–222` 将选区、字素和长度复核放在写入前。增加其他输入法覆盖时，继续保留前导零、emoji 两侧数字和选区中途改变三种输入。
+4. **R10-05** 已在 `src/wheel-picker.ts:264–272,469` 先结算位置再取值。回归在一次脚本任务中设置滚动位置并确认，避免等待滚动事件自然到达。
+5. **R10-28** 真机先复用 `test/browser/mobile-gestures-extra.spec.mjs:62` 的顶部上拉场景，再分别加入到达最高点、列表中段、第二指按下和屏幕边缘取消。记录 body.scrollTop、currentHeight 及关闭次数，检查只有一个手势消费者。
+
+### 快速修复清单
+
+- [ ] R10-29 在 `test/browser/mobile.spec.mjs:718` 的断言中同时采集 CSS 高度、视口和手柄值，保留 2px 容差。
+- [ ] R10-30 在 `examples/mobile/settings.js:77` 区分数据同步和选中值同步。普通滚动无需序列化整个候选树。
+
+### 看起来可疑但当前设计合理
+
+- `src/wheel-picker.ts:87–95,220–225` 只倾斜内部展示节点，命中区域和平面吸附坐标保持一致。直接变换整行会影响点击与滚动对齐。
+- `src/bottom-panel.ts:64–80,279–294` 的内容区触摸路径与鼠标路径各自存在，以便满高时向上滚动可交回浏览器。不能简单给整个内容区统一设置 touch-action 为 none。
+- `src/notice-bar.ts:73,143–159` 的当前项与全文使用同名槽。切换到减少动态效果时释放当前槽，保证所有富文本可见。F102、F114 有对应断言。
+- `src/submit-bar.ts:100–114` 将整数和小数部分分开本地化，是为了保留接近安全整数上限时的最小货币单位精度。N78 以最大安全整数覆盖。
+
+### 验证记录与边界
+
+- 检查 README、包清单、docs 下的核心与适配器约定和旧审计。查看最近 200 条提交（实际 86 条）及近半年文件统计，列出长度和修改次数前 20。高频且较大的文件包括 README、示例壳、公开入口、API 快照和表格。此次审查保留在移动组件及其直接依赖内。
+- 类型检查、构建、146 项 Node 测试、115 个公开入口的 API 核对、发布包校验、11 个示例页面和差异空白检查。声明导出选择见 `src/index.ts:15–24`，包容积与原因见 `review/package-budget.json:6–20`。新增一个内部辅助模块及声明，无运行时依赖变更。
+- npm audit 报告 0 个已知漏洞。未安装 knip、madge、depcheck，未配置覆盖率命令。用 TypeScript 预处理器检查了 178 个源码文件的本地静态导入，未发现环，未据此推断没有死代码。安全边界检查了 `src/internal/mobile-navigation.ts:22–30` 的链接协议、`examples/mobile/settings.js:116–140` 的 JSON 数据校验和 `src/wheel-picker.ts:225` 的文本渲染。
+- 建议复跑 `npx playwright test "mobile.*spec.mjs" --project chromium --project webkit`。原生触控注入限制见 R10-28。专用用例之外没有做全库浏览器回归，也没有真机验证。
+
+### 待维护者确认
+
+- `src/tab-bar.ts:163–165` 保留外部设置的 value。暂时移除选中项会回退，恢复数据后又会回到原项。动态权限场景是否期望永久清除原值？
+- `src/number-keyboard.ts:30` 的弹出层采用固定定位。若产品必须嵌入带 transform 的容器，需要明确是否提供顶层挂载方式。
+- `src/internal/mobile-navigation.ts:22–30` 仅接受 HTTP(S) 目标。是否需要让业务提供自定义协议处理器？
+
 ## 第九轮修复记录 · 2026-12-09
 
 | 发现 | 修复与回归 |

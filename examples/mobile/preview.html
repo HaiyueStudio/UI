@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN" data-hy-locale="zh-CN" data-hy-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Haiyue UI · 组件预览</title>
+  <link rel="stylesheet" href="../../themes/haiyue-light.css">
+  <link rel="stylesheet" href="../../themes/haiyue-dark.css">
+  <link rel="stylesheet" href="../terracotta-skin.css">
+  <link rel="stylesheet" href="./mobile.css">
+  <link rel="stylesheet" href="../range-demo.css">
+  <script type="module">
+    import { defineHaiyueUI } from '../../dist/index.js';
+    defineHaiyueUI();
+    const params = new URLSearchParams(location.search);
+    const key = params.get('demo');
+    if (key || window === window.top) {
+      const { demos } = await import('./catalog.js');
+      const { renderSamples } = await import('./render-samples.js');
+      const demo = demos.get(key);
+      const main = document.querySelector('main');
+      if (demo) {
+        const root = document.documentElement;
+        const theme = params.get('theme');
+        if (theme === 'dark') root.dataset.hyTheme = 'dark';
+        if (theme === 'custom') root.dataset.designSkin = 'terracotta';
+        document.title = demo.label + ' · Haiyue UI';
+        main.classList.add('phone-samples');
+        const render = () => renderSamples(main, key, demo, { title: demo.label });
+        try {
+          const { readPreviewState } = await import('./preview-state.js');
+          const { edits, overrides } = await readPreviewState(location.hash, key, demo.fields);
+          if (theme === 'custom') {
+            const { validThemeOverrides } = await import('../theme-editor.js');
+            for (const [name, value] of Object.entries(validThemeOverrides(overrides))) root.style.setProperty(name, value);
+          }
+          const target = render();
+          for (const [index, value] of edits) {
+            if (demo.fields[index].write(target, value)) throw new Error('Invalid field');
+          }
+        } catch {
+          render();
+          const warning = document.createElement('p');
+          warning.setAttribute('role', 'status');
+          warning.textContent = '无法还原链接中的参数，已显示默认示例。';
+          main.prepend(warning);
+        }
+      } else {
+        const link = document.createElement('a');
+        link.href = '../#mobile';
+        link.textContent = '查看移动端组件目录';
+        main.append(link);
+      }
+    }
+  </script>
+</head>
+<body>
+  <main class="preview-content component-samples"></main>
+</body>
+</html>

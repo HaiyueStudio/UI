@@ -17,7 +17,11 @@ test('skin choices remain compact and centered in both built-in and custom skins
       expect(content.x).toBeGreaterThanOrEqual(button.x);
       expect(content.x + content.width).toBeLessThanOrEqual(button.x + button.width);
     }
-    await expect(page.locator('#theme-settings-open').getByRole('button')).toHaveCSS('height', '34px');
+    const settings = page.locator('#theme-settings-open');
+    const button = await settings.getByRole('button').boundingBox();
+    const icon = await settings.locator('hy-icon').boundingBox();
+    expect(button.height).toBe(34);
+    expect(Math.abs(icon.x + icon.width / 2 - button.x - button.width / 2)).toBeLessThan(0.5);
   }
 });
 

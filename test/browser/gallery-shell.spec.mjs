@@ -2,6 +2,48 @@ import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => { await page.goto('/examples/'); });
 
+test('the editor link sits beside the catalog tabs and opens a standalone page in either view', async ({ page }) => {
+  const tablist = page.getByRole('tablist', { name: '示例分类' });
+  const editorLink = page.getByRole('link', { name: '原型编辑器', exact: true });
+  await expect(page.locator('#prototype-editor')).toHaveCount(0);
+  await expect(page.locator('#component-nav').getByRole('link', { name: '原型编辑器' })).toHaveCount(0);
+  await expect(tablist.getByRole('tab')).toHaveCount(2);
+  await expect(page.locator('.sidebar .catalog-switcher')).toContainText('原型编辑器');
+
+  await editorLink.press('Enter');
+  await expect(page).toHaveURL(/\/examples\/prototype-editor\/$/u);
+  await expect(page.getByRole('heading', { name: '原型编辑器', level: 1 })).toBeVisible();
+  await expect(page.locator('#prototype-viewport')).toBeVisible();
+  await expect(page.locator('#gallery-shell')).toHaveCount(0);
+  await page.getByRole('link', { name: '返回组件示例' }).click();
+  await expect(page).toHaveURL(/\/examples\/$/u);
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await tablist.getByRole('tab', { name: '移动端' }).click();
+  await expect(page.locator('#compact-gallery-slot').getByRole('link', { name: '原型编辑器' })).toBeVisible();
+  const bounds = await editorLink.boundingBox();
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  await editorLink.click();
+  await expect(page).toHaveURL(/\/examples\/prototype-editor\/$/u);
+  await expect(page.locator('#prototype-viewport')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/examples\/#mobile$/u);
+  await expect(tablist.getByRole('tab', { name: '移动端' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('the previous editor link forwards to the standalone editor with the saved skin', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('haiyue-gallery-theme-v1', JSON.stringify({
+    skin: 'custom',
+    overrides: { '--hy-canvas-color': '#ccddee' },
+  })));
+  await page.goto('/examples/#prototype-editor');
+  await expect(page).toHaveURL(/\/examples\/prototype-editor\/$/u);
+  await expect(page.locator('html')).toHaveAttribute('data-gallery-skin', 'custom');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(204, 221, 238)');
+  await expect(page.locator('.prototype-editor')).toHaveCSS('background-color', 'rgb(255, 253, 248)');
+  await expect(page.locator('.prototype-edit-frame')).toHaveCount(5);
+});
+
 test('gallery shell dogfoods Haiyue inputs, buttons, and status components', async ({ page }) => {
   await expect(page.locator('.theme-picker hy-button[data-theme]')).toHaveCount(3);
   await expect(page.locator('#theme-settings-open')).toHaveCount(1);

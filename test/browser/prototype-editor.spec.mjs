@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 async function openEditor(page) {
   await page.setViewportSize({ width: 1536, height: 1000 });
-  await page.goto('/examples/#prototype-editor');
+  await page.goto('/examples/prototype-editor/');
   const editor = page.locator('#prototype-editor');
   await expect(editor.locator('.prototype-edit-frame')).toHaveCount(5);
   return editor;
@@ -223,7 +223,10 @@ test('prototype fullscreen keeps editor controls usable and restores its draft',
     [...element.children].map(pane => pane.getBoundingClientRect().x));
   expect(paneLayout[0]).toBeLessThan(paneLayout[1]);
   expect(paneLayout[1]).toBeLessThan(paneLayout[2]);
+  await page.clock.install();
+  await page.mouse.move(0, 0);
   await fullscreen.hover();
+  await page.clock.runFor(1000);
   await expect(editor.getByRole('tooltip', { name: '退出全屏', exact: true })).toBeVisible();
   await addBlock(editor);
   await fullscreen.click();
@@ -426,10 +429,14 @@ test('prototype export reports missing artwork and retries after the failed requ
   await expect(editor.locator('#prototype-artwork-status')).toHaveText('');
   expect(requests).toBe(3);
   const exported = await context.newPage();
-  await exported.setContent(html);
+  await exported.setContent(html, { waitUntil: 'domcontentloaded', timeout: 20_000 });
   const image = exported.locator('hy-masonry img').first();
   await expect(image).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
-  await expect.poll(() => image.evaluate(element => element.naturalWidth)).toBeGreaterThan(0);
+  const width = await image.evaluate(async element => {
+    await element.decode();
+    return element.naturalWidth;
+  });
+  expect(width).toBeGreaterThan(0);
 });
 
 test('prototype restores a draft and workspace selection and imports a validated project', async ({ page }) => {

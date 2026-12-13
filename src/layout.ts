@@ -1,3 +1,5 @@
+import { upgradeProperties } from './internal/upgrade-properties.js';
+
 /** Application landmark layout. Supply regions with the named slots and main content with the default slot. */
 export class HYLayout extends HTMLElement {
   static get observedAttributes(): string[] { return ['aside-position', 'aside-width', 'sticky-header', 'main-label']; }
@@ -13,8 +15,8 @@ export class HYLayout extends HTMLElement {
       footer { grid-area: footer; } [hidden] { display: none !important; }
       :host([sticky-header]) header { position: sticky; inset-block-start: 0; z-index: var(--hy-layout-header-z-index, 1); }
       @media (max-width: 540px) {
-        :host, :host([aside-position="end"]) { grid-template: 'header' auto 'aside' auto 'main' minmax(0,1fr) 'footer' auto / minmax(0,1fr); }
-        aside { inline-size: auto; max-inline-size: none; }
+        :host(:not([responsive="false"])) { grid-template: 'header' auto 'aside' auto 'main' minmax(0,1fr) 'footer' auto / minmax(0,1fr); }
+        :host(:not([responsive="false"])) aside { inline-size: auto; max-inline-size: none; }
       }
     `;
     const regions = [['header', document.createElement('header')], ['aside', document.createElement('aside')], ['', this._main], ['footer', document.createElement('footer')]] as const;
@@ -28,6 +30,12 @@ export class HYLayout extends HTMLElement {
       region.append(slot); root.append(region);
     }
   }
+  connectedCallback(): void {
+    upgradeProperties(this, 'asideWidth', 'asidePosition', 'stickyHeader', 'responsive');
+  }
+  /** Stack the sidebar above the main content on viewports up to 540px wide. */
+  get responsive(): boolean { return this.getAttribute('responsive') !== 'false'; }
+  set responsive(value: boolean) { this.setAttribute('responsive', String(Boolean(value))); }
   attributeChangedCallback(): void {
     const label = this.getAttribute('main-label');
     if (label) this._main.setAttribute('aria-label', label); else this._main.removeAttribute('aria-label');

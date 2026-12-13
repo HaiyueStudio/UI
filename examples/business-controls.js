@@ -9,6 +9,13 @@ export function initializeBusinessControls() {
   const transfer = byId('business-transfer');
   transfer.options = teammates;
   transfer.values = ['web'];
+  const otp = byId('business-otp');
+  byId('business-otp-length').addEventListener('change', event => { otp.length = Number(event.target.value); });
+  byId('business-otp-width').addEventListener('change', event => {
+    otp.style.setProperty('--hy-input-otp-digit-width', event.target.value);
+  });
+  byId('business-otp-mask').addEventListener('checked-change', ({ detail }) => { otp.mask = detail.checked; });
+  byId('business-otp-alphanumeric').addEventListener('checked-change', ({ detail }) => { otp.alphanumeric = detail.checked; });
   byId('business-tag').values = ['设计系统', '无障碍'];
   const select = byId('business-select');
   select.options = teammates;

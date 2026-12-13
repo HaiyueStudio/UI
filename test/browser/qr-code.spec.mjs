@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import jsQR from 'jsqr';
+import { decode } from './qr-decode.mjs';
 
 const value = 'https://haiyuestudio.github.io/UI/';
 const icon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" rx="4" fill="#554cc6"/><path d="M10 10v20m20-20v20M10 20h20" stroke="white" stroke-width="4"/></svg>');
@@ -7,17 +7,6 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/test/browser/qr-code.html');
   await expect(page.locator('#qr')).toHaveJSProperty('status', 'ready');
 });
-
-async function decode(page, element = page.locator('#qr')) {
-  const png = await element.locator('.frame').screenshot();
-  const image = await page.evaluate(async base64 => {
-    const image = new Image(); image.src = `data:image/png;base64,${base64}`; await image.decode();
-    const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
-    const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
-    return { width: image.width, height: image.height, data: Array.from(context.getImageData(0, 0, image.width, image.height).data) };
-  }, png.toString('base64'));
-  return jsQR(new Uint8ClampedArray(image.data), image.width, image.height)?.data;
-}
 
 test('explicit registration, constructor contract, accessible SVG and independently decoded values', async ({ page }) => {
   expect(await page.evaluate(() => window.registeredOnImport)).toBe(false);
@@ -145,10 +134,10 @@ test('gallery changes payload, switches icon modes and maintains alphabetical ca
   await page.locator('#qr-code-icon-mode').selectOption('none'); await expect(qr.locator('.icon')).toBeHidden();
   await expect(page.locator('#qr-code-level')).toHaveValue('M'); await expect(page.locator('#qr-code-level')).toBeEnabled();
   await page.locator('#qr-code-value').fill('海月 UI'); expect(await decode(page, qr)).toBe('海月 UI');
-  const links = await page.locator('#component-nav a').evaluateAll(links => links.map(link => link.hash.slice(1)));
+  const links = await page.locator('#pc-component-nav a').evaluateAll(links => links.map(link => link.hash.slice(1)));
   expect(links.slice(links.indexOf('input'), links.indexOf('radio') + 1)).toEqual([
     'input', 'input-number-component', 'input-otp', 'input-tag', 'mentions', 'qr-code', 'radio',
   ]);
-  expect(await page.locator('.component-section').evaluateAll(sections => sections.map(section => section.id))).toEqual(links);
+  expect(await page.locator('#pc-gallery .component-section').evaluateAll(sections => sections.map(section => section.id))).toEqual(links);
   expect(errors).toEqual([]);
 });

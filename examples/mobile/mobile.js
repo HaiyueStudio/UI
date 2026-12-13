@@ -10,6 +10,8 @@ import { defineTabBarComponents } from '../../dist/tab-bar.js';
 import { defineWheelPickerComponents } from '../../dist/wheel-picker.js';
 import { defineIndexBarComponents } from '../../dist/index-bar.js';
 import { defineBottomPanelComponents } from '../../dist/bottom-panel.js';
+import { defineSubmitBarComponents } from '../../dist/submit-bar.js';
+import './shared-examples.js';
 
 defineActionSheetComponents();
 defineCellComponents();
@@ -23,13 +25,15 @@ defineTabBarComponents();
 defineWheelPickerComponents();
 defineIndexBarComponents();
 defineBottomPanelComponents();
+defineSubmitBarComponents();
 
 const byId = id => document.getElementById(id);
 const tabs = byId('tabs');
 const nav = byId('navigation');
 const sheet = byId('actions');
 const bookingPanel = byId('booking-panel');
-const pages = { home: '工作台', messages: '消息', account: '账户', contacts: '通讯录', booking: '预约', shared: '通用' };
+const checkoutBar = byId('checkout-bar');
+const pages = { home: '工作台', messages: '消息', account: '账户', contacts: '通讯录', booking: '预约', checkout: '结算', shared: '通用' };
 let active = 'home';
 let previous = 'home';
 let unread = 2;
@@ -44,6 +48,7 @@ function show(page) {
   if (!Object.hasOwn(pages, page) || page === active) return;
   previous = active; active = page; tabs.value = page; nav.heading = pages[page];
   for (const key of Object.keys(pages)) byId(key).hidden = key !== page;
+  checkoutBar.hidden = page !== 'checkout';
   document.querySelector('.preview-content').scrollTop = 0;
   for (const cell of document.querySelectorAll('hy-swipe-cell[open]')) cell.open = false;
 }
@@ -64,22 +69,9 @@ sheet.addEventListener('action-select', event => {
   if (event.detail.value === 'theme') toggleTheme();
 });
 
-const themeTokens = new Set();
-function applyTheme(theme, tokens = {}) {
-  const root = document.documentElement;
-  root.dataset.hyTheme = theme === 'dark' ? 'dark' : 'light';
-  for (const name of themeTokens) root.style.removeProperty(name);
-  themeTokens.clear();
-  for (const [name, value] of Object.entries(tokens)) {
-    root.style.setProperty(name, value);
-    themeTokens.add(name);
-  }
-}
-
 function toggleTheme() {
-  const dark = document.documentElement.dataset.hyTheme !== 'dark';
-  applyTheme(dark ? 'dark' : 'light');
-  send('theme', dark);
+  const root = document.documentElement;
+  root.dataset.hyTheme = root.dataset.hyTheme === 'dark' ? 'light' : 'dark';
 }
 
 const tasks = byId('tasks');
@@ -141,25 +133,32 @@ byId('directory').addEventListener('index-change', event => {
 bookingPanel.snapPoints = [260, 440, 620];
 bookingPanel.addEventListener('modal-open', () => byId('booking-confirmation').setAttribute('value', wheel.value));
 byId('open-booking-panel').addEventListener('click', () => bookingPanel.showModal());
-
-function send(type, value) {
-  if (window.parent !== window) window.parent.postMessage({ source: 'haiyue-mobile-workbench', type, value }, location.origin);
+for (const button of document.querySelectorAll('[data-demo-close]')) {
+  button.addEventListener('click', () => button.parentElement.close());
 }
 
-window.addEventListener('message', event => {
-  if (event.origin !== location.origin || event.source !== window.parent || event.data?.source !== 'haiyue-mobile-gallery') return;
-  const { type, value } = event.data;
-  if (type === 'request-ready') send('ready');
-  else if (type === 'theme' && value) applyTheme(value.theme, value.tokens);
-  else if (type === 'demo') {
-    if (value === 'actions') sheet.showModal();
-    else if (value === 'booking-panel') {
-      show('booking');
-      bookingPanel.showModal();
-    } else if (['shared-form', 'shared-display', 'shared-feedback'].includes(value)) {
-      show('shared');
-      byId(value).scrollIntoView({ block: 'start' });
-    } else show(value);
-  }
+const checkoutQuantity = byId('checkout-quantity');
+const checkoutStatus = byId('checkout-status');
+const currency = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
+let submittedQuantity = null;
+function syncCheckout() {
+  const count = checkoutQuantity.validity.valid ? checkoutQuantity.value : null;
+  checkoutBar.value = count === null ? '—' : currency.format(count * 39);
+  checkoutBar.disabled = count === null || count === submittedQuantity;
+  if (count !== submittedQuantity) checkoutStatus.textContent = '';
+}
+checkoutQuantity.addEventListener('input', syncCheckout);
+checkoutQuantity.addEventListener('value-change', syncCheckout);
+checkoutBar.addEventListener('submit-request', () => {
+  submittedQuantity = checkoutQuantity.value;
+  const total = checkoutBar.value;
+  checkoutBar.loading = true;
+  checkoutQuantity.disabled = true;
+  checkoutStatus.textContent = '正在提交订单…';
+  setTimeout(() => {
+    checkoutBar.loading = false;
+    checkoutBar.disabled = true;
+    checkoutQuantity.disabled = false;
+    checkoutStatus.textContent = `已提交订单，合计 ${total}`;
+  }, 480);
 });
-send('ready');

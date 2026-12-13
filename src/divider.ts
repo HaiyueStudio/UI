@@ -1,6 +1,6 @@
 export type HYDividerOrientation = 'horizontal' | 'vertical';
 export type HYDividerLineStyle = 'solid' | 'dashed' | 'dotted' | 'double';
-export type HYDividerTextPlacement = 'start' | 'center' | 'end';
+export type HYDividerTextPlacement = 'start' | 'center' | 'end' | 'left' | 'right';
 
 function boundedNumber(value: unknown, fallback: number, min: number, max: number): number {
   if (value == null || value === '') return fallback;
@@ -14,6 +14,7 @@ export class HYDivider extends HTMLElement {
   private readonly _label = document.createElement('span');
   private readonly _slot = document.createElement('slot');
   private readonly _fallback = document.createElement('span');
+  private readonly _textChanges = new MutationObserver(() => this._syncLabel());
   private readonly _after = document.createElement('span');
 
   static get observedAttributes(): string[] {
@@ -28,8 +29,11 @@ export class HYDivider extends HTMLElement {
       .divider { display: flex; width: 100%; align-items: center; gap: var(--_spacing, var(--hy-divider-text-gap, var(--hy-space-6, 12px))); box-sizing: border-box; }
       .line { flex: 1 1 auto; min-width: 0; height: 0; border-top: var(--_thickness, 1px) var(--_line-style, solid) var(--_color, var(--hy-divider-color, var(--hy-border-color, #3d4654))); }
       .label { flex: 0 0 auto; max-width: min(70%, 64ch); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .label[hidden] { display: none; }
+      [hidden] { display: none; }
+      :host .divider .line.before[data-full] { flex: 1; }
+      :host([text-placement="left"]) .before:dir(ltr), :host([text-placement="right"]) .before:dir(rtl),
       :host([text-placement="start"]) .before { flex: 0 0 var(--hy-divider-edge-length, 24px); }
+      :host([text-placement="right"]) .after:dir(ltr), :host([text-placement="left"]) .after:dir(rtl),
       :host([text-placement="end"]) .after { flex: 0 0 var(--hy-divider-edge-length, 24px); }
       :host([orientation="vertical"]) { display: inline-block; width: max-content; height: var(--hy-divider-vertical-height, 1.4em); vertical-align: middle; }
       :host([orientation="vertical"]) .divider { width: auto; height: 100%; flex-direction: column; }
@@ -40,12 +44,16 @@ export class HYDivider extends HTMLElement {
     `;
     this._divider.className = 'divider'; this._divider.part.add('divider'); this._divider.setAttribute('role', 'separator');
     this._before.className = 'line before'; this._before.part.add('line', 'line-before'); this._before.setAttribute('aria-hidden', 'true');
-    this._label.className = 'label'; this._label.part.add('text'); this._fallback.className = 'fallback'; this._fallback.part.add('fallback'); this._slot.append(this._fallback); this._label.append(this._slot);
+    this._label.className = 'label'; this._label.part.add('text'); this._fallback.className = 'fallback'; this._fallback.part.add('fallback'); this._label.append(this._slot, this._fallback);
     this._after.className = 'line after'; this._after.part.add('line', 'line-after'); this._after.setAttribute('aria-hidden', 'true'); this._divider.append(this._before, this._label, this._after); root.append(style, this._divider);
     this._slot.addEventListener('slotchange', () => this._syncLabel());
   }
 
-  connectedCallback(): void { this._render(); }
+  connectedCallback(): void {
+    this._textChanges.observe(this, { characterData: true, subtree: true });
+    this._render();
+  }
+  disconnectedCallback(): void { this._textChanges.disconnect(); }
   attributeChangedCallback(): void { this._render(); }
 
   get orientation(): HYDividerOrientation { return this.getAttribute('orientation') === 'vertical' ? 'vertical' : 'horizontal'; }
@@ -55,9 +63,9 @@ export class HYDivider extends HTMLElement {
   }
   set lineStyle(value: HYDividerLineStyle) { this.setAttribute('line-style', value === 'dashed' || value === 'dotted' || value === 'double' ? value : 'solid'); }
   get textPlacement(): HYDividerTextPlacement {
-    const value = this.getAttribute('text-placement'); return value === 'start' || value === 'end' ? value : 'center';
+    const value = this.getAttribute('text-placement'); return value === 'start' || value === 'end' || value === 'left' || value === 'right' ? value : 'center';
   }
-  set textPlacement(value: HYDividerTextPlacement) { this.setAttribute('text-placement', value === 'start' || value === 'end' ? value : 'center'); }
+  set textPlacement(value: HYDividerTextPlacement) { this.setAttribute('text-placement', value === 'start' || value === 'end' || value === 'left' || value === 'right' ? value : 'center'); }
   get label(): string { return this.getAttribute('label') ?? ''; }
   set label(value: string) { const normalized = String(value); if (normalized) this.setAttribute('label', normalized); else this.removeAttribute('label'); }
   get thickness(): number { return boundedNumber(this.getAttribute('thickness'), 1, 1, 12); }
@@ -76,7 +84,11 @@ export class HYDivider extends HTMLElement {
   }
   private _syncLabel(): void {
     const hasSlottedText = this._slot.assignedNodes().some(node => node.nodeType === Node.ELEMENT_NODE || Boolean(node.textContent?.trim()));
-    this._label.hidden = !hasSlottedText && !this.label;
+    this._slot.hidden = !hasSlottedText;
+    this._fallback.hidden = hasSlottedText;
+    this._label.hidden = !hasSlottedText && !this.label.trim();
+    this._before.toggleAttribute('data-full', this._label.hidden);
+    this._after.hidden = this._label.hidden;
   }
 }
 

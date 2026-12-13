@@ -13,9 +13,23 @@ export class HYInputOTP extends HYEditableValue<string, HTMLInputElement> {
     const root = this.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
     style.textContent = HY_EDITOR_STYLES + `
+      :host { max-inline-size: 100%; }
       .control { position: relative; inline-size: fit-content; max-inline-size: 100%; }
       .slots { display: flex; flex-wrap: wrap; gap: var(--hy-space-3, 6px); }
-      [part="digit"] { min-inline-size: 1.8em; min-block-size: var(--hy-default-control-height, var(--hy-control-height-md, 34px)); display: grid; place-items: center; border: 1px solid var(--hy-border-color, #3d4654); border-radius: var(--hy-radius-sm, 4px); background: var(--hy-input-bg-color, #171d27); font-variant-numeric: tabular-nums; }
+      [part="digit"] {
+        --_digit-height: var(--hy-default-control-height, var(--hy-control-height-md, 34px));
+        box-sizing: border-box;
+        inline-size: var(--hy-input-otp-digit-width, max(2.75em, var(--_digit-height)));
+        max-inline-size: 100%;
+        min-block-size: var(--_digit-height);
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--hy-border-color, #3d4654);
+        border-radius: var(--hy-radius-sm, 4px);
+        background: var(--hy-input-bg-color, #171d27);
+        font-size: var(--hy-font-size-md, 14px);
+        font-variant-numeric: tabular-nums;
+      }
       input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; cursor: text; }
       .control:focus-within [data-active] { outline: 2px solid var(--hy-focus-border-color, #79a8ff); }
       :host([disabled]) .control { opacity: .55; }
