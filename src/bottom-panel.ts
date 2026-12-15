@@ -33,7 +33,7 @@ export class HYBottomPanel extends HYModal {
   private _stopResizeLocale: (() => void) | undefined;
 
   static override get observedAttributes(): string[] {
-    return [...new Set([...super.observedAttributes, ...resizeAttributes, 'resize-label'])];
+    return [...new Set([...super.observedAttributes, ...resizeAttributes, 'resize-label', 'non-modal'])];
   }
 
   constructor() {
@@ -43,7 +43,8 @@ export class HYBottomPanel extends HYModal {
     this._body = root.querySelector('[part="body"]')!;
     const style = document.createElement('style');
     style.textContent = `
-      :host dialog, :host([centered="false"]) dialog { inset: auto 0 0; margin: 0 auto; width: min(100%, var(--_hy-modal-width, var(--hy-bottom-panel-max-width, 560px))); max-width: 100%; height: var(--_hy-bottom-panel-height); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); border-radius: var(--hy-bottom-panel-radius, var(--hy-radius-xl, 12px)) var(--hy-bottom-panel-radius, var(--hy-radius-xl, 12px)) 0 0; transform: translateY(var(--_hy-bottom-panel-offset, 0px)); transition: height var(--hy-bottom-panel-duration, 180ms) ease, transform var(--hy-bottom-panel-duration, 180ms) ease; }
+      :host dialog, :host([centered="false"]) dialog { position: fixed; inset: auto 0 var(--_hy-bottom-panel-viewport-offset, 0px); margin: 0 auto; width: min(100%, var(--_hy-modal-width, var(--hy-bottom-panel-max-width, 560px))); max-width: 100%; height: var(--_hy-bottom-panel-height); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); border-radius: var(--hy-bottom-panel-radius, var(--hy-radius-xl, 12px)) var(--hy-bottom-panel-radius, var(--hy-radius-xl, 12px)) 0 0; transform: translateY(var(--_hy-bottom-panel-offset, 0px)); transition: height var(--hy-bottom-panel-duration, 180ms) ease, transform var(--hy-bottom-panel-duration, 180ms) ease; }
+      :host([non-modal]) dialog { z-index: var(--hy-bottom-panel-z-index, 10); }
       :host dialog[open] { animation: hy-bottom-panel-enter var(--hy-bottom-panel-duration, 180ms) ease-out; }
       :host(:not([open])) dialog[open] { pointer-events: none; }
       :host dialog[data-resizing] { transition: none; user-select: none; }
@@ -57,8 +58,8 @@ export class HYBottomPanel extends HYModal {
       .resize-handle:focus-visible { outline: 2px solid var(--hy-focus-border-color, #799cff); outline-offset: -3px; }
       [part="header"] { min-height: var(--hy-mobile-target-size, 44px); padding: 0 var(--hy-space-2, 4px) 0 var(--hy-space-8, 16px); }
       [part="close-button"] { min-width: var(--hy-mobile-target-size, 44px); min-height: var(--hy-mobile-target-size, 44px); }
-      [part="body"] { overscroll-behavior-y: contain; padding-block-start: var(--hy-space-5, 10px); padding-block-end: max(var(--hy-space-7, 14px), env(safe-area-inset-bottom, 0px)); }
-      [part="footer"] { padding-block-end: max(var(--hy-space-6, 12px), env(safe-area-inset-bottom, 0px)); }
+      [part="body"] { overscroll-behavior-y: contain; padding-block-start: var(--hy-space-5, 10px); padding-block-end: max(var(--hy-space-7, 14px), var(--hy-safe-area-bottom, env(safe-area-inset-bottom, 0px))); }
+      [part="footer"] { padding-block-end: max(var(--hy-space-6, 12px), var(--hy-safe-area-bottom, env(safe-area-inset-bottom, 0px))); }
       :host dialog[data-overflow] { overflow-y: auto; overscroll-behavior-y: contain; }
       :host dialog[data-overflow] .resize-handle, :host([drag-header]) dialog[data-overflow] [part="header"] { touch-action: pan-y; cursor: auto; }
       dialog[data-overflow] [part="body"] { flex: none; overflow: visible; }
@@ -83,7 +84,7 @@ export class HYBottomPanel extends HYModal {
         const touch = [...event.changedTouches].find(touch => touch.identifier === gesture.origin.identifier);
         if (!touch) return;
         this._touch = undefined;
-        gesture.resize?.end(touch.clientY, name === 'touchcancel' || event.touches.length > 0 || topModal(this.ownerDocument) !== this);
+        gesture.resize?.end(touch.clientY, name === 'touchcancel' || event.touches.length > 0 || !this._canInteract);
       });
     }
     const header = root.querySelector('header')!;
@@ -107,12 +108,12 @@ export class HYBottomPanel extends HYModal {
 
   override connectedCallback(): void {
     upgradeProperties(this, 'snapPoints', 'snapIndex', 'resizeDisabled', 'height', 'minHeight', 'maxHeight',
-      'initialHeight', 'dragToClose', 'dragHeader', 'magnetic', 'contentDraggable', 'closeThreshold', 'closeAnimated', 'closeDuration', 'open');
+      'initialHeight', 'dragToClose', 'dragHeader', 'magnetic', 'contentDraggable', 'closeThreshold', 'closeAnimated', 'closeDuration', 'nonModal', 'open');
     this._stopResizeLocale = watchLocale(this, () => this._sync());
     this._listeners = new AbortController();
     for (const node of this._chrome) this._layoutObserver.observe(node, { box: 'border-box' });
     const view = this.ownerDocument.defaultView;
-    const resize = () => { this._cancelResize(); this._sync(); };
+    const resize = () => { this._cancelResize(); this._syncViewport(); this._sync(); };
     // A second touch may start outside the body, including on the resize handle.
     view?.addEventListener('touchstart', event => {
       if (this._touch && event.touches.length > 1) this._cancelResize();
@@ -120,6 +121,8 @@ export class HYBottomPanel extends HYModal {
     view?.addEventListener('blur', () => this._cancelResize(), { signal: this._listeners.signal });
     view?.addEventListener('resize', resize, { signal: this._listeners.signal });
     view?.visualViewport?.addEventListener('resize', resize, { signal: this._listeners.signal });
+    view?.visualViewport?.addEventListener('scroll', this._syncViewport, { signal: this._listeners.signal });
+    this._syncViewport();
     this.ownerDocument.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || !this._surface.hasAttribute('data-resizing')) return;
       event.preventDefault();
@@ -140,12 +143,29 @@ export class HYBottomPanel extends HYModal {
 
   override attributeChangedCallback(name: string, before: string | null, value: string | null): void {
     if (before === value) return;
-    if (name === 'open' || resizeAttributes.includes(name)) this._cancelResize();
+    if (name === 'open' || name === 'non-modal' || resizeAttributes.includes(name)) this._cancelResize();
     if (name === 'snap-index' || name === 'magnetic' || name === 'height') this._freeHeight = undefined;
     if (name === 'open' && value !== null) this._resetOpeningHeight();
     this._sync();
     super.attributeChangedCallback(name, before, value);
   }
+
+  get nonModal(): boolean { return this.hasAttribute('non-modal'); }
+  set nonModal(value: boolean) { this.toggleAttribute('non-modal', value); }
+  protected override get _modalPresentation(): boolean { return !this.nonModal; }
+
+  private get _canInteract(): boolean {
+    const top = topModal(this.ownerDocument);
+    return this.nonModal ? !top : top === this;
+  }
+
+  private _syncViewport = (): void => {
+    const view = this.ownerDocument.defaultView;
+    const viewport = view?.visualViewport;
+    const offset = view && viewport && viewport.scale === 1
+      ? Math.max(0, view.innerHeight - viewport.height - viewport.offsetTop) : 0;
+    this._surface.style.setProperty('--_hy-bottom-panel-viewport-offset', `${offset}px`);
+  };
 
   get snapPoints(): readonly number[] { return [...this._points]; }
   set snapPoints(points: readonly number[]) {
@@ -299,7 +319,7 @@ export class HYBottomPanel extends HYModal {
   }
 
   private _canDragContent(event: Event): boolean {
-    if (!this.contentDraggable || !this.open || topModal(this.ownerDocument) !== this || this.resizeDisabled || this._surface.hasAttribute('data-overflow') || this._body.scrollTop > 0 || event.defaultPrevented ||
+    if (!this.contentDraggable || !this.open || !this._canInteract || this.resizeDisabled || this._surface.hasAttribute('data-overflow') || this._body.scrollTop > 0 || event.defaultPrevented ||
         !dragTargetAllowed(event, this._body, '', HY_DRAG_CANCEL + ',[data-no-panel-drag],[role=slider],hy-pull-refresh,hy-wheel-picker')) return false;
     for (const node of event.composedPath()) {
       if (node === this._body) break;
@@ -320,7 +340,7 @@ export class HYBottomPanel extends HYModal {
     const gesture = this._touch;
     if (!gesture) return;
     const touch = event.touches[0];
-    if (!event.cancelable || event.defaultPrevented || event.touches.length !== 1 || touch?.identifier !== gesture.origin.identifier || topModal(this.ownerDocument) !== this) {
+    if (!event.cancelable || event.defaultPrevented || event.touches.length !== 1 || touch?.identifier !== gesture.origin.identifier || !this._canInteract) {
       this._cancelResize(); return;
     }
     if (!gesture.resize) {
@@ -334,7 +354,7 @@ export class HYBottomPanel extends HYModal {
   };
 
   private _beginResize = (origin: PointerEvent): void => {
-    if (origin.defaultPrevented || !this.open || topModal(this.ownerDocument) !== this || this.resizeDisabled || this._touch ||
+    if (origin.defaultPrevented || !this.open || !this._canInteract || this.resizeDisabled || this._touch ||
         origin.pointerType === 'touch' && this._surface.hasAttribute('data-overflow')) return;
     const target = origin.currentTarget as HTMLElement;
     let resize: Resize | undefined;

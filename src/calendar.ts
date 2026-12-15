@@ -1,6 +1,7 @@
 import { addCalendarMonths, addDays, addMonths, calendarDays, parseISODate, toISODate, toISOWeek } from './internal/date-grid.js';
-import { HYEditableValue, HY_EDITOR_STYLES, HY_VALUE_ATTRIBUTES } from './internal/editable-value.js';
+import { decodeStringList, encodeStringList, HYEditableValue, HY_EDITOR_STYLES, HY_VALUE_ATTRIBUTES } from './internal/editable-value.js';
 import { hyLocale, hyText } from './internal/locale.js';
+import { upgradeProperties } from './internal/upgrade-properties.js';
 
 export interface HYCalendarCell {
   readonly date: string;
@@ -8,19 +9,21 @@ export interface HYCalendarCell {
   readonly today: boolean;
   readonly outside: boolean;
 }
-export interface HYCalendarChangeDetail { readonly value: string; }
+export interface HYCalendarChangeDetail { readonly value: string; readonly values?: readonly string[]; }
+export interface HYCalendarSelectionDetail { readonly values: readonly string[]; }
 export type HYCalendarMode = 'month' | 'year';
 export interface HYCalendarViewChangeDetail { readonly date: string; }
 export interface HYCalendarModeChangeDetail { readonly mode: HYCalendarMode; }
 
 export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
-  static get observedAttributes(): string[] { return [...HY_VALUE_ATTRIBUTES, 'view-date', 'week-start', 'mode', 'show-week', 'min', 'max']; }
+  static get observedAttributes(): string[] { return [...HY_VALUE_ATTRIBUTES, 'view-date', 'week-start', 'mode', 'show-week', 'min', 'max', 'months', 'multiple', 'range']; }
   private readonly _next = document.createElement('button');
   private readonly _today = document.createElement('button');
   private readonly _modeToggle = document.createElement('button');
   private readonly _heading = document.createElement('div');
   private readonly _weekdays = document.createElement('div');
   private readonly _days = document.createElement('div');
+  private _selectionView: string | undefined;
   private _renderCell: ((cell: HYCalendarCell) => Node | string | null) | null = null;
   private _disabledDate: ((date: string) => boolean) | null = null;
 
@@ -43,6 +46,8 @@ export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
       [part="day"] { display: grid; gap: var(--hy-space-2, 4px); align-content: start; text-align: start; min-inline-size: 0; min-block-size: var(--hy-calendar-cell-height, 3rem); overflow-wrap: anywhere; }
       [part="day"][data-outside] { color: var(--hy-muted-text-color, #8290a3); }
       [part="day"][aria-selected="true"] { background: var(--hy-selected-bg-color, #255a91); color: var(--hy-selected-text-color, #fff); }
+      :host([data-multi-month]) [part="days"] { max-block-size: var(--hy-calendar-scroll-height, 380px); overflow-y: auto; overscroll-behavior-block: contain; }
+      [part="month-heading"] { display: block; padding-block: var(--hy-space-4, 8px); font-weight: 600; }
       [part="day"][aria-current] { border-color: var(--hy-accent-color, #79a8ff); }
     `;
     const head = document.createElement('header');
@@ -64,6 +69,33 @@ export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
     this._today.addEventListener('click', () => this.goToDate(toISODate(new Date())));
     this._modeToggle.addEventListener('click', () => this._changeMode(this.mode === 'year' ? 'month' : 'year'));
   }
+  override connectedCallback(): void {
+    upgradeProperties(this, 'months', 'multiple', 'range', 'multipleValues', 'values');
+    super.connectedCallback();
+  }
+
+  override attributeChangedCallback(name: string, before: string | null, after: string | null): void {
+    if (before !== after && (name === 'view-date' || (name === 'months' && this.months === 1))) this._selectionView = undefined;
+    super.attributeChangedCallback(name, before, after);
+  }
+
+  get months(): number {
+    const count = Number(this.getAttribute('months') ?? 1);
+    return Number.isFinite(count) ? Math.min(24, Math.max(1, Math.floor(count))) : 1;
+  }
+  set months(value: number) { this.setAttribute('months', String(value)); }
+  get multiple(): boolean { return this.hasAttribute('multiple'); }
+  set multiple(value: boolean) { this.toggleAttribute('multiple', value); }
+  get range(): boolean { return this.hasAttribute('range'); }
+  set range(value: boolean) { this.toggleAttribute('range', value); }
+  get multipleValues(): string[] { return this._selection; }
+  set multipleValues(value: readonly string[]) { this._setSelection(value); }
+  get values(): [string, string] | null {
+    const values = this._selection;
+    return this.range && values.length === 2 ? [values[0]!, values[1]!] : null;
+  }
+  set values(value: readonly [string, string] | null) { this._setSelection(value ?? []); }
+
   get mode(): HYCalendarMode { return this.getAttribute('mode') === 'year' ? 'year' : 'month'; }
   set mode(value: HYCalendarMode) { this.setAttribute('mode', value); }
   get viewDate(): string { return toISODate(this._view); }
@@ -88,16 +120,53 @@ export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
   set renderCell(value: ((cell: HYCalendarCell) => Node | string | null) | null) { this._renderCell = value; this.renderValue(); }
   get disabledDate(): ((date: string) => boolean) | null { return this._disabledDate; }
   set disabledDate(value: ((date: string) => boolean) | null) { this._disabledDate = value; this.renderValue(); }
-  protected decode(value: string): string { return parseISODate(value) ? value : ''; }
-  protected encode(value: string): string { return this.decode(value); }
+  protected decode(value: string): string {
+    return parseISODate(value) ? value : decodeStringList(value).find(day => parseISODate(day)) ?? '';
+  }
+  protected encode(value: string): string { return parseISODate(value) ? value : ''; }
+
+  private get _selection(): string[] {
+    const raw = this.getAttribute('value') ?? '';
+    const values = parseISODate(raw) ? [raw] : this.range ? this._decodeRange(raw) : decodeStringList(raw).filter(day => parseISODate(day));
+    return this.range ? values.slice(0, 2).sort() : this.multiple ? values : values.slice(0, 1);
+  }
+  private _decodeRange(raw: string): string[] {
+    try {
+      const values: unknown = JSON.parse(raw);
+      return Array.isArray(values) ? values.filter((day): day is string => typeof day === 'string' && Boolean(parseISODate(day))) : [];
+    } catch { return []; }
+  }
+  private _setSelection(values: readonly string[]): void {
+    const valid = values.filter(day => parseISODate(day));
+    const next = this.range ? valid.slice(0, 2).sort() : this.multiple ? valid : valid.slice(0, 1);
+    if (next.length) this.setAttribute('value', this.range ? JSON.stringify(next) : this.multiple ? encodeStringList(next) : next[0]!);
+    else this.removeAttribute('value');
+  }
+  private _choose(day: string): void {
+    if (this.readOnly || this.disabled || !this._available(day)) return;
+    if (this.months > 1 && !this._selectionView && !parseISODate(this.getAttribute('view-date') ?? '')) this._selectionView = this.viewDate;
+    if (!this.range && !this.multiple) { this.commit(day); return; }
+    const selected = this._selection;
+    if (this.range) this._setSelection(selected.length === 1 ? [selected[0]!, day] : [day]);
+    else this._setSelection(selected.includes(day) ? selected.filter(value => value !== day) : [...selected, day]);
+    const values = this._selection;
+    const eventName = this.range ? 'range-change' : 'multiple-change';
+    this.dispatchEvent(new CustomEvent<HYCalendarChangeDetail>('value-change', {
+      detail: { value: this.value, values: [...values] }, bubbles: true, composed: true,
+    }));
+    this.dispatchEvent(new CustomEvent<HYCalendarSelectionDetail>(eventName, {
+      detail: { values }, bubbles: true, composed: true,
+    }));
+  }
   goToDate(value: string): void { const date = parseISODate(value); if (date) this._navigate(date); }
   private get _view(): Date {
-    return addMonths(this._clampDate(parseISODate(this.getAttribute('view-date')) ?? parseISODate(this.value) ?? new Date()), 0);
+    return addMonths(this._clampDate(parseISODate(this.getAttribute('view-date')) ?? parseISODate(this._selectionView) ?? parseISODate(this.value) ?? new Date()), 0);
   }
   private _navigate(date: Date): void {
     const view = toISODate(addMonths(this._clampDate(date), 0));
     if (view === this.viewDate || !parseISODate(view)) return;
     this.viewDate = view;
+    this._days.scrollTop = 0;
     this.dispatchEvent(new CustomEvent<HYCalendarViewChangeDetail>('view-change', { detail: { date: view }, bubbles: true, composed: true }));
   }
   private _clampDate(date: Date): Date {
@@ -124,6 +193,7 @@ export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
     const months = new Intl.DateTimeFormat(locale, { month: 'long' });
     const year = view.getFullYear();
     const active = this.shadowRoot?.activeElement as HTMLElement | null;
+    const selected = this._selection;
     const activeMonth = active?.dataset.month === undefined ? null : Number(active.dataset.month);
     const availableMonths: HTMLButtonElement[] = [];
     const rows = Array.from({ length: 4 }, () => {
@@ -135,7 +205,11 @@ export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
       button.type = 'button'; button.part.add('month'); button.dataset.month = String(month);
       button.disabled = this.disabled || !this._availableMonth(date);
       button.textContent = months.format(date); button.setAttribute('role', 'gridcell');
-      button.setAttribute('aria-selected', String(this.value.startsWith(toISODate(date).slice(0, 7))));
+      const yearMonth = toISODate(date).slice(0, 7);
+      const chosen = this.range && selected.length === 2
+        ? yearMonth >= selected[0]!.slice(0, 7) && yearMonth <= selected[1]!.slice(0, 7)
+        : selected.some(day => day.startsWith(yearMonth));
+      button.setAttribute('aria-selected', String(chosen));
       button.tabIndex = -1;
       if (!button.disabled) availableMonths.push(button);
       button.addEventListener('click', () => {
@@ -179,26 +253,37 @@ export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
       const value = toISODate(target);
       if (!parseISODate(value)) return;
       if (this._available(value)) {
-        this._navigate(target);
+        if (!this._dayButton(value)) this._navigate(target);
         this._focusDay(value);
         return;
       }
       target = addDays(target, direction);
     }
   }
+  private _dayButton(day: string): HTMLButtonElement | undefined {
+    return [...this._days.querySelectorAll<HTMLButtonElement>('button[data-date]:not(:disabled)')]
+      .find(button => button.dataset.date === day);
+  }
   private _focusDay(day: string): void {
     const target = [...this._days.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
     const focused = target.find(button => button.dataset.date === day) ?? target.find(button => !button.hasAttribute('data-outside')) ?? target[0];
     for (const button of target) button.tabIndex = button === focused ? 0 : -1;
     focused?.focus({ preventScroll: true });
+    if (this.months > 1 && focused) {
+      const bounds = this._days.getBoundingClientRect();
+      const button = focused.getBoundingClientRect();
+      if (button.top < bounds.top) this._days.scrollTop += button.top - bounds.top;
+      if (button.bottom > bounds.bottom) this._days.scrollTop += button.bottom - bounds.bottom;
+    }
   }
   protected renderValue(): void {
     const view = this._view;
-    const selection = this.value;
+    const selection = this._selection;
     const active = (this.shadowRoot?.activeElement as HTMLElement | null)?.dataset.date;
     const today = toISODate(new Date());
     const locale = hyLocale(this) ?? (this.ownerDocument.documentElement.lang || undefined);
-    const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(view);
+    const monthFormat = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' });
+    const monthLabel = monthFormat.format(view);
     const fullDate = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
     const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
     const yearly = this.mode === 'year';
@@ -218,7 +303,14 @@ export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
       this._today.disabled ||= today < range[0] || today > range[1];
     }
     this._weekdays.hidden = yearly;
-    this.syncValue(selection, !selection, selection && !this._available(selection) ? hyText(this, 'Enter an available date.') : '');
+    this.toggleAttribute('data-multi-month', !yearly && this.months > 1);
+    this._days.setAttribute('aria-multiselectable', String(this.range || this.multiple));
+    const invalid = selection.some(day => !this._available(day)) || this.range && selection.length === 1;
+    if (this.range || this.multiple) {
+      const data = new FormData();
+      if (this.name && !invalid) for (const day of selection) data.append(this.name, day);
+      this.syncValue(data, !selection.length, invalid ? hyText(this, 'Enter an available date.') : '');
+    } else this.syncValue(selection[0] ?? '', !selection.length, invalid ? hyText(this, 'Enter an available date.') : '');
     if (yearly) { this._renderYear(view, locale); return; }
     const dates = calendarDays(view, this.weekStart);
     this._weekdays.replaceChildren(...dates.slice(0, 7).map(date => {
@@ -228,6 +320,32 @@ export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
       const week = document.createElement('span'); week.part.add('weekday'); week.textContent = hyText(this, 'Week');
       this._weekdays.prepend(week);
     }
+    const continuous = this.months > 1;
+    const children: HTMLElement[] = [];
+    for (let offset = 0; offset < this.months; offset++) {
+      const month = addMonths(view, offset);
+      if (!this._availableMonth(month) || !parseISODate(toISODate(month))) break;
+      if (continuous) {
+        const heading = document.createElement('div'); heading.part.add('month-heading'); heading.setAttribute('role', 'presentation');
+        heading.textContent = monthFormat.format(month);
+        children.push(heading);
+      }
+      children.push(...this._renderMonth(month, selection, today, fullDate, continuous));
+    }
+    const scrollTop = this._days.scrollTop;
+    this._days.replaceChildren(...children);
+    this._days.scrollTop = scrollTop;
+    if (active) this._focusDay(active);
+    else {
+      const choices = [...this._days.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+      const preferred = choices.find(button => button.getAttribute('aria-selected') === 'true' && !button.hasAttribute('data-outside'))
+        ?? choices.find(button => !button.hasAttribute('data-outside')) ?? choices[0];
+      if (preferred) preferred.tabIndex = 0;
+    }
+  }
+
+  private _renderMonth(view: Date, selection: readonly string[], today: string, fullDate: Intl.DateTimeFormat, continuous: boolean): HTMLElement[] {
+    const dates = calendarDays(view, this.weekStart);
     const rows = Array.from({ length: 6 }, () => {
       const row = document.createElement('div'); row.className = 'row'; row.setAttribute('role', 'row'); return row;
     });
@@ -238,10 +356,15 @@ export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
       week.textContent = toISOWeek(thursday).slice(-2);
       row.append(week);
     });
-    let focusable: HTMLButtonElement | undefined;
     dates.forEach((date, index) => {
       const day = toISODate(date);
-      const cell: HYCalendarCell = { date: day, selected: day === selection, today: day === today, outside: date.getMonth() !== view.getMonth() };
+      const outside = date.getMonth() !== view.getMonth();
+      if (continuous && outside) {
+        const spacer = document.createElement('span'); spacer.setAttribute('aria-hidden', 'true');
+        rows[Math.floor(index / 7)]!.append(spacer); return;
+      }
+      const selected = this.range && selection.length === 2 ? day >= selection[0]! && day <= selection[1]! : selection.includes(day);
+      const cell: HYCalendarCell = { date: day, selected, today: day === today, outside };
       const button = document.createElement('button');
       button.type = 'button'; button.part.add('day'); button.dataset.date = day; button.tabIndex = -1;
       button.setAttribute('role', 'gridcell'); button.setAttribute('aria-label', fullDate.format(date)); button.setAttribute('aria-selected', String(cell.selected));
@@ -251,18 +374,15 @@ export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
       const content = this._renderCell?.(cell);
       button.append(String(date.getDate()));
       if (content != null) button.append(content);
-      if (!button.disabled && (day === active || !active && cell.selected || !focusable && !cell.outside)) focusable = button;
       button.addEventListener('click', () => {
-        this._navigate(date);
-        this.commit(day);
+        if (!continuous) this._navigate(date);
+        this._choose(day);
         this._focusDay(day);
       });
       button.addEventListener('keydown', event => this._moveFocus(event, date));
       rows[Math.floor(index / 7)]!.append(button);
     });
-    (focusable ?? rows.flatMap(row => [...row.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')])[0])?.setAttribute('tabindex', '0');
-    this._days.replaceChildren(...rows);
-    if (active) this._focusDay(active);
+    return continuous ? rows.filter(row => row.querySelector('button')) : rows;
   }
 }
 

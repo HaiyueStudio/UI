@@ -1,8 +1,10 @@
 import { hyText, watchLocale } from './internal/locale.js';
 import { HYImageViewer } from './internal/image-viewer.js';
 import { HYNativeDrop, hasFiles } from './internal/native-drop.js';
+import { defineSortableComponents, type HYSortable, type HYSortableChangeDetail } from './sortable.js';
+import { upgradeProperties } from './internal/upgrade-properties.js';
 export type HYUploadStatus = 'ready' | 'uploading' | 'done' | 'error';
-export type HYUploadChangeReason = 'select' | 'remove' | 'start' | 'progress' | 'success' | 'error' | 'abort';
+export type HYUploadChangeReason = 'select' | 'remove' | 'start' | 'progress' | 'success' | 'error' | 'abort' | 'reorder';
 export type HYUploadRejectReason = 'type' | 'size' | 'count' | 'before-upload' | 'error';
 export interface HYUploadFile {
   uid: string;
@@ -35,6 +37,7 @@ export class HYUpload extends HTMLElement {
   private readonly _button = document.createElement('button');
   private readonly _slot = document.createElement('slot');
   private readonly _list = document.createElement('ul');
+  private readonly _sortable = document.createElement('hy-sortable') as HYSortable;
   private readonly _message = document.createElement('div');
   private _files: HYUploadFile[] = [];
   private _initialFiles: HYUploadFile[] | null = null;
@@ -50,6 +53,7 @@ export class HYUpload extends HTMLElement {
   private readonly _thumbnails = new Map<string, { file: File; url: string }>();
   private _viewer: HYImageViewer | null = null;
   private _previewUid: string | null = null;
+  private _previewIds: readonly string[] = [];
   private _renderFile: ((file: HYUploadFile) => Node | string) | null = null;
   private _listeners: AbortController | null = null;
   private _formDisabled = false;
@@ -60,7 +64,7 @@ export class HYUpload extends HTMLElement {
     active: value => this._zone.classList.toggle('dragover', value),
     drop: event => { if (event.dataTransfer) void this._selectTransfer(event.dataTransfer); },
   });
-  static get observedAttributes(): string[] { return ['name', 'accept', 'multiple', 'disabled', 'drag', 'required', 'max-count', 'max-size', 'auto-upload', 'max-concurrent', 'label', 'aria-label', 'show-file-list', 'list-type', 'directory', 'pastable']; }
+  static get observedAttributes(): string[] { return ['name', 'accept', 'multiple', 'disabled', 'drag', 'required', 'max-count', 'max-size', 'auto-upload', 'max-concurrent', 'label', 'aria-label', 'show-file-list', 'list-type', 'directory', 'pastable', 'capture', 'sortable', 'preview-group']; }
 
   constructor() {
     super(); const root = this.attachShadow({ mode: 'open' }); const style = document.createElement('style');
@@ -72,6 +76,9 @@ export class HYUpload extends HTMLElement {
       button { min-height: var(--hy-control-height-sm, 28px); padding: 0 var(--hy-space-5, 10px); border: 1px solid var(--hy-border-color, #303746); border-radius: var(--hy-radius-sm, 4px); color: inherit; background: var(--hy-surface-elevated-color, #202733); font: inherit; cursor: pointer; }
       button:hover:not(:disabled) { background: var(--hy-hover-bg-color, #273241); } button:focus-visible { outline: 2px solid var(--hy-focus-border-color, #79a8ff); outline-offset: 2px; }
       button:disabled { opacity: .55; cursor: not-allowed; } ul { list-style: none; margin: var(--hy-space-4, 8px) 0 0; padding: 0; }
+      :host([sortable]) li { grid-template-columns: auto minmax(0,1fr) auto auto auto; }
+      hy-sortable { margin-block-start: var(--hy-space-4, 8px); --hy-sortable-min-height: 0px; --hy-sortable-gap: 0px; --hy-sortable-touch-action: pan-y; }
+      [part="sort-handle"] { touch-action: none; cursor: grab; }
       li { display: grid; grid-template-columns: minmax(0,1fr) auto auto auto; align-items: center; gap: var(--hy-space-3, 6px); padding: var(--hy-space-3, 6px) 0; border-bottom: 1px solid var(--hy-border-color, #303746); }
       .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .status { color: var(--hy-muted-text-color, #8290a3); } li.error .status { color: var(--hy-error-color, #d95d72); }
       [part~="file-presentation"] { min-width: 0; display: flex; align-items: center; gap: var(--hy-space-3, 6px); }
@@ -86,12 +93,14 @@ export class HYUpload extends HTMLElement {
     `;
     this._input.type = 'file'; this._input.tabIndex = -1; this._input.part.add('input');
     this._zone.className = 'zone'; this._zone.part.add('dropzone'); this._button.type = 'button'; this._button.part.add('trigger');
+    this._sortable.part.add('list'); this._sortable.setAttribute('handle', '[part="sort-handle"]'); this._sortable.hidden = true;
     this._list.part.add('list'); this._list.setAttribute('aria-label', hyText(this, 'Selected files'));
     this._message.className = 'message'; this._message.part.add('message'); this._message.setAttribute('role', 'status');
-    this._zone.append(this._button, this._slot); root.append(style, this._input, this._zone, this._list, this._message);
+    this._zone.append(this._button, this._slot); root.append(style, this._input, this._zone, this._list, this._sortable, this._message);
   }
   private _stopLocale: (() => void) | null = null;
   connectedCallback(): void {
+    upgradeProperties(this, 'capture', 'sortable', 'previewGroup');
     this._stopLocale?.();
     this._stopLocale = watchLocale(this, () => this._sync());
     this._initialFiles ??= this.fileList;
@@ -102,13 +111,16 @@ export class HYUpload extends HTMLElement {
     this._input.addEventListener('change', event => { event.stopPropagation(); const files = [...(this._input.files ?? [])]; this._input.value = ''; void this.selectFiles(files); }, { signal });
     this._drop.connect(signal);
     this.addEventListener('paste', this._onPaste, { signal });
-    this._list.addEventListener('click', this._onListClick, { signal }); this._sync();
+    this._list.addEventListener('click', this._onListClick, { signal });
+    this._sortable.addEventListener('click', this._onListClick, { signal });
+    this._sortable.addEventListener('sort-change', this._onSort as EventListener, { signal });
+    this._sync();
   }
   disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null;
     this._listeners?.abort(); this._listeners = null; this._selection++; this.abort(); this._drop.reset();
     this._abortRemovals();
     this._viewer?.dispose();
-    this._previewUid = null;
+    this._previewUid = null; this._previewIds = [];
     for (const thumbnail of this._thumbnails.values()) URL.revokeObjectURL(thumbnail.url);
     this._thumbnails.clear();
   }
@@ -135,6 +147,16 @@ export class HYUpload extends HTMLElement {
   set beforeUpload(value: HYUploadBeforeUpload | null) { this._selection++; this._beforeUpload = typeof value === 'function' ? value : null; }
   get beforeRemove(): HYUploadBeforeRemove | null { return this._beforeRemove; }
   set beforeRemove(value: HYUploadBeforeRemove | null) { this._abortRemovals(); this._beforeRemove = typeof value === 'function' ? value : null; this._sync(); }
+  get capture(): 'user' | 'environment' | '' {
+    const value = this.getAttribute('capture');
+    return value === 'user' || value === 'environment' ? value : '';
+  }
+  set capture(value: 'user' | 'environment' | '') { if (value) this.setAttribute('capture', value); else this.removeAttribute('capture'); }
+  get sortable(): boolean { return this.hasAttribute('sortable'); }
+  set sortable(value: boolean) { this.toggleAttribute('sortable', value); }
+  get previewGroup(): boolean { return this.hasAttribute('preview-group'); }
+  set previewGroup(value: boolean) { this.toggleAttribute('preview-group', value); }
+
   get name(): string { return this.getAttribute('name') ?? ''; }
   set name(value: string) { this.setAttribute('name', value); }
   get accept(): string { return this.getAttribute('accept') ?? ''; }
@@ -172,9 +194,11 @@ export class HYUpload extends HTMLElement {
     const current = this._files.find(item => item.uid === uid);
     const src = current && this._pictureSource(current, false);
     if (!current || !src || !this.isConnected) return false;
-    this._viewer ??= new HYImageViewer(this, this.shadowRoot!, detail => { if (!detail.open) this._previewUid = null; }, () => {});
+    this._viewer ??= new HYImageViewer(this, this.shadowRoot!, detail => {
+      if (!detail.open) { this._previewUid = null; this._previewIds = []; }
+    }, detail => { this._previewUid = this._previewIds[detail.index] ?? null; });
     this._previewUid = uid;
-    this._viewer.setItems([{ src, alt: current.name }], 0);
+    this._syncPreview();
     this._viewer.show();
     return true;
   }
@@ -390,13 +414,42 @@ export class HYUpload extends HTMLElement {
   private _notifyValueChange(): void { this.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }
   private _emit(file: HYUploadFile, reason: HYUploadChangeReason): void { this.dispatchEvent(new CustomEvent<HYUploadChangeDetail>('upload-change', { detail: { file: { ...file }, fileList: this.fileList, reason }, bubbles: true, composed: true })); }
   private _reject(file: File, reason: HYUploadRejectReason, message: string): void { this._message.textContent = `${file.name}: ${message}`; this.dispatchEvent(new CustomEvent<HYUploadRejectDetail>('file-reject', { detail: { file, reason, message }, bubbles: true, composed: true })); }
+  private _syncPreview(): void {
+    if (!this._viewer || this._previewUid === null) return;
+    const pictures = this._files.flatMap(file => {
+      if (!this.previewGroup && file.uid !== this._previewUid) return [];
+      const src = this._pictureSource(file, false);
+      return src ? [{ uid: file.uid, src, alt: file.name }] : [];
+    });
+    const index = pictures.findIndex(file => file.uid === this._previewUid);
+    if (index < 0) { this._viewer.close(true, this._button); return; }
+    this._previewIds = pictures.map(file => file.uid);
+    this._viewer.setItems(pictures.map(({ src, alt }) => ({ src, alt })), index);
+  }
+
+  private _onSort = (event: CustomEvent<HYSortableChangeDetail>): void => {
+    if (event.target !== this._sortable || !this.sortable || this.disabled || this._formDisabled) return;
+    const byId = new Map(this._files.map(file => [file.uid, file]));
+    const ordered = event.detail.toOrder.map(key => byId.get(key));
+    const file = byId.get(event.detail.item.dataset.id ?? '');
+    if (!file || ordered.length !== this._files.length || !ordered.every(item => item !== undefined)) { this._sync(); return; }
+    this._files = ordered;
+    this._sync(); this._notifyValueChange(); this._emit(file, 'reorder');
+  };
+
   private _sync(): void {
     this._list.setAttribute('aria-label', hyText(this, 'Selected files'));
+    if (this._sortable.getAttribute('aria-label') !== this._list.getAttribute('aria-label')) this._sortable.setAttribute('aria-label', hyText(this, 'Selected files'));
     const disabled = this.disabled || this._formDisabled;
     this._input.disabled = this._button.disabled = disabled; this._input.accept = this.accept; this._input.multiple = this.multiple || this.directory;
     this._input.toggleAttribute('webkitdirectory', this.directory);
+    if (this.capture && !this.directory) this._input.setAttribute('capture', this.capture);
+    else this._input.removeAttribute('capture');
     this._button.textContent = this.getAttribute('label') || hyText(this, 'Choose files'); this._button.setAttribute('aria-label', this.getAttribute('aria-label') || this.getAttribute('label') || hyText(this, 'Choose files'));
-    this._zone.setAttribute('aria-disabled', String(disabled)); this._list.hidden = !this.showFileList || !this._files.length;
+    this._zone.setAttribute('aria-disabled', String(disabled)); this._list.hidden = this.sortable || !this.showFileList || !this._files.length;
+    this._sortable.hidden = !this.sortable || !this.showFileList || !this._files.length;
+    if (this._sortable.disabled !== disabled) this._sortable.disabled = disabled;
+    const parent = this.sortable ? this._sortable : this._list;
     for (const [uid, thumbnail] of this._thumbnails) {
       if (this._files.some(file => file.uid === uid && file.file === thumbnail.file)) continue;
       URL.revokeObjectURL(thumbnail.url);
@@ -406,7 +459,7 @@ export class HYUpload extends HTMLElement {
     this._files.forEach((file, index) => {
       let record = this._rows.get(file.uid);
       if (!record) {
-        const row = document.createElement('li'); row.part.add('file'); const name = document.createElement('span'); name.className = 'name'; name.part.add('file-name');
+        const row = document.createElement('li'); row.part.add('file'); row.dataset.id = file.uid; const name = document.createElement('span'); name.className = 'name'; name.part.add('file-name');
         const status = document.createElement('span'); status.className = 'status'; status.part.add('file-status');
         const progress = document.createElement('progress'); progress.max = 100; progress.part.add('progress');
         const remove = document.createElement('button'); remove.type = 'button'; remove.dataset.remove = file.uid; remove.textContent = '×'; remove.part.add('remove');
@@ -415,9 +468,13 @@ export class HYUpload extends HTMLElement {
         const preview = document.createElement('button'); preview.type = 'button'; preview.dataset.preview = file.uid; preview.part.add('file-preview');
         const image = document.createElement('img'); image.alt = ''; image.part.add('file-thumbnail');
         preview.append(image); presentation.append(preview, name);
-        row.append(presentation, status, retry, remove, progress); record = { row, name, status, progress, remove, retry }; this._rows.set(file.uid, record);
+        const handle = document.createElement('button'); handle.type = 'button'; handle.part.add('sort-handle'); handle.textContent = '↕';
+        row.append(handle, presentation, status, retry, remove, progress); record = { row, name, status, progress, remove, retry }; this._rows.set(file.uid, record);
       }
       record.row.className = file.status;
+      const handle = record.row.querySelector<HTMLButtonElement>('[part="sort-handle"]')!;
+      handle.hidden = !this.sortable; handle.disabled = disabled;
+      handle.setAttribute('aria-label', `${hyText(this, 'Reorder file')} ${file.name}`);
       record.name.title = file.name; record.status.textContent = file.status === 'uploading' ? `${Math.round(file.percent ?? 0)}%` : file.error || file.status;
       record.progress.hidden = file.status !== 'uploading'; record.progress.value = file.percent ?? 0; record.progress.setAttribute('aria-label', `Upload ${file.name}`);
       record.remove.disabled = disabled || this._removals.has(file.uid); record.remove.setAttribute('aria-label', `Remove ${file.name}`);
@@ -430,14 +487,9 @@ export class HYUpload extends HTMLElement {
       if (src && image.getAttribute('src') !== src) image.src = src;
       else if (!src) image.removeAttribute('src');
       this._renderName(record.name, file);
-      if (this._list.children[index] !== record.row) this._list.insertBefore(record.row, this._list.children[index] ?? null);
+      if (parent.children[index] !== record.row) parent.insertBefore(record.row, parent.children[index] ?? null);
     });
-    if (this._previewUid !== null && this._viewer?.open) {
-      const file = this._files.find(item => item.uid === this._previewUid);
-      const src = file && this._pictureSource(file, false);
-      if (file && src) this._viewer.setItems([{ src, alt: file.name }], 0);
-      else this._viewer.close(true, this._button);
-    }
+    if (this._viewer?.open) this._syncPreview();
     const data = new FormData(); for (const file of this.files) data.append(this.name, file);
     this._internals.setFormValue(disabled || !this.name ? null : data);
     const missing = !disabled && this.hasAttribute('required') && !this._files.length;
@@ -487,4 +539,4 @@ function matchesAccept(file: File, accept: string): boolean {
   const tokens = accept.toLowerCase().split(',').map(token => token.trim()).filter(Boolean);
   return !tokens.length || tokens.some(token => token === '*' || token === '*/*' || (token.startsWith('.') ? file.name.toLowerCase().endsWith(token) : token.endsWith('/*') ? file.type.toLowerCase().startsWith(token.slice(0, -1)) : file.type.toLowerCase() === token));
 }
-export function defineUploadComponents(): void { if (!customElements.get('hy-upload')) customElements.define('hy-upload', HYUpload); }
+export function defineUploadComponents(): void { defineSortableComponents(); if (!customElements.get('hy-upload')) customElements.define('hy-upload', HYUpload); }

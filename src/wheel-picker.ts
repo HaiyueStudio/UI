@@ -295,14 +295,20 @@ export class HYWheelPicker extends HTMLElement {
     if (this._columns.length) return [...this._columnsView.children].some(child => (child as HYWheelPicker)._interacting);
     return this._touching || this._pressed;
   }
-  confirm(): boolean {
+  get canSettleSelection(): boolean { return !this.disabled && !this.loading && !this._interacting; }
+
+  settleSelection(): boolean {
     // Preflight every column before settling any of them. A second finger may press Confirm.
-    if (this.disabled || this.loading || this._interacting) return false;
+    if (!this.canSettleSelection) return false;
     // Commit the visible row before taking the snapshot, even during momentum.
     if (this._columns.length) {
       for (const child of this._columnsView.children) (child as HYWheelPicker)._finishScroll();
     } else this._finishScroll();
-    if (this.disabled || this.loading || this._interacting || !this.values.length || this.values.includes('')) return false;
+    return this.canSettleSelection && this.values.length > 0 && !this.values.includes('');
+  }
+
+  confirm(): boolean {
+    if (!this.settleSelection()) return false;
     const values = this.values;
     if (!this.dispatchEvent(new CustomEvent('confirm', { detail: { values: [...values] }, cancelable: true, bubbles: true, composed: true }))) return false;
     // A confirm listener can synchronously replace the data or selection.

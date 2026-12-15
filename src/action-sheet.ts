@@ -41,9 +41,9 @@ export class HYActionSheet extends HYModal {
       :host dialog[open] { animation: hy-action-sheet-enter var(--hy-modal-duration, 160ms) ease-out; }
       @keyframes hy-action-sheet-enter { from { transform: translateY(100%); } to { transform: none; } }
       [part="body"] { padding: 0; }
-      :host([hide-cancel]) [part="body"], :host([show-footer="false"]) [part="body"] { padding-block-end: env(safe-area-inset-bottom, 0px); }
+      :host([hide-cancel]) [part="body"], :host([show-footer="false"]) [part="body"] { padding-block-end: var(--hy-safe-area-bottom, env(safe-area-inset-bottom, 0px)); }
       :host([hide-cancel]) [part="footer"], [part="ok-button"] { display: none; }
-      [part="footer"] { padding: 0 0 env(safe-area-inset-bottom, 0px); }
+      [part="footer"] { padding: 0 0 var(--hy-safe-area-bottom, env(safe-area-inset-bottom, 0px)); }
       [part="close-button"] { min-width: var(--hy-mobile-target-size, 44px); min-height: var(--hy-mobile-target-size, 44px); }
       :host([round="false"]) dialog { border-radius: 0; }
       [part="description"] { padding: 10px 16px; text-align: center; overflow-wrap: anywhere; border-block-end: 1px solid var(--hy-border-color, #343765); }

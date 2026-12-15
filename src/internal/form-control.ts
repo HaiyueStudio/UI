@@ -21,8 +21,8 @@ export function isCheckable(field: Field): boolean {
 }
 
 export function usesPluralValue(field: HTMLElement): boolean {
-  return (field.matches('hy-select,hy-cascader') && Reflect.get(field, 'multiple') === true)
-    || (field.matches('hy-date-picker,hy-date-picker-panel,hy-time-picker,hy-range') && Reflect.get(field, 'range') === true);
+  return (field.matches('hy-select,hy-cascader,hy-selector') && Reflect.get(field, 'multiple') === true)
+    || (field.matches('hy-date-picker,hy-date-picker-panel,hy-time-picker,hy-range,hy-calendar') && Reflect.get(field, 'range') === true);
 }
 
 export function readFieldValue(field: Field | null): unknown {
@@ -39,7 +39,7 @@ export function readFieldValue(field: Field | null): unknown {
 }
 
 export function usesMultipleDates(field: HTMLElement): boolean {
-  return field.matches(':is(hy-date-picker,hy-date-picker-panel)[multiple]:not([range]):not([picker="datetime"])');
+  return field.matches(':is(hy-date-picker,hy-date-picker-panel,hy-calendar)[multiple]:not([range]):not([picker="datetime"])');
 }
 
 export function equalFieldValue(left: unknown, right: unknown): boolean {
@@ -97,7 +97,7 @@ export function resolveFieldName(present: readonly string[], name: string): stri
 }
 
 export function usesCommittedValueEvents(target: EventTarget | null): boolean {
-  return target instanceof Element && target.matches('hy-calendar,hy-color-picker,hy-color-picker-panel,hy-date-picker-panel,hy-input-otp,hy-input-tag,hy-time-select,hy-transfer');
+  return target instanceof Element && target.matches('hy-calendar,hy-color-picker,hy-color-picker-panel,hy-date-picker-panel,hy-input-otp,hy-input-tag,hy-selector,hy-time-select,hy-transfer');
 }
 
 export function captureScopedFormFields(form: HTMLFormElement, scope: () => readonly string[]): () => boolean {

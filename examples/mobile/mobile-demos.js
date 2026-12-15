@@ -383,14 +383,14 @@ export const mobileDemos = {
     property('minHeight', '最小高度（px）', 0), property('initialHeight', '打开高度（px）', 0), property('maxHeight', '最大高度（px）', 0),
     snapPoints(), property('snapIndex', '当前吸附索引', 0), property('closeThreshold', '下拉关闭阈值（px）', 64),
     property('dragToClose', '允许下拉关闭', true), property('resizeDisabled', '禁用拖动', false),
-    property('contentDraggable', '拖动内容区调整高度', false), property('magnetic', '松手吸附', true),
+    property('nonModal', '非模态浮动面板', false), property('contentDraggable', '拖动内容区调整高度', false), property('magnetic', '松手吸附', true),
     property('dragHeader', '允许拖动标题', false), toggle('hide-handle', '禁用拖动时隐藏手柄'), round(),
     cssNumber('--hy-bottom-panel-handle-height', '手柄高度（px）', 24), cssNumber('--hy-bottom-panel-duration', '吸附时长（ms）', 180, 'ms', 0),
     property('closeAnimated', '关闭时收起动画', true), property('closeDuration', '收起时长（ms）', 180),
     ...modal(), property('showFooter', '显示底部操作', false), property('okText', '确认文字', ''), property('cancelText', '取消文字', ''),
   ], 'heading="预约详情" show-footer="false" min-height="260" initial-height="260" max-height="620"',
   '<button type="button" data-demo-close>返回示例</button><hy-cell label="时段" value="10:00"></hy-cell><hy-cell label="地点" value="协作间 02"></hy-cell>' + cells,
-  [['无收起动画', 'heading="会议安排" initial-height="440" close-animated="false"']], (panel, index) => {
+  [['无收起动画', 'heading="会议安排" initial-height="440" close-animated="false"'], ['浮动面板', 'heading="附近站点" non-modal initial-height="240" show-footer="false"']], (panel, index) => {
     panel.snapPoints = [260, 440, 620];
     panel.querySelector('button').addEventListener('click', () => panel.close());
     trigger(panel, index ? '查看会议安排' : '打开底部面板', () => panel.showModal());

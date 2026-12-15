@@ -1,4 +1,5 @@
-import { calculateVirtualListRange } from './internal/virtual-range.js';
+import { calculateMeasuredRange, calculateVirtualListRange, measureVirtualOffsets } from './internal/virtual-range.js';
+import { upgradeProperties } from './internal/upgrade-properties.js';
 import type { HYVirtualListRange } from './internal/virtual-range.js';
 export { calculateVirtualListRange } from './internal/virtual-range.js';
 export type { HYVirtualListRange } from './internal/virtual-range.js';
@@ -9,6 +10,9 @@ export type HYVirtualListItemRenderer<T = unknown> = (
   item: T,
   index: number,
 ) => Node | string | number | null | undefined;
+
+export type HYVirtualListItemSize<T = unknown> = (item: T, index: number) => number;
+export type HYVirtualListItemKey<T = unknown> = (item: T, index: number) => string | number;
 
 export interface HYVirtualListRangeChangeDetail extends HYVirtualListRange {
   readonly renderedCount: number;
@@ -36,6 +40,9 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
   private _items: readonly T[] = [];
   private _renderItem: HYVirtualListItemRenderer<T> | null = null;
   private _itemHeight = DEFAULT_ITEM_HEIGHT;
+  private _getItemHeight: HYVirtualListItemSize<T> | null = null;
+  private _getItemKey: HYVirtualListItemKey<T> | null = null;
+  private _offsets: readonly number[] | null = null;
   private _height = DEFAULT_HEIGHT;
   private _overscan = DEFAULT_OVERSCAN;
   private _range: HYVirtualListRange | null = null;
@@ -66,6 +73,7 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
         overflow-x: hidden;
         overflow-y: auto;
         overscroll-behavior: contain;
+        overflow-anchor: none;
         border: 1px solid var(--hy-border-color, #3d4654);
         border-radius: var(--hy-virtual-list-border-radius, var(--hy-radius-md, 6px));
         outline: none;
@@ -111,6 +119,7 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
     `;
 
     this._viewport.className = 'viewport';
+    this._viewport.part.add('scroller');
     this._viewport.tabIndex = 0;
     this._viewport.setAttribute('role', 'list');
     this._spacer.className = 'spacer';
@@ -129,6 +138,7 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
   connectedCallback(): void {
     if (this._connected) return;
     this._connected = true;
+    upgradeProperties(this, 'getItemHeight', 'getItemKey', 'renderItem', 'items');
     this._syncAttributes();
     this._viewport.addEventListener('scroll', this._onScroll, { passive: true });
     this._window.addEventListener('click', this._onClick);
@@ -136,7 +146,7 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
       this._resizeObserver = new ResizeObserver(() => this._renderWindow());
       this._resizeObserver.observe(this._viewport);
     }
-    this._renderWindow(true);
+    this.refresh();
   }
 
   disconnectedCallback(): void {
@@ -149,16 +159,33 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
     this._replaceRows([]);
   }
 
-  attributeChangedCallback(): void {
+  attributeChangedCallback(name?: string): void {
+    if (name === 'aria-label') { this._syncLabel(); return; }
+    const previousHeight = this._itemHeight;
     this._syncAttributes();
+    if (!name || previousHeight !== this._itemHeight) this.refresh();
+    else this._renderWindow();
   }
 
   get items(): readonly T[] { return this._items; }
   set items(value: readonly T[]) {
+    const keyOf = this._getItemKey;
+    const top = this._viewport.scrollTop;
+    const anchor = keyOf && this._items.length ? this._visibleRange(top).visibleStartIndex : -1;
+    const key = keyOf && anchor >= 0 && anchor < this._items.length ? keyOf(this._items[anchor]!, anchor) : undefined;
+    const inset = anchor >= 0 ? top - this._offset(anchor) : 0;
     this._items = Array.isArray(value) ? value : [];
-    this._clampScrollTop();
-    this.refresh();
+    this._measure();
+    const next = keyOf && key !== undefined ? this._items.findIndex((item, index) => keyOf(item, index) === key) : -1;
+    if (next >= 0) this._viewport.scrollTop = this._offset(next) + Math.min(inset, this._offset(next + 1) - this._offset(next) - 1);
+    this._renderWindow(true);
   }
+
+  get scrollElement(): HTMLElement { return this._viewport; }
+  get getItemHeight(): HYVirtualListItemSize<T> | null { return this._getItemHeight; }
+  set getItemHeight(value: HYVirtualListItemSize<T> | null) { this._getItemHeight = value; this.refresh(); }
+  get getItemKey(): HYVirtualListItemKey<T> | null { return this._getItemKey; }
+  set getItemKey(value: HYVirtualListItemKey<T> | null) { this._getItemKey = value; }
 
   get renderItem(): HYVirtualListItemRenderer<T> | null { return this._renderItem; }
   set renderItem(value: HYVirtualListItemRenderer<T> | null) {
@@ -170,52 +197,54 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
   set itemHeight(value: number) {
     const next = Math.max(1, finiteNumber(Number(value), DEFAULT_ITEM_HEIGHT));
     if (next === this._itemHeight && this.getAttribute('item-height') === String(next)) return;
-    this._itemHeight = next;
     this._reflectNumber('item-height', next);
-    this.refresh();
   }
 
   get height(): number { return this._height; }
   set height(value: number) {
     const next = Math.max(1, finiteNumber(Number(value), DEFAULT_HEIGHT));
     if (next === this._height && this.getAttribute('height') === String(next)) return;
-    this._height = next;
     this._reflectNumber('height', next);
-    this._applyHeight();
-    this.refresh();
   }
 
   get overscan(): number { return this._overscan; }
   set overscan(value: number) {
     const next = Math.max(0, Math.floor(finiteNumber(Number(value), DEFAULT_OVERSCAN)));
     if (next === this._overscan && this.getAttribute('overscan') === String(next)) return;
-    this._overscan = next;
     this._reflectNumber('overscan', next);
-    this.refresh();
   }
 
   refresh(): void {
     this._range = null;
+    this._measure();
     this._renderWindow(true);
+  }
+
+  scrollToKey(key: string | number, align: HYVirtualListAlign = 'auto'): boolean {
+    const keyOf = this._getItemKey;
+    const index = keyOf ? this._items.findIndex((item, position) => keyOf(item, position) === key) : -1;
+    if (index < 0) return false;
+    this.scrollToIndex(index, align);
+    return true;
   }
 
   scrollToIndex(index: number, align: HYVirtualListAlign = 'auto'): void {
     if (this._items.length === 0) return;
     const targetIndex = Math.min(this._items.length - 1, Math.max(0, Math.floor(finiteNumber(index, 0))));
     const viewportHeight = this._viewport.clientHeight || this._height;
-    const itemStart = targetIndex * this._itemHeight;
-    const itemEnd = itemStart + this._itemHeight;
+    const itemStart = this._offset(targetIndex);
+    const itemEnd = this._offset(targetIndex + 1);
     const currentStart = this._viewport.scrollTop;
     const currentEnd = currentStart + viewportHeight;
     let nextScrollTop = currentStart;
 
     if (align === 'start') nextScrollTop = itemStart;
-    else if (align === 'center') nextScrollTop = itemStart - (viewportHeight - this._itemHeight) / 2;
+    else if (align === 'center') nextScrollTop = itemStart - (viewportHeight - (itemEnd - itemStart)) / 2;
     else if (align === 'end') nextScrollTop = itemEnd - viewportHeight;
     else if (itemStart < currentStart) nextScrollTop = itemStart;
     else if (itemEnd > currentEnd) nextScrollTop = itemEnd - viewportHeight;
 
-    const maxScrollTop = Math.max(0, this._items.length * this._itemHeight - viewportHeight);
+    const maxScrollTop = Math.max(0, this._offset(this._items.length) - viewportHeight);
     this._viewport.scrollTop = Math.min(maxScrollTop, Math.max(0, nextScrollTop));
     this._renderWindow();
   }
@@ -224,11 +253,14 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
     this._itemHeight = this._readPositiveAttribute('item-height', DEFAULT_ITEM_HEIGHT);
     this._height = this._readPositiveAttribute('height', DEFAULT_HEIGHT);
     this._overscan = this._readNonNegativeAttribute('overscan', DEFAULT_OVERSCAN);
+    this._syncLabel();
+    this._applyHeight();
+  }
+
+  private _syncLabel(): void {
     const label = this.getAttribute('aria-label');
     if (label) this._viewport.setAttribute('aria-label', label);
     else this._viewport.removeAttribute('aria-label');
-    this._applyHeight();
-    this.refresh();
   }
 
   private _applyHeight(): void {
@@ -253,17 +285,26 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
     if (this.getAttribute(name) !== text) this.setAttribute(name, text);
   }
 
-  private _clampScrollTop(): void {
-    const viewportHeight = this._viewport.clientHeight || this._height;
-    const maxScrollTop = Math.max(0, this._items.length * this._itemHeight - viewportHeight);
-    if (this._viewport.scrollTop > maxScrollTop) this._viewport.scrollTop = maxScrollTop;
+  private _offset(index: number): number { return this._offsets?.[index] ?? index * this._itemHeight; }
+
+  private _measure(): void {
+    const size = this._getItemHeight;
+    this._offsets = size ? measureVirtualOffsets(this._items, (item, index) => finiteNumber(size(item, index), this._itemHeight)) : null;
+    this._spacer.hidden = this._items.length === 0;
+    this._spacer.style.height = `${this._offset(this._items.length)}px`;
+  }
+
+  private _visibleRange(scrollTop: number): HYVirtualListRange {
+    const viewport = this._viewport.clientHeight || this._height;
+    return this._offsets
+      ? calculateMeasuredRange(this._offsets, viewport, scrollTop, this._overscan)
+      : calculateVirtualListRange(this._items.length, this._itemHeight, viewport, scrollTop, this._overscan);
   }
 
   private _renderWindow(force = false): void {
     const count = this._items.length;
     this._spacer.hidden = count === 0;
     this._empty.hidden = count !== 0;
-    this._spacer.style.height = `${count * this._itemHeight}px`;
 
     if (count === 0) {
       this._replaceRows([]);
@@ -271,19 +312,15 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
       return;
     }
 
-    const range = calculateVirtualListRange(
-      count,
-      this._itemHeight,
-      this._viewport.clientHeight || this._height,
-      this._viewport.scrollTop,
-      this._overscan,
-    );
+    const range = this._visibleRange(this._viewport.scrollTop);
     if (!force && this._range
       && range.startIndex === this._range.startIndex
-      && range.endIndex === this._range.endIndex) return;
+      && range.endIndex === this._range.endIndex
+      && range.visibleStartIndex === this._range.visibleStartIndex
+      && range.visibleEndIndex === this._range.visibleEndIndex) return;
 
     this._range = range;
-    this._window.style.transform = `translateY(${range.startIndex * this._itemHeight}px)`;
+    this._window.style.transform = `translateY(${this._offset(range.startIndex)}px)`;
     const rows: HTMLElement[] = [];
     for (let index = range.startIndex; index < range.endIndex; index += 1) {
       const item = this._items[index] as T;
@@ -293,7 +330,7 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
       row.className = 'hy-virtual-list-item';
       row.dataset.hyVirtualListGenerated = '';
       row.dataset.index = String(index);
-      row.style.height = `${this._itemHeight}px`;
+      row.style.height = `${this._offset(index + 1) - this._offset(index)}px`;
       row.setAttribute('role', 'listitem');
       row.setAttribute('aria-posinset', String(index + 1));
       row.setAttribute('aria-setsize', String(count));

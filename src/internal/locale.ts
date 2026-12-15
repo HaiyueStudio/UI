@@ -1,4 +1,6 @@
 const chinese: Readonly<Record<string, string>> = {
+  'Load more': '加载更多', 'Could not load more': '加载失败', 'No more items': '没有更多了', 'Filters': '筛选',
+  'Recipient': '收件人', 'Phone': '联系电话', 'Region': '所在地区', 'Street address': '详细地址', 'Default address': '默认地址', 'Reorder file': '调整文件顺序',
   'Sign here': '请在此处签名', 'Undo': '撤销', 'Redo': '重做',
   'Previous page': '上一页', 'Next page': '下一页', 'Items per page': '每页条数',
   'Rows per page': '每页行数', 'Go to page': '跳到第几页', 'Go to': '跳至',

@@ -1,4 +1,5 @@
 import { HYFormControl } from './internal/form-control.js';
+import { hyText, watchLocale } from './internal/locale.js';
 import { upgradeProperties } from './internal/upgrade-properties.js';
 
 export type HYInputType = 'text' | 'number' | 'color' | 'search' | 'password' | 'textarea';
@@ -16,6 +17,8 @@ export interface HYInputSearchDetail {
   source: HYInputSearchSource;
 }
 
+export interface HYInputSearchCancelDetail { readonly value: string; readonly previousValue: string; }
+
 export class HYInput extends HTMLElement {
   static readonly formAssociated = true;
   private readonly _control = document.createElement('div');
@@ -29,6 +32,8 @@ export class HYInput extends HTMLElement {
   private readonly _suffix = document.createElement('span');
   private readonly _suffixSlot = document.createElement('slot');
   private readonly _suffixText = document.createElement('span');
+  private readonly _searchCancelButton = document.createElement('button');
+  private _stopLocale: (() => void) | undefined;
   private readonly _searchButton = document.createElement('button');
   private readonly _formControl = new HYFormControl(this, this._input);
   private _autosizeObserver: ResizeObserver | null = null;
@@ -38,7 +43,7 @@ export class HYInput extends HTMLElement {
     return [
       'type', 'value', 'min', 'max', 'step', 'placeholder', 'disabled', 'readonly',
       'required', 'name', 'autocomplete', 'aria-label', 'title', 'prefix', 'suffix', 'minlength', 'maxlength', 'pattern',
-      'search-label', 'search-shape', 'allow-clear', 'show-count', 'rows', 'autosize', 'max-rows',
+      'search-label', 'search-shape', 'search-cancel', 'search-cancel-label', 'clear-on-search-cancel', 'allow-clear', 'show-count', 'rows', 'autosize', 'max-rows',
     ];
   }
 
@@ -145,6 +150,9 @@ export class HYInput extends HTMLElement {
       .search-bar input { appearance: none; font-size: max(16px, var(--hy-font-size-md, 14px)); }
       .search-bar input::placeholder { color: currentColor; opacity: .6; }
       .search-bar .clear { min-width: var(--hy-mobile-target-size, 44px); height: 100%; margin: 0; font-size: 20px; }
+      .search-cancel { align-self: stretch; min-block-size: var(--hy-mobile-target-size, 44px); font: inherit; border: 0;
+        background: transparent; color: var(--hy-accent-color, #79a8ff); padding-inline: var(--hy-space-4, 8px); cursor: pointer; }
+      .search-cancel[hidden] { display: none; }
       @media (prefers-reduced-motion: reduce) { .control { transition: none; } }
     `;
 
@@ -170,11 +178,18 @@ export class HYInput extends HTMLElement {
     this._searchButton.part.add('search-button');
     this._searchButton.textContent = '⌕';
     this._control.append(this._prefix, this._input, this._textarea, this._suffix, this._count, this._clearButton, this._searchButton);
+    this._searchCancelButton.type = 'button'; this._searchCancelButton.className = 'search-cancel'; this._searchCancelButton.part.add('search-cancel-button');
+    this._searchCancelButton.hidden = true; this._control.append(this._searchCancelButton);
+    this._searchCancelButton.addEventListener('pointerdown', event => event.preventDefault());
+    this._searchCancelButton.addEventListener('click', () => this.cancelSearch());
+    this._control.addEventListener('focusin', () => this._syncSearchCancel());
+    this._control.addEventListener('focusout', () => queueMicrotask(() => this._syncSearchCancel()));
     root.append(style, this._control);
   }
 
   connectedCallback(): void {
-    upgradeProperties(this, 'searchShape');
+    upgradeProperties(this, 'searchShape', 'searchCancel', 'clearOnSearchCancel');
+    this._stopLocale = watchLocale(this, () => this._syncSearchCancel());
     this._input.addEventListener('input', this._onInput);
     this._input.addEventListener('change', this._onChange);
     this._input.addEventListener('keydown', this._onKeydown);
@@ -189,6 +204,7 @@ export class HYInput extends HTMLElement {
   }
 
   disconnectedCallback(): void {
+    this._stopLocale?.(); this._stopLocale = undefined;
     this._autosizeObserver?.disconnect();
     this._autosizeObserver = null;
     this._textarea.style.removeProperty('height');
@@ -268,6 +284,28 @@ export class HYInput extends HTMLElement {
 
   override focus(options?: FocusOptions): void { this._editor.focus(options); }
   select(): void { this._editor.select(); }
+  get searchCancel(): boolean { return this.hasAttribute('search-cancel'); }
+  set searchCancel(value: boolean) { this.toggleAttribute('search-cancel', value); }
+  get clearOnSearchCancel(): boolean { return this.getAttribute('clear-on-search-cancel') !== 'false'; }
+  set clearOnSearchCancel(value: boolean) { this.setAttribute('clear-on-search-cancel', String(value)); }
+
+  cancelSearch(): boolean {
+    if (this.type !== 'search' || this.disabled || this._formControl.disabled) return false;
+    const previousValue = this.value;
+    if (previousValue && this.clearOnSearchCancel && !this.readOnly) {
+      this.value = '';
+      this._input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      this._onChange();
+      this.dispatchEvent(new Event('clear', { bubbles: true, composed: true }));
+    }
+    this._input.blur(); this._searchCancelButton.blur();
+    this._syncSearchCancel();
+    this.dispatchEvent(new CustomEvent<HYInputSearchCancelDetail>('search-cancel', {
+      detail: { value: this.value, previousValue }, bubbles: true, composed: true,
+    }));
+    return true;
+  }
+
   search(): boolean { return this._emitSearch('api'); }
 
   private _sync(): void {
@@ -304,12 +342,13 @@ export class HYInput extends HTMLElement {
         this._control.prepend(this._searchButton);
       } else {
         this._searchButton.textContent = '⌕';
-        this._control.append(this._searchButton);
+        this._control.insertBefore(this._searchButton, this._searchCancelButton);
       }
     }
     this._searchButton.hidden = type !== 'search';
     this._searchButton.disabled = disabled;
     this._searchButton.setAttribute('aria-label', this.searchLabel);
+    this._syncSearchCancel();
     this._control.classList.toggle('disabled', disabled);
     this._control.classList.toggle('readonly', this.readOnly);
     this._syncAffixes();
@@ -398,7 +437,14 @@ export class HYInput extends HTMLElement {
     }));
   };
 
+  private _syncSearchCancel(): void {
+    this._searchCancelButton.textContent = this.getAttribute('search-cancel-label') ?? hyText(this, 'Cancel');
+    this._searchCancelButton.hidden = this.type !== 'search' || !this.searchCancel || this.disabled || this._formControl.disabled
+      || this.getAttribute('search-cancel') !== 'always' && !this._control.matches(':focus-within');
+  }
+
   private _onKeydown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && this.searchCancel && this.cancelSearch()) { event.preventDefault(); return; }
     if (event.key === 'Enter' && this.type === 'search' && !event.isComposing) this._emitSearch('enter');
   };
 

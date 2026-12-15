@@ -31,7 +31,7 @@ export class HYNumberKeyboard extends HTMLElement {
       :host([popup]) { position: fixed; inset: auto 0 0; z-index: var(--hy-number-keyboard-z-index, 1000); max-height: 100vh; max-height: 100dvh; overflow: auto; overscroll-behavior: contain; }
       :host([hidden]), :host([popup]:not([open])) { display: none; }
       .panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--hy-space-3, 6px); padding: var(--hy-space-5, 10px); }
-      :host([safe-area-bottom]) .panel { padding-block-end: max(var(--hy-space-5, 10px), env(safe-area-inset-bottom, 0px)); }
+      :host([safe-area-bottom]) .panel { padding-block-end: max(var(--hy-space-5, 10px), var(--hy-safe-area-bottom, env(safe-area-inset-bottom, 0px))); }
       button { min-inline-size: 0; min-block-size: max(48px, var(--hy-mobile-target-size, 44px)); border: 1px solid var(--hy-border-color, #343765); border-radius: var(--hy-radius-lg, 8px); color: inherit; background: var(--hy-surface-elevated-color, #181a40); font: inherit; touch-action: manipulation; cursor: pointer; }
       button[data-digit], button[data-key="."] { font-size: var(--hy-font-size-xl, 20px); font-variant-numeric: tabular-nums; }
       [part=heading] { text-align: center; padding-block-start: 8px; }

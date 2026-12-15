@@ -18,8 +18,7 @@ npm install @haiyue/ui
 
 ## Import only what a product uses
 
-Each component has an isolated package subpath. Importing a subpath loads only that component and its direct
-helpers, and registration stays explicit:
+Each component has a focused package subpath. Importing a subpath loads the component, its helpers, and any components it composes. Registration stays explicit.
 
 ```ts
 import { defineButtonComponents } from '@haiyue/ui/button';
@@ -66,6 +65,19 @@ product entry points.
 | `hy-index-bar` · `@haiyue/ui/index-bar` | 直属分组用 `data-index` 和 `data-index-label` 标记。支持 `sticky`、`rail-position`（start / end）、`hide-indicator`、`disabled`。拖动或手动滚动时同步 `activeIndex` 和 `index-change`，可调用 `scrollToIndex(index)` |
 | `hy-bottom-panel` · `@haiyue/ui/bottom-panel` | `min-height`、`initial-height` 和 `max-height` 以像素设置高度，合法范围也受视口限制。配置的边界和打开高度会并入 `snapPoints` 的可用高度，`snapIndex` 按升序从 0 开始。`close-threshold` 默认 64px，手柄拉过最小高度并超过阈值后松手会发出可取消的 `modal-cancel`，原因为 `drag`。可用 `drag-to-close="false"` 关闭手势，用 `close-animated="false"` 关闭收起动画，或用 `close-duration` 设置时长（毫秒）。动画结束时发送 `modal-close` 并恢复焦点，减少动态效果时立即关闭。开启 `drag-header` 后可拖动标题，监听 `height-change` 或读取 `currentHeight`。支持 `round="false"` 及禁用拖动时的 `hide-handle`。标题和页脚会参与最小高度计算。视口或配置上限过小时，整块面板可滚动以触达操作按钮。 |
 | `hy-submit-bar` · `@haiyue/ui/submit-bar` | `label` 和 `value` 显示摘要。有效的 `price`（最小货币单位的安全整数）优先，配合 `currency` 和 `decimal-length`（0 到 6，默认 2）生成 `formattedValue`。支持 `suffix-label`、`tip`、`loading-label`、`round`、`sticky`、`safe-area-bottom`、`start`、`summary` 和 `tip` 插槽，监听 `submit-request` 提交 |
+
+新增的移动端能力可以在 [移动端工单列表](./examples/#mobile-work-orders) 和移动业务流程目录中体验。
+
+| 组件及独立子路径 | 主要接口 |
+| --- | --- |
+| `hy-infinite-scroll` · `@haiyue/ui/infinite-scroll` | `loadMore({ signal, retry })` 追加数据并返回 `false` 表示结束。可设置 `scrollTarget`、`threshold`、`manual`，监听 `load-error`。设置滚动目标后，其直属内容尺寸变化也会触发检查。刷新或切换筛选条件时调用 `reset()`，异步回调提交数据前检查 `signal.aborted`。 |
+| `hy-safe-area` · `@haiyue/ui/safe-area` | `edges` 默认 `bottom`，接受空格分隔的 `top right bottom left` 或 `all`。组件与内置导航、键盘和面板共用 `--hy-safe-area-*` 变量。容器开启 `consume` 后，内部组件不会重复填充已经由容器处理的边缘。 |
+| `hy-selector` · `@haiyue/ui/selector` | `options` 支持 `label`、`value`、`description` 和 `disabled`。`columns` 控制网格，`multiple` 开启多选，`value` 和 `values` 控制选中项。支持原生表单和 `value-change`。纵向列表可在 `hy-listy` 上开启 `selection checkmarks`。 |
+| `hy-filter-bar` · `@haiyue/ui/filter-bar` | `items` 项包含 `key`、`label`、`count`、`disabled`。用同名插槽放筛选控件。监听 `filter-open` 初始化草稿，用 `filter-reset` 清空草稿，确认时通过 `filter-apply` 提交草稿并刷新计数。收到 `filter-close` 后可打开下一项。 |
+| `hy-area-picker`、`hy-address-edit`、`hy-address-list` | 对应独立子路径 `area-picker`、`address-edit`、`address-list`。地区数据由调用方传入，支持级联和异步加载。地址编辑发出 `address-save`、`address-delete`，列表发出 `address-select`、`address-edit`。地址持久化由业务处理。 |
+| `hy-picker-group` · `@haiyue/ui/picker-group` | 通过 `tabs` 和同名插槽放入多个内联选择器。打开表单时调用 `begin()` 保存当前值，`confirm()` 统一发出 `picker-confirm`，包含多选值和多条级联路径，`cancel()` 恢复快照。 |
+| 现有组件 | `BottomPanel` 的 `non-modal` 保留页面交互，面板随可视视口调整。 `VirtualList` 支持 `getItemHeight`、`getItemKey`、`scrollToKey()`，`VirtualList` 和 `Listy` 的 `scrollElement` 可作为滚动加载目标。 |
+| 现有表单组件 | `Calendar` 可设置 `months`（1 到 24）、`multiple` 或 `range`，监听 `multiple-change` 或 `range-change`。搜索 `Input` 支持 `search-cancel` 和 `clear-on-search-cancel`。 `Upload` 支持 `capture="environment"` 或 `"user"`、`preview-group` 和 `sortable`。 |
 
 [WheelPicker 示例](./examples/#mobile-wheel-picker)可编辑单列和多列 JSON。二维数组的每一项是一列，最后一列的选中项可用 `children` 继续展开下级。`confirm()` 发送可取消的 `confirm`，`cancel()` 还原到最近一次程序设置或确认的值并发送 `cancel`。
 

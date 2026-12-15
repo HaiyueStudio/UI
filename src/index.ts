@@ -12,6 +12,28 @@ import { defineIndexBarComponents } from './index-bar.js';
 import { defineBottomPanelComponents } from './bottom-panel.js';
 import { defineSubmitBarComponents } from './submit-bar.js';
 export { defineSubmitBarComponents, HYSubmitBar } from './submit-bar.js';
+import { defineInfiniteScrollComponents } from './infinite-scroll.js';
+export { defineInfiniteScrollComponents, HYInfiniteScroll } from './infinite-scroll.js';
+export type { HYInfiniteScrollLoadOptions, HYInfiniteScrollLoader, HYInfiniteScrollState, HYInfiniteScrollErrorDetail } from './infinite-scroll.js';
+import { defineSafeAreaComponents } from './safe-area.js';
+export { defineSafeAreaComponents, HYSafeArea } from './safe-area.js';
+import { defineSelectorComponents } from './selector.js';
+export { defineSelectorComponents, HYSelector } from './selector.js';
+export type { HYSelectorOption, HYSelectorChangeDetail } from './selector.js';
+import { defineFilterBarComponents } from './filter-bar.js';
+export { defineFilterBarComponents, HYFilterBar } from './filter-bar.js';
+export type { HYFilterBarItem, HYFilterBarDetail } from './filter-bar.js';
+import { defineAreaPickerComponents } from './area-picker.js';
+export { defineAreaPickerComponents, HYAreaPicker } from './area-picker.js';
+import { defineAddressEditComponents } from './address-edit.js';
+export { defineAddressEditComponents, HYAddressEdit } from './address-edit.js';
+export type { HYAddress } from './address-edit.js';
+import { defineAddressListComponents } from './address-list.js';
+export { defineAddressListComponents, HYAddressList } from './address-list.js';
+export type { HYAddressListItem } from './address-list.js';
+import { definePickerGroupComponents } from './picker-group.js';
+export { definePickerGroupComponents, HYPickerGroup } from './picker-group.js';
+export type { HYPickableValue, HYPickerGroupTab, HYPickerGroupDetail } from './picker-group.js';
 export { defineWheelPickerComponents, HYWheelPicker } from './wheel-picker.js';
 export type { HYWheelPickerOption, HYWheelPickerFieldNames, HYWheelPickerOptionRenderer, HYWheelPickerChangeDetail, HYWheelPickerValuesDetail } from './wheel-picker.js';
 export { defineIndexBarComponents, HYIndexBar } from './index-bar.js';
@@ -182,7 +204,7 @@ export { defineDatePickerPanelComponents, HYDatePickerPanel } from './date-picke
 export { defineScrollbarComponents, HYScrollbar } from './scrollbar.js';
 export type { HYScrollbarLoadErrorDetail, HYScrollbarLoadMore, HYScrollbarLoadResult, HYScrollbarPosition } from './scrollbar.js';
 export { defineCalendarComponents, HYCalendar } from './calendar.js';
-export type { HYCalendarCell, HYCalendarChangeDetail, HYCalendarMode, HYCalendarModeChangeDetail, HYCalendarViewChangeDetail } from './calendar.js';
+export type { HYCalendarCell, HYCalendarChangeDetail, HYCalendarMode, HYCalendarModeChangeDetail, HYCalendarViewChangeDetail, HYCalendarSelectionDetail } from './calendar.js';
 export { defineColorPickerComponents, HYColorPicker } from './color-picker.js';
 export { defineColorPickerPanelComponents, HYColorPickerPanel } from './color-picker-panel.js';
 export type { HYColorFormat, HYColorDisplayFormat, HYColorPickerChangeDetail, HYColorMode, HYColorGradientStop, HYColorChannels } from './color-picker.js';
@@ -294,6 +316,8 @@ export type {
   HYVirtualListAlign,
   HYVirtualListItemClickDetail,
   HYVirtualListItemRenderer,
+  HYVirtualListItemSize,
+  HYVirtualListItemKey,
   HYVirtualListRange,
   HYVirtualListRangeChangeDetail,
 } from './virtual-list.js';
@@ -589,6 +613,7 @@ export type {
 export type {
   HYInputChangeDetail,
   HYInputSearchDetail,
+  HYInputSearchCancelDetail,
   HYInputSearchSource,
   HYInputType,
 } from './input.js';
@@ -686,6 +711,14 @@ export function defineHaiyueUI(): void {
   defineIndexBarComponents();
   defineBottomPanelComponents();
   defineSubmitBarComponents();
+  defineInfiniteScrollComponents();
+  defineSafeAreaComponents();
+  defineSelectorComponents();
+  defineFilterBarComponents();
+  defineAreaPickerComponents();
+  defineAddressEditComponents();
+  defineAddressListComponents();
+  definePickerGroupComponents();
   defineNavBarComponents();
   defineTabBarComponents();
   defineCellComponents();

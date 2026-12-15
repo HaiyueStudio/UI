@@ -99,7 +99,7 @@ export class HYTabBar extends HTMLElement {
           transition: inset-inline-start var(--_duration, var(--hy-tab-bar-indicator-duration, 220ms)) cubic-bezier(.2, .7, .3, 1);
         }
       }
-      :host([safe-area-bottom]) nav { --_safe: env(safe-area-inset-bottom, 0px); padding-block-end: var(--_safe); }
+      :host([safe-area-bottom]) nav { --_safe: var(--hy-safe-area-bottom, env(safe-area-inset-bottom, 0px)); padding-block-end: var(--_safe); }
       button { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 0; min-inline-size: 0; align-content: center; justify-items: center; gap: 1px; min-block-size: var(--hy-tab-bar-height, var(--hy-mobile-target-size, 40px)); padding: 4px 2px; border: 0; color: inherit; background: transparent; font: inherit; cursor: pointer; }
       button.with-icon { min-block-size: var(--hy-tab-bar-height, var(--hy-mobile-target-size, 44px)); }
       :host([indicator]:not([indicator-position="bottom"])) button { padding-block-start: max(4px, calc(var(--_thickness) + 1px)); }

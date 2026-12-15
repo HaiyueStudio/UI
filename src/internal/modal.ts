@@ -106,7 +106,14 @@ export class HYModal extends HTMLElement {
     this._okButton.addEventListener('click', () => this._requestAction('ok'));
     this._dialog.addEventListener('cancel', event => { event.preventDefault(); if (this.keyboard) this._requestAction('escape'); });
     this._dialog.addEventListener('keydown', event => {
-      if (event.key !== 'Tab' || event.defaultPrevented || event.composedPath().find(node => node instanceof HTMLDialogElement) !== this._dialog) return;
+      if (event.defaultPrevented) return;
+      if (!this._modalSession) {
+        if (event.key === 'Escape' && this.keyboard && event.composedPath().find(node => node instanceof HTMLDialogElement) === this._dialog) {
+          event.preventDefault(); this._requestAction('escape');
+        }
+        return;
+      }
+      if (event.key !== 'Tab' || event.composedPath().find(node => node instanceof HTMLDialogElement) !== this._dialog) return;
       const elements = focusableElements(this._dialog); const active = focusedElement(this.ownerDocument);
       const first = elements[0]; const last = elements.at(-1);
       if (!first || !active || !elements.includes(active) || (event.shiftKey ? active === first : active === last)) {
@@ -126,6 +133,9 @@ export class HYModal extends HTMLElement {
     });
   }
 
+  protected get _modalPresentation(): boolean { return true; }
+  private _modalSession = true;
+
   private _stopLocale: (() => void) | null = null;
   connectedCallback(): void {
     this._stopLocale?.();
@@ -142,13 +152,14 @@ export class HYModal extends HTMLElement {
     this.ownerDocument.defaultView?.removeEventListener('resize', this._reposition);
     this._contentObserver.disconnect(); this._shown = false; this._session++; this._pointerDownOutside = false;
     if (this._dialog.open) this._dialog.close();
-    this._unlockScroll(); this._restoreFocus();
+    this._unlockScroll();
+    if (this._modalSession) this._restoreFocus(); else this._returnFocus = null;
   }
 
   attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
     if (oldValue === value || !this.isConnected) return;
     this._syncView();
-    if (name === 'open') this._syncOpen();
+    if (name === 'open' || this._modalPresentation !== this._modalSession) this._syncOpen();
     if (name === 'destroy-on-hidden' && !this._shown) {
       if (this.destroyOnHidden) this._stashContent(); else this._restoreContent();
     }
@@ -253,13 +264,16 @@ export class HYModal extends HTMLElement {
       this._closeReason = 'programmatic';
       this._cancelCloseAnimation();
     }
+    if (this.open && this._shown && this._modalPresentation !== this._modalSession) {
+      if (!this._modalSession) this._returnFocus = focusedElement(this.ownerDocument);
+      this._dialog.close(); this._unlockScroll();
+      this._showDialog();
+    }
     if (this.open && !this._shown) {
       this._restoreContent(); this._syncView();
       this._returnFocus = focusedElement(this.ownerDocument);
       this._dialog.returnValue = ''; this._shown = true; const session = ++this._session; this._closeReason = 'programmatic';
-      this._leaveModal ??= enterModal(this);
-      try { this._dialog.showModal(); }
-      catch (error) { this._shown = false; this._unlockScroll(); throw error; }
+      this._showDialog();
       if (this._shown && session === this._session) this.dispatchEvent(new CustomEvent('modal-open', { bubbles: true, composed: true }));
     } else if (!this.open && this._shown && !this._closeAnimation) {
       const animation = this._dialog.open ? this._animateClose(this._dialog) : undefined;
@@ -268,6 +282,18 @@ export class HYModal extends HTMLElement {
       const finish = () => { if (this._closeAnimation === animation) this._completeClose(); };
       void animation.finished.then(finish, finish);
     }
+  }
+
+  private _showDialog(): void {
+    this._modalSession = this._modalPresentation;
+    this._dialog.setAttribute('aria-modal', String(this._modalSession));
+    if (!this._modalSession) {
+      this._dialog.setAttribute('open', '');
+      return;
+    }
+    this._leaveModal ??= enterModal(this);
+    try { this._dialog.showModal(); }
+    catch (error) { this._shown = false; this._unlockScroll(); throw error; }
   }
 
   private _completeClose(): void {
@@ -283,7 +309,7 @@ export class HYModal extends HTMLElement {
     this.resetPosition();
     this.removeAttribute('open'); this._unlockScroll();
     if (this.destroyOnHidden) this._stashContent();
-    this._restoreFocus();
+    if (this._modalSession) this._restoreFocus(); else this._returnFocus = null;
     this.dispatchEvent(new CustomEvent<HYModalCloseDetail>('modal-close', { detail: { reason }, bubbles: true, composed: true }));
   }
 

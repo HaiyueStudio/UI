@@ -23,7 +23,7 @@ export class HYNavBar extends HTMLElement {
       <style>
         :host { display: block; color: var(--hy-text-color, #eef0ff); font: var(--hy-font-size-md, 14px)/1.4 var(--hy-font-family, system-ui, sans-serif); }
         header { --_height: var(--hy-nav-bar-height, var(--hy-mobile-target-size, 40px)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); align-items: center; gap: var(--hy-space-2, 4px); padding-inline: var(--hy-space-4, 8px); box-shadow: inset 0 -1px var(--hy-border-color, #343765); background: var(--hy-nav-bar-bg-color, var(--hy-surface-elevated-color, #181a40)); }
-        :host([safe-area-top]) header { padding-block-start: env(safe-area-inset-top, 0px); }
+        :host([safe-area-top]) header { padding-block-start: var(--hy-safe-area-top, env(safe-area-inset-top, 0px)); }
         .heading { display: block; text-align: center; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; font-weight: var(--hy-font-weight-semibold, 600); }
         .side { display: flex; align-items: center; min-inline-size: 0; min-block-size: var(--_height); }
         :host([fixed][placeholder]) { block-size: var(--_reserved, 0px); }

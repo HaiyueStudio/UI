@@ -21,7 +21,7 @@ export class HYSubmitBar extends HTMLElement {
         :host([hidden]) { display: none; }
         :host([sticky]) { position: sticky; inset-block-end: 0; z-index: var(--hy-submit-bar-z-index, 1); }
         .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--hy-space-4, 8px) var(--hy-space-6, 12px); padding: var(--hy-space-4, 8px) var(--hy-space-6, 12px); border-block-start: 1px solid var(--hy-border-color, #343765); background: var(--hy-submit-bar-bg-color, var(--hy-surface-elevated-color, #181a40)); }
-        :host([safe-area-bottom]) .bar { padding-block-end: calc(var(--hy-space-4, 8px) + env(safe-area-inset-bottom, 0px)); }
+        :host([safe-area-bottom]) .bar { padding-block-end: calc(var(--hy-space-4, 8px) + var(--hy-safe-area-bottom, env(safe-area-inset-bottom, 0px))); }
         .summary { flex: 1 1 8em; min-inline-size: 0; overflow-wrap: anywhere; }
         :host([text-align="end"]) .summary { text-align: end; }
         :host([round]) button { border-radius: 999px; }

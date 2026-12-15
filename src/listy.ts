@@ -9,7 +9,7 @@ type RenderedRow = { element: HTMLElement; row: ListRow; renderer: HYListy['rend
 let instance = 0;
 
 export class HYListy extends HTMLElement {
-  static get observedAttributes(): string[] { return ['multiple', 'selection', 'row-height', 'aria-label']; }
+  static get observedAttributes(): string[] { return ['multiple', 'selection', 'checkmarks', 'row-height', 'aria-label']; }
   private readonly _scroll = document.createElement('div');
   private readonly _body = document.createElement('div');
   private readonly _empty = document.createElement('slot');
@@ -33,6 +33,7 @@ export class HYListy extends HTMLElement {
     const style = document.createElement('style');
     style.textContent = `
       :host { display:block; min-inline-size:0; color:var(--hy-text-color,#eef3ff); font:var(--hy-font-size-sm,12px)/1.5 var(--hy-font-family,system-ui,sans-serif); }
+      :host([checkmarks]) [role="option"][aria-selected="true"]::after { content: ''; display: inline-block; inline-size: 6px; block-size: 11px; margin-inline: auto 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); flex: none; }
       .scroll { max-block-size:var(--hy-listy-height,240px); overflow:auto; }
       .row, .group { box-sizing:border-box; display:flex; align-items:center; padding-inline:var(--hy-space-5,10px); overflow:hidden; }
       .row[aria-disabled="true"] { opacity:.55; }
@@ -86,6 +87,7 @@ export class HYListy extends HTMLElement {
   }
   get renderItem(): typeof this._renderItem { return this._renderItem; }
   set renderItem(value: typeof this._renderItem) { this._renderItem = value; this._sync(); }
+  get scrollElement(): HTMLElement { return this._scroll; }
   get selection(): boolean { return this.hasAttribute('selection') || this.multiple; }
   set selection(value: boolean) { this.toggleAttribute('selection', value); }
   get multiple(): boolean { return this.hasAttribute('multiple'); }

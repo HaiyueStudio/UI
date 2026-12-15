@@ -887,7 +887,7 @@ export class HYForm extends HTMLElement {
     if (isCheckable(field)) return raw ? [String(field.value ?? 'on')] : [];
     if (field.matches('hy-upload')) return [...(Reflect.get(field, 'files') as File[] ?? [])];
     if (field instanceof HTMLInputElement && field.type === 'file' && Array.isArray(raw) && !raw.length) return [new File([], '', { type: 'application/octet-stream' })];
-    if (field.matches('hy-cascader,hy-date-picker[range],hy-date-picker-panel[range],hy-time-picker[range],hy-range[range]') || usesMultipleDates(field)) return [JSON.stringify(raw)];
+    if (field.matches('hy-cascader,hy-date-picker[range],hy-date-picker-panel[range],hy-time-picker[range],hy-range[range]') || usesMultipleDates(field) && !field.matches('hy-calendar')) return [JSON.stringify(raw)];
     const values = field instanceof HTMLSelectElement ? [...field.selectedOptions].filter(option => !option.matches(':disabled')).map(option => option.value) : raw;
     return (Array.isArray(values) ? values : [values]).flatMap<FormDataEntryValue>(value =>
       value instanceof File ? [value] : typeof value === 'string' || typeof value === 'number' ? [String(value)] : []);

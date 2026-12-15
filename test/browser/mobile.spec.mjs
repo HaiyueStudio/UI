@@ -1203,6 +1203,7 @@ test('mobile catalog renders every shared component separately, with fields and 
   await page.getByLabel('设备尺寸').selectOption('360x800');
   const issues = await page.evaluate(async () => {
     const issues = [];
+    const { demos } = await import('/examples/mobile/catalog.js');
     const doc = document.querySelector('#device-preview').contentDocument;
     const main = doc.querySelector('main');
     const links = [...document.querySelectorAll('#mobile-component-nav a')];
@@ -1219,7 +1220,7 @@ test('mobile catalog renders every shared component separately, with fields and 
       link.click();
       await new Promise(resolve => requestAnimationFrame(resolve));
       const key = link.dataset.demo;
-      const tag = 'hy-' + (['search', 'textarea'].includes(key) ? 'input' : key);
+      const tag = 'hy-' + (demos.get(key).tag ?? key);
       if (main.dataset.demo !== key || main.children.length < 2 ||
           [...main.children].some(section => !section.querySelector('.shared-demo > ' + tag + ':defined'))) issues.push(key);
       if (!document.querySelector('#device-fields label') || document.querySelector('#device-fields :invalid')) issues.push('fields ' + key);

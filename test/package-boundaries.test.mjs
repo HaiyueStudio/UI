@@ -51,7 +51,16 @@ test('package publishes both Haiyue themes as optional CSS subpaths', () => {
   }
 });
 
-test('component subpaths do not pull the root barrel or sibling component entries', async () => {
+const componentDependencies = {
+  'address-edit': ['area-picker'],
+  'address-list': ['cell'],
+  'area-picker': ['cascader'],
+  'filter-bar': ['bottom-panel'],
+  'picker-group': ['tabs'],
+  upload: ['sortable'],
+};
+
+test('component subpaths load only their explicit composition dependencies and never the root barrel', async () => {
   for (const name of componentSubpaths) {
     const entryPath = resolve(repositoryRoot, `dist/${name}.js`);
     const source = readFileSync(entryPath, 'utf8');
@@ -60,7 +69,7 @@ test('component subpaths do not pull the root barrel or sibling component entrie
     const referencedModules = [...source.matchAll(/(?:from\s*|import\s*)['"]\.\/([^'"]+)\.js['"]/gu)]
       .map(match => match[1]);
     const siblingEntries = referencedModules.filter(moduleName => componentSubpaths.includes(moduleName));
-    assert.deepEqual(siblingEntries, [], `${name} unexpectedly imports component entries: ${siblingEntries.join(', ')}`);
+    assert.deepEqual(siblingEntries.sort(), componentDependencies[name] ?? [], `${name} has unreviewed component dependencies`);
 
     const module = await import(pathToFileURL(entryPath));
     assert.ok(Object.keys(module).length > 0, `${name} subpath must expose its focused API`);

@@ -7,6 +7,22 @@ globalThis.HTMLElement ??= class HTMLElement {};
 test('UI root keeps the supported component surface importable', async () => {
   const ui = await import('../dist/index.js');
   const expected = [
+    'HYAddressEdit',
+    'HYAddressList',
+    'HYAreaPicker',
+    'HYFilterBar',
+    'HYInfiniteScroll',
+    'HYPickerGroup',
+    'HYSafeArea',
+    'HYSelector',
+    'defineAddressEditComponents',
+    'defineAddressListComponents',
+    'defineAreaPickerComponents',
+    'defineFilterBarComponents',
+    'defineInfiniteScrollComponents',
+    'definePickerGroupComponents',
+    'defineSafeAreaComponents',
+    'defineSelectorComponents',
     'HYWheelPicker',
     'HYIndexBar',
     'HYBottomPanel',

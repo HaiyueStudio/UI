@@ -1,7 +1,8 @@
 import { mobileDemos } from './mobile-demos.js';
+import { workflowDemos } from './mobile-workflow-demos.js';
 import { basics, controls, layouts } from './shared-demos.js';
 
-const groups = { '移动端': mobileDemos, '基础': basics, '选择与反馈': controls, '布局与数据': layouts };
+const groups = { '移动端': mobileDemos, '移动业务流程': workflowDemos, '基础': basics, '选择与反馈': controls, '布局与数据': layouts };
 export const demos = new Map(Object.values(groups).flatMap(group => Object.entries(group)));
 
 export function initializeMobileNavigation(navigation, pcNavigation) {
