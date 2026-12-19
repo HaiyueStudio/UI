@@ -14,60 +14,132 @@
 </head>
 <body class="prototype-editor-page">
   <main id="prototype-editor">
-    <header class="prototype-page-header">
-      <div class="prototype-page-heading"><h1>原型编辑器</h1><a href="../">返回组件示例</a></div>
-      <p>从模板开始，在图层树中管理板块，在画布上编辑。项目会保存到当前浏览器，也可下载项目文件或导出离线预览。</p>
-    </header>
     <div class="prototype-editor">
-      <div class="prototype-toolbar">
-        <label>模板<select id="prototype-template"><option value="admin">企业中台</option><option value="studio">编辑器工作台</option><option value="campaign">宣传页</option><option value="social">移动社交</option></select></label>
-        <div class="prototype-modes" role="group" aria-label="画布模式">
-          <hy-tooltip label="编辑" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" data-prototype-mode="edit" aria-label="编辑" aria-pressed="true"><hy-icon name="edit"></hy-icon></button></hy-tooltip>
-          <hy-tooltip label="预览" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" data-prototype-mode="preview" aria-label="预览" aria-pressed="false"><hy-icon name="eye"></hy-icon></button></hy-tooltip>
+      <header class="prototype-toolbar">
+        <div class="prototype-cluster prototype-brand">
+          <hy-tooltip label="返回组件示例" delay="1000" placement="bottom"><a href="../" aria-label="返回组件示例"><hy-icon name="arrow-left"></hy-icon></a></hy-tooltip>
+          <h1>原型编辑器</h1>
+          <label><select aria-label="模板" id="prototype-template"><option value="admin">企业中台</option><option value="studio">编辑器工作台</option><option value="campaign">宣传页</option><option value="social">移动社交</option><option value="work-orders">工单管理</option></select></label>
+          <hy-tooltip label="项目管理" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-manage-project" aria-label="项目管理"><hy-icon name="folder-open"></hy-icon></button></hy-tooltip>
+          <span id="prototype-active-project"></span>
         </div>
-        <hy-tooltip label="全屏" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-fullscreen" aria-label="全屏" aria-pressed="false"><hy-icon name="fullscreen"></hy-icon></button></hy-tooltip>
-        <button type="button" id="prototype-save-project">下载项目</button>
-        <button type="button" id="prototype-load-project">导入项目</button>
-        <input id="prototype-project-file" type="file" accept=".json,application/json" hidden />
-        <hy-tooltip class="prototype-export-tip" label="导出 HTML" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-export" aria-label="导出 HTML"><hy-icon name="download"></hy-icon></button></hy-tooltip>
-      </div>
+        <button type="button" class="prototype-more" aria-label="更多项目操作" aria-controls="prototype-project-actions" aria-expanded="false"><hy-icon name="more-horizontal"></hy-icon></button>
+        <div class="prototype-cluster" id="prototype-project-actions">
+          <button type="button" id="prototype-edit-data"><hy-icon name="table"></hy-icon>项目数据</button>
+          <button type="button" id="prototype-edit-theme"><hy-icon name="grid"></hy-icon>项目主题</button>
+          <button type="button" id="prototype-edit-library"><hy-icon name="columns"></hy-icon>复用区块</button>
+          <button type="button" id="prototype-studio-open"><hy-icon name="users"></hy-icon>开发与协作</button>
+          <hy-tooltip label="导入项目" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-load-project" aria-label="导入项目"><hy-icon name="upload"></hy-icon></button></hy-tooltip>
+          <hy-tooltip label="下载项目" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-save-project" aria-label="下载项目"><hy-icon name="save"></hy-icon></button></hy-tooltip>
+          <input id="prototype-project-file" type="file" accept=".json,application/json" hidden />
+        </div>
+        <select id="prototype-artboards" aria-label="切换画板" hidden></select>
+        <div class="prototype-cluster prototype-preview-tools">
+          <label><select aria-label="设备断点" id="prototype-device"><option value="desktop">桌面</option><option value="tablet">平板 · 768px</option><option value="mobile">手机 · 390px</option></select></label>
+          <div class="prototype-modes" role="group" aria-label="画布模式">
+            <hy-tooltip label="编辑" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" data-prototype-mode="edit" aria-label="编辑" aria-pressed="true"><hy-icon name="edit"></hy-icon></button></hy-tooltip>
+            <hy-tooltip label="预览" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" data-prototype-mode="preview" aria-label="预览" aria-pressed="false"><hy-icon name="eye"></hy-icon></button></hy-tooltip>
+          </div>
+          <hy-tooltip label="全屏" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-fullscreen" aria-label="全屏" aria-pressed="false"><hy-icon name="fullscreen"></hy-icon></button></hy-tooltip>
+        </div>
+        <div class="prototype-cluster prototype-delivery-tools">
+          <button type="button" id="prototype-delivery-settings"><hy-icon name="settings"></hy-icon>导出设置</button>
+          <hy-tooltip class="prototype-export-tip" label="导出 HTML" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-export" aria-label="导出 HTML"><hy-icon name="download"></hy-icon></button></hy-tooltip>
+        </div>
+        <div id="prototype-data-preview" class="prototype-data-preview" hidden>
+          <label>预览数据源<select id="prototype-preview-source"></select></label>
+          <label>模拟状态<select id="prototype-preview-state"><option value="ready">正常</option><option value="loading">加载中</option><option value="empty">空数据</option><option value="error">失败</option></select></label>
+          <button type="button" id="prototype-apply-preview-state">应用状态</button>
+        </div>
+      </header>
       <hy-tabs id="prototype-page-tabs" overflow-menu aria-label="原型页面">
-        <button slot="bar-end" type="button" class="prototype-icon-button" id="prototype-add-page" aria-label="新建空白页面">+</button>
+        <div class="prototype-cluster" slot="bar-end" id="prototype-page-actions">
+          <button type="button" class="prototype-icon-button" id="prototype-add-page" aria-label="新建空白页面"><hy-icon name="plus"></hy-icon></button>
+          <button type="button" id="prototype-board-toggle" aria-expanded="true" aria-controls="prototype-board-tools">画板设置<hy-icon name="chevron-up"></hy-icon></button>
+        </div>
         <div id="prototype-page-panel">
           <div class="prototype-tools" id="prototype-add-tools">
-            <hy-dropdown id="prototype-add" placement="bottom-start">
-              <hy-tooltip slot="trigger" label="添加组件" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" aria-label="添加组件" aria-haspopup="menu" aria-expanded="false"><hy-icon name="plus"></hy-icon></button></hy-tooltip>
-            </hy-dropdown>
-            <hy-tooltip label="撤销" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-undo" aria-label="撤销" disabled><hy-icon name="undo"></hy-icon></button></hy-tooltip>
-            <hy-tooltip label="重做" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-redo" aria-label="重做" disabled><hy-icon name="redo"></hy-icon></button></hy-tooltip>
-            <label>缩放<select id="prototype-zoom"><option value="fit" selected>适应窗口</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option></select></label>
-            <button type="button" id="prototype-zoom-out" aria-label="缩小画布"><hy-icon name="zoom-out"></hy-icon></button>
-            <button type="button" id="prototype-zoom-in" aria-label="放大画布"><hy-icon name="zoom-in"></hy-icon></button>
-            <button type="button" id="prototype-pan" aria-pressed="false">平移</button>
-            <hy-switch id="prototype-snap" label="吸附对齐" size="small"></hy-switch>
-            <button type="button" id="prototype-fit-selection" aria-label="适应选区"><hy-icon name="fullscreen"></hy-icon></button>
-            <label>排列<select id="prototype-arrange"><option value="">选择操作</option><option value="left">左对齐</option><option value="center-x">水平居中</option><option value="right">右对齐</option><option value="top">顶对齐</option><option value="center-y">垂直居中</option><option value="bottom">底对齐</option><option value="space-x">水平等距</option><option value="space-y">垂直等距</option></select></label>
-            <button type="button" id="prototype-copy-page">复制页面</button>
-            <button type="button" id="prototype-delete-page">删除页面</button>
-            <label>页面名称<input id="prototype-page-title" maxlength="80" /></label>
-            <label>画布宽度（px）<input id="prototype-canvas-width" type="number" min="90" max="4096" /></label>
-            <label>画布高度（px）<input id="prototype-canvas-height" type="number" min="48" max="48000" /></label>
-            <details class="prototype-shortcuts">
-              <summary>快捷键</summary>
-              <p><kbd>Del</kbd> 删除 · <kbd>↑ ↓ ← →</kbd> 移动（<kbd>Shift</kbd> 加速） · <kbd>Esc</kbd> 取消选中 · <kbd>F</kbd> 全屏</p>
-              <p><kbd>Ctrl / ⌘</kbd> + <kbd>C</kbd> 复制 · <kbd>V</kbd> 粘贴 · <kbd>D</kbd> 创建副本 · <kbd>Z</kbd> 撤销 · <kbd>Shift + Z</kbd> 重做</p>
-              <p><kbd>Shift + F10</kbd> 打开画布或图层菜单 · <kbd>Ctrl / ⌘ + G</kbd> 编组 · 加 <kbd>Shift</kbd> 解组</p>
-              <p>拖动空白处框选。按 <kbd>Shift</kbd> 或 <kbd>Ctrl / ⌘</kbd> 点击切换选中。按住 <kbd>空格</kbd> 拖动画布。</p>
-            </details>
+            <div class="prototype-control-row" id="prototype-board-tools">
+              <div class="prototype-cluster">
+                <button type="button" id="prototype-overview">画板总览</button>
+                <hy-tooltip label="新增画板" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-new-board" aria-label="新增画板"><hy-icon name="file"></hy-icon></button></hy-tooltip>
+                <hy-tooltip label="复制画板" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-clone-board" aria-label="复制画板"><hy-icon name="copy"></hy-icon></button></hy-tooltip>
+              </div>
+              <div class="prototype-cluster">
+                <label>名称<input aria-label="页面名称" id="prototype-page-title" maxlength="80" /></label>
+                <label>类型<select aria-label="画布类型" id="prototype-page-kind"><option value="">页面</option><option value="dialog">弹窗</option><option value="drawer">抽屉</option><option value="bottom">底部面板</option></select></label>
+                <button type="button" id="prototype-set-start">设为起始页</button>
+              </div>
+              <div class="prototype-cluster">
+                <label>宽<input aria-label="画布宽度（px）" id="prototype-canvas-width" type="number" min="90" max="4096" /></label>
+                <label>高<input aria-label="画布高度（px）" id="prototype-canvas-height" type="number" min="48" max="48000" /></label>
+                <details class="prototype-page-layout"><summary>页面布局</summary><div class="prototype-flyout"><label>画板背景<input type="color" id="prototype-board-background" /></label><button type="button" id="prototype-board-clear">跟随主题背景</button><div id="prototype-page-layout-fields"></div></div></details>
+              </div>
+              <div class="prototype-cluster prototype-page-edit">
+                <button type="button" id="prototype-copy-page">复制页面</button>
+                <button type="button" id="prototype-delete-page">删除页面</button>
+              </div>
+            </div>
+            <div class="prototype-control-row" id="prototype-drawing-tools">
+              <div class="prototype-cluster">
+                <hy-dropdown id="prototype-add" placement="bottom-start">
+                  <hy-tooltip slot="trigger" label="添加组件" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" aria-label="添加组件" aria-haspopup="menu" aria-expanded="false"><hy-icon name="plus"></hy-icon><span>添加组件</span></button></hy-tooltip>
+                </hy-dropdown>
+                <hy-tooltip label="撤销" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-undo" aria-label="撤销" disabled><hy-icon name="undo"></hy-icon></button></hy-tooltip>
+                <hy-tooltip label="重做" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-redo" aria-label="重做" disabled><hy-icon name="redo"></hy-icon></button></hy-tooltip>
+              </div>
+              <div class="prototype-toolstrip prototype-cluster" aria-label="绘制工具">
+                <button type="button" data-draw="select" title="选择 V" aria-pressed="true">选择</button>
+                <button type="button" data-draw="textbox" title="文本 T">文本</button>
+                <button type="button" data-draw="rectangle" title="矩形 R">矩形</button>
+                <button type="button" data-draw="ellipse" title="圆形 O">圆形</button>
+                <button type="button" data-draw="container" title="创建容器 Shift + F">容器</button>
+                <button type="button" id="prototype-pan" aria-pressed="false">平移</button>
+              </div>
+              <div class="prototype-cluster">
+                <label><select aria-label="排列" id="prototype-arrange"><option value="">排列对齐</option><option value="left">左对齐</option><option value="center-x">水平居中</option><option value="right">右对齐</option><option value="top">顶对齐</option><option value="center-y">垂直居中</option><option value="bottom">底对齐</option><option value="space-x">水平等距</option><option value="space-y">垂直等距</option></select></label>
+                <hy-switch id="prototype-snap" label="吸附对齐" size="small"></hy-switch>
+              </div>
+              <div class="prototype-cluster prototype-zoom-tools">
+                <hy-tooltip label="缩小画布" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-zoom-out" aria-label="缩小画布"><hy-icon name="zoom-out"></hy-icon></button></hy-tooltip>
+                <label><select aria-label="缩放" id="prototype-zoom"><option value="fit" selected>适应窗口</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option></select></label>
+                <hy-tooltip label="放大画布" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-zoom-in" aria-label="放大画布"><hy-icon name="zoom-in"></hy-icon></button></hy-tooltip>
+                <hy-tooltip label="适应选区" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-fit-selection" aria-label="适应选区"><hy-icon name="expand"></hy-icon></button></hy-tooltip>
+              </div>
+              <div class="prototype-cluster">
+                <button type="button" id="prototype-command-open" title="Ctrl + /"><hy-icon name="search"></hy-icon>命令</button>
+                <details class="prototype-shortcuts">
+                  <summary>快捷键</summary><div class="prototype-flyout">
+                    <p><kbd>Del</kbd> 删除 · <kbd>↑ ↓ ← →</kbd> 移动（<kbd>Shift</kbd> 加速） · <kbd>Esc</kbd> 取消选中 · <kbd>F</kbd> 全屏</p>
+                    <p><kbd>Ctrl / ⌘</kbd> + <kbd>C</kbd> 复制 · <kbd>V</kbd> 粘贴 · <kbd>D</kbd> 创建副本 · <kbd>Z</kbd> 撤销 · <kbd>Shift + Z</kbd> 重做</p>
+                    <p><kbd>Shift + F10</kbd> 打开画布或图层菜单 · <kbd>Ctrl / ⌘ + G</kbd> 编组 · 加 <kbd>Shift</kbd> 解组</p>
+                    <p>V 选择 · T 文本 · R 矩形 · O 圆形 · Shift + F 容器 · Shift + A 自动布局 · Enter 进入 · Esc 返回</p>
+                    <p>Alt 拖动复制或悬停测距 · Shift 拖动锁轴或等比缩放 · Ctrl / ⌘ + Alt + C / V 复制、粘贴样式 · Ctrl / ⌘ + / 命令</p>
+                    <p>拖动标尺创建参考线，双击线条移除。双击文本直接编辑，Ctrl + Enter 确认，Esc 取消。</p>
+                    <p>拖动空白处框选。按 <kbd>Shift</kbd> 或 <kbd>Ctrl / ⌘</kbd> 点击切换选中。按住 <kbd>空格</kbd> 拖动画布。</p>
+                  </div>
+                </details>
+              </div>
+            </div>
           </div>
           <div class="prototype-workspace">
             <details id="prototype-layer-panel" class="prototype-layer-panel" open>
               <summary>层级结构</summary>
+              <div class="prototype-toolstrip"><button type="button" id="prototype-show-tree" aria-pressed="true">图层</button><button type="button" id="prototype-show-assets" aria-pressed="false">组件库</button></div>
+              <section id="prototype-palette" hidden>
+                <input type="search" placeholder="筛选组件" aria-label="筛选组件" />
+                <label><input type="checkbox" id="prototype-blank" />使用空白容器</label>
+                <select id="prototype-collection" aria-label="组件范围"><option value="all">全部组件</option><option value="star">我的收藏</option><option value="recent">最近使用</option></select>
+                <div id="prototype-assets"></div>
+              </section>
+              <section id="prototype-layers">
+              <input type="search" id="prototype-layer-search" placeholder="搜索图层" aria-label="搜索图层" />
               <div class="prototype-layer-actions">
                 <button type="button" id="prototype-layer-visibility">隐藏图层</button>
                 <button type="button" id="prototype-layer-lock">锁定图层</button>
               </div>
               <div id="prototype-layer-tree" aria-label="图层树"></div>
+              </section>
             </details>
             <div class="prototype-viewport" id="prototype-viewport" tabindex="0" aria-label="原型画布"></div>
             <aside class="prototype-inspector" id="prototype-inspector" aria-labelledby="prototype-inspector-title">
@@ -75,10 +147,16 @@
                 <h3 id="prototype-inspector-title">板块属性</h3>
                 <hy-tooltip label="删除板块" delay="1000" placement="bottom"><button type="button" class="prototype-icon-button" id="prototype-remove" aria-label="删除板块"><hy-icon name="trash"></hy-icon></button></hy-tooltip>
               </div>
+              <div class="prototype-toolstrip" id="prototype-property-tabs">
+                <button type="button" data-section="all" aria-pressed="true">全部</button>
+                <button type="button" data-section="design">设计</button>
+                <button type="button" data-section="interaction">原型</button>
+                <button type="button" data-section="data">数据</button>
+              </div>
               <div class="prototype-inspector-main">
                 <label>板块<select id="prototype-selection"></select></label>
                 <label>标题<input id="prototype-title" type="text" maxlength="80" /></label>
-                <label>正文<input id="prototype-text" type="text" maxlength="250" /></label>
+                <label>正文<textarea id="prototype-text" rows="2" maxlength="250"></textarea></label>
               </div>
               <div class="prototype-inspector-geometry">
                 <label>X<input id="prototype-x" type="number" min="0" /></label>
@@ -93,13 +171,48 @@
               <details id="prototype-properties"><summary>组件配置</summary><div id="prototype-property-fields"></div></details>
             </aside>
           </div>
-          <details id="prototype-connections" class="prototype-layer-panel" hidden>
-            <summary>交互连线</summary>
-            <ul id="prototype-connection-list"></ul>
-          </details>
+          <div class="prototype-tools" id="prototype-view-tools">
+            <div class="prototype-cluster">
+              <button type="button" id="prototype-left-toggle" aria-pressed="true" aria-controls="prototype-layer-panel"><hy-icon name="panel-left"></hy-icon> 图层栏</button>
+              <button type="button" id="prototype-right-toggle" aria-pressed="true" aria-controls="prototype-inspector"><hy-icon name="panel-left"></hy-icon> 属性栏</button>
+            </div>
+            <div id="prototype-readout"></div>
+            <div class="prototype-cluster">
+              <label><input type="checkbox" id="prototype-rulers" />标尺</label>
+              <label><input type="checkbox" id="prototype-guide-lock" />锁定参考线</label>
+              <label><input type="checkbox" id="prototype-grid" checked />网格</label>
+            </div>
+          </div>
+          <dialog id="prototype-command" aria-label="命令面板">
+            <form method="dialog">
+              <input type="search" placeholder="查找命令" role="combobox" aria-label="查找命令" aria-expanded="true" aria-autocomplete="list" aria-controls="prototype-command-list" autofocus />
+              <button>关闭</button>
+            </form>
+            <div id="prototype-command-list" role="listbox" aria-label="匹配命令"></div>
+            <p>↑ ↓ 选择　Enter 执行　Esc 关闭</p>
+          </dialog>
+          <footer class="prototype-statusbar">
+            <details id="prototype-connections" class="prototype-layer-panel" hidden>
+              <summary>项目交互流程图</summary>
+              <p id="prototype-flow-status"></p>
+              <div id="prototype-flow-diagram"></div>
+              <ul id="prototype-connection-list"></ul>
+            </details>
+            <output id="prototype-status" aria-live="polite"></output>
+            <output id="prototype-artwork-status" aria-live="polite"></output>
+            <output id="prototype-draft-status" aria-live="polite">草稿保存在当前浏览器</output>
+          </footer>
         </div>
       </hy-tabs>
       <hy-context-menu id="prototype-context-menu"></hy-context-menu>
+      <dialog id="prototype-component-search" class="prototype-action-dialog prototype-data-dialog" aria-labelledby="prototype-component-heading">
+        <form method="dialog">
+          <h2 id="prototype-component-heading">搜索组件</h2>
+          <input type="search" aria-label="搜索组件" placeholder="输入中文名称或组件名，如 Grid、hy-select" autocomplete="off" autofocus />
+          <div class="prototype-search-results"></div>
+          <button type="submit" value="cancel">取消</button>
+        </form>
+      </dialog>
       <dialog id="prototype-layer-destination" class="prototype-action-dialog" aria-label="移到容器">
         <form method="dialog">
           <label>目标容器<select id="prototype-layer-move"></select></label>
@@ -107,9 +220,140 @@
           <button type="submit" value="move">移动</button>
         </form>
       </dialog>
-      <output id="prototype-status" aria-live="polite"></output>
-      <output id="prototype-draft-status" aria-live="polite"></output>
-      <output id="prototype-artwork-status" aria-live="polite"></output>
+      <dialog id="prototype-data-dialog" class="prototype-action-dialog prototype-data-dialog" aria-labelledby="prototype-data-heading">
+        <form id="prototype-data-form">
+          <h2 id="prototype-data-heading">项目数据</h2>
+          <label>变量初始值<textarea id="prototype-data-variables" rows="5" spellcheck="false"></textarea></label>
+          <label>本地数据源<textarea id="prototype-data-sources" rows="10" spellcheck="false"></textarea></label>
+          <p>数据源包含 columns 和 rows，记录使用唯一的 id。可通过 state 和 delay 模拟加载结果与延迟。</p>
+          <details><summary>本地 Mock API</summary><p>用 mock.response 代替 rows。path 指向数组，fields 将嵌套字段映射到列和 id，params 用固定值或 $变量名 筛选。仅在本地模拟请求。</p><button type="button" id="prototype-mock">插入 Mock 示例</button></details>
+          <output id="prototype-data-error" aria-live="polite"></output>
+          <div class="prototype-data-actions"><button type="button" id="prototype-cancel-data">取消</button><button type="submit">保存项目数据</button></div>
+        </form>
+      </dialog>
+      <dialog id="prototype-studio" class="prototype-action-dialog prototype-data-dialog prototype-management-dialog" aria-label="开发与协作">
+        <div class="prototype-studio-head"><h2>开发与协作</h2><button type="button" id="prototype-studio-close">关闭</button></div>
+        <nav aria-label="开发与协作工具"></nav>
+        <section></section>
+        <output role="status"></output>
+      </dialog>
+      <dialog id="prototype-atlas" class="prototype-action-dialog" aria-label="画板总览">
+        <div class="prototype-tools">
+          <strong>画板总览</strong>
+          <button id="prototype-atlas-minus" aria-label="缩小总览">−</button><output id="prototype-atlas-scale"></output><button id="prototype-atlas-plus" aria-label="放大总览">+</button>
+          <button id="prototype-atlas-fit">查看全部</button>
+          <output id="prototype-atlas-status"></output>
+          <button id="prototype-atlas-close">返回编辑</button>
+        </div>
+        <div id="prototype-atlas-viewport"><div id="prototype-atlas-plane"></div></div>
+      </dialog>
+      <dialog id="prototype-theme-dialog" class="prototype-action-dialog prototype-data-dialog" aria-labelledby="prototype-theme-heading">
+        <form id="prototype-theme-form">
+          <h2 id="prototype-theme-heading">项目主题</h2>
+          <div id="prototype-theme-fields"></div>
+          <p>留空使用模板默认令牌。</p>
+          <fieldset id="prototype-tokens">
+            <legend>设计变量</legend>
+            <p>颜色填写 #RRGGBB，尺寸用 px 数值，动效用毫秒数。输入 @变量名 引用同类变量。其他模式留空时继承首个模式。</p>
+            <div class="prototype-data-actions">
+              <label>主题模式<select data-token="mode"></select></label>
+              <label>品牌名<input data-token="brand-name" placeholder="例如 ocean" /></label>
+              <button type="button" data-token="brand">添加模式</button>
+              <button type="button" data-token="add">添加变量</button>
+            </div>
+            <div data-token="rows"></div>
+            <div class="prototype-data-actions">
+              <label>导入设计变量<input type="file" data-token="file" accept=".json,.css" /></label>
+              <button type="button" data-token="json">导出 JSON</button><button type="button" data-token="css">导出 CSS</button>
+            </div>
+            <output data-token="status" role="status"></output>
+          </fieldset>
+          <div class="prototype-data-actions">
+            <button type="button" id="prototype-theme-reset">恢复默认</button>
+            <button type="button" id="prototype-theme-cancel">取消</button>
+            <button type="submit">保存主题</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="prototype-library-dialog" class="prototype-action-dialog prototype-data-dialog" aria-labelledby="prototype-library-heading">
+        <form id="prototype-library-form">
+          <h2 id="prototype-library-heading">复用区块</h2>
+          <label>母版区块名称<input id="prototype-library-name" maxlength="80" required /></label>
+          <button type="submit" id="prototype-library-save">将所选板块保存为母版</button>
+          <label>区块库<select id="prototype-library-list"></select></label>
+          <div id="prototype-variants"></div>
+          <div class="prototype-data-actions"><button type="button" id="prototype-library-download">导出组件库</button><label>导入组件库<input id="prototype-library-file" type="file" accept=".json" /></label></div>
+          <output id="prototype-library-status" aria-live="polite"></output>
+          <div class="prototype-data-actions">
+            <button type="button" id="prototype-library-source">定位母版</button>
+            <button type="button" id="prototype-library-insert">插入实例</button>
+            <button type="button" id="prototype-library-remove">移出区块库</button>
+            <button type="button" id="prototype-library-close">关闭区块库</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="prototype-project-dialog" class="prototype-action-dialog prototype-data-dialog prototype-management-dialog" aria-labelledby="prototype-project-heading">
+        <h2 id="prototype-project-heading">项目管理</h2>
+        <div class="prototype-project-dialog-grid">
+          <section aria-labelledby="prototype-project-list-heading">
+            <h3 id="prototype-project-list-heading">本地项目</h3>
+            <label>选择项目<select id="prototype-project-list"></select></label>
+            <button type="button" id="prototype-open-project">打开项目</button>
+            <form id="prototype-project-name-form">
+              <label>当前项目名称<input id="prototype-project-name" maxlength="80" required /></label>
+              <button type="submit">重命名</button>
+            </form>
+            <form id="prototype-project-create-form">
+              <label>新项目名称<input id="prototype-project-create-name" maxlength="80" required /></label>
+              <button type="submit">从当前模板新建</button>
+            </form>
+          </section>
+          <section aria-labelledby="prototype-project-versions-heading">
+            <h3 id="prototype-project-versions-heading">版本快照</h3>
+            <form id="prototype-version-form">
+              <label>版本名称<input id="prototype-version-name" maxlength="80" required /></label>
+              <button type="submit" id="prototype-version-save">保存版本</button>
+            </form>
+            <label>已保存版本<select id="prototype-version-list"></select></label>
+            <div class="prototype-data-actions">
+              <button type="button" id="prototype-version-restore">恢复版本</button>
+              <button type="button" id="prototype-version-remove">删除版本</button>
+            </div>
+          </section>
+        </div>
+        <div class="prototype-data-actions">
+          <output id="prototype-project-message" aria-live="polite"></output>
+          <button type="button" id="prototype-project-close">关闭项目管理</button>
+        </div>
+      </dialog>
+      <dialog id="prototype-delivery-dialog" class="prototype-action-dialog prototype-data-dialog prototype-management-dialog" aria-labelledby="prototype-delivery-heading">
+        <form id="prototype-delivery-form">
+          <h2 id="prototype-delivery-heading">导出设置</h2>
+          <div class="prototype-delivery-options">
+            <label>交付格式<select id="prototype-delivery-format"><option value="html">单文件 HTML</option><option value="zip">分离文件 ZIP</option><option value="source">项目源码 ZIP</option><option value="png">PNG 图片</option><option value="svg">SVG 快照</option><option value="pdf">PDF 文档</option></select></label>
+            <label>起始页<select id="prototype-delivery-start"></select></label>
+          </div>
+          <fieldset id="prototype-delivery-page-list">
+            <legend>导出范围</legend>
+            <label><input type="checkbox" id="prototype-delivery-all" />全部页面与弹层</label>
+            <div id="prototype-delivery-pages"></div>
+          </fieldset>
+          <div id="prototype-delivery-data">
+            <label><input type="checkbox" id="prototype-delivery-schema" aria-describedby="prototype-delivery-note" />仅保留项目数据结构</label>
+            <p id="prototype-delivery-note">仅影响此处下载的文件，快捷导出 HTML 仍含数据。清空数据源记录、Mock 参数和变量初值，保留画板文字、静态组件内容和列选项。</p>
+          </div>
+          <section aria-labelledby="prototype-delivery-review">
+            <h3 id="prototype-delivery-review">交付检查</h3>
+            <output id="prototype-delivery-result" aria-live="polite"></output>
+            <ul id="prototype-delivery-issues"></ul>
+          </section>
+          <div class="prototype-data-actions">
+            <button type="button" id="prototype-delivery-check">检查素材</button>
+            <button type="button" id="prototype-delivery-close">关闭</button>
+            <button type="submit" id="prototype-delivery-download">下载交付文件</button>
+          </div>
+        </form>
+      </dialog>
     </div>
   </main>
 </body>

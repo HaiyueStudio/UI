@@ -37,7 +37,7 @@ export const workflowDemos = {
       report(target, 'value-change', detail => detail.values.join('、') || '未选择');
     }),
   'filter-bar': demo('筛选栏', [{
-    label: '禁用状态筛选', fallback: false,
+    key: 'disableStatus', label: '禁用状态筛选', fallback: false,
     read: target => Boolean(target.items[0]?.disabled),
     write(target, disabled) { target.items = target.items.map(item => ({ ...item, disabled })); },
   }], '', '<hy-selector slot="status" multiple columns="2"></hy-selector>', [['禁用筛选', 'data-disabled']], target => {
@@ -75,7 +75,7 @@ export const workflowDemos = {
     report(target, 'address-edit', value => `编辑 ${value.street}`);
   }),
   'picker-group': demo('选择器组', [{
-    label: '默认时段', fallback: '09:00', choices: ['09:00', '14:00'],
+    key: 'time', label: '默认时段', fallback: '09:00', choices: ['09:00', '14:00'],
     read: target => target.querySelector('hy-wheel-picker').value,
     write(target, value) { target.querySelector('hy-wheel-picker').value = value; target.begin(); },
   }], '', `

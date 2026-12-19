@@ -1,3 +1,4 @@
+import { buildPrototypeModules } from './build-prototype-modules.mjs';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +8,6 @@ import { nodeResolve } from '@rollup/plugin-node-resolve';
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const assets = [
   ['code-editor.js', 'codemirror.js', 'es'],
-  ['prototype-export.js', 'prototype-page.js', 'iife'],
 ];
 
 await Promise.all(assets.map(async ([entry, file, format]) => {
@@ -22,3 +22,4 @@ await Promise.all(assets.map(async ([entry, file, format]) => {
   }
   console.log(`Example asset built at ${output}`);
 }));
+await buildPrototypeModules(repositoryRoot);

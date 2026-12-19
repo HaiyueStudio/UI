@@ -1,24 +1,36 @@
-import { createPrototypeBlock, groupPrototypeBlocks, prototypeComponents, prototypeRegionLabel, prototypeRegions,
-  prototypeTemplates, renderPrototypePage, setPrototypeBoard } from './prototype-page.js';
-import { createWorkspace, draftKey, formatVersion, nextId, parseWorkspace, readDraft } from './prototype-project.js';
+import {initializeStudio} from './prototype-studio.js';
+import {pluginEditor,materialize} from './prototype-plugins.js';
+import { focusedRuntime } from './prototype-bundle.js';
+import { initializeAtlas, sheet, sheetTabs } from './prototype-atlas.js';
+import { bindTokens } from './prototype-tokens.js';
+import { initializeTools } from './prototype-tools.js';
+import { insertionAt, equalGap, resizeChild } from './prototype-geometry.js';
+import { minimum, textTypes } from './prototype-design.js';
+import { compositions, acceptsChild } from './prototype-containers.js';
+import { componentCategories, prototypeComponents, widgets } from './prototype-widgets.js';
+import { createPrototypeBlock, groupPrototypeBlocks, prototypeRegionLabel, prototypeRegions,
+  renderPrototypePage, setPrototypeBoard, disposePrototypePage } from './prototype-page.js';
+import { createPrototypeDataSession } from './prototype-data.js';
+import { isFlow, applyPrototypeItemLayout, effectiveItem, effectiveLayout, prototypeBoardWidth, prototypeDevices } from './prototype-layout.js';
+import { initializePrototypeSettings } from './prototype-settings.js';
+import { createWorkspace, formatVersion, geometryLimit, newWorkspaceId, nextId, nextIds, reservedPages, reservedMasters, parseWorkspace, versionLimit,
+  workspaceDocument, workspaceFileBase, workspaceName } from './prototype-project.js';
+import { createDraftWriter, readDrafts } from './prototype-drafts.js';
+import { initializeProjectControls } from './prototype-project-controls.js';
+import { initializeDeliveryControls } from './prototype-delivery-controls.js';
+import { checkDeliveryImages, deliveryDocument, inspectDelivery, needsArtwork, packageDelivery } from './prototype-delivery.js';
 import { renderPropertyFields } from './prototype-properties.js';
+import { checkLibrary, resolveInstance, canAddInstance, pageLabel, startPrototypePage } from './prototype-presentation.js';
+import { renderPrototypeFlow } from './prototype-flow.js';
+import { initializePrototypePresentation } from './prototype-presentation-controls.js';
 
 const styleUrl = new URL('./prototype-page.css', import.meta.url);
-const runtimeUrl = new URL('./vendor/prototype-page.js', import.meta.url);
+const runtimeUrl = new URL('./vendor/prototype-modules.json', import.meta.url);
 const artworkUrl = new URL('./assets/prototype-studio.jpg', import.meta.url);
 const geometryKeys = ['x', 'y', 'width', 'height'];
 const regionSelector = '[data-prototype-region]';
 const minWidth = 90;
 const minHeight = 48;
-const componentCategories = {
-  '布局与容器': ['split', 'card', 'tabs', 'header', 'navigation'],
-  '基础元素': ['button', 'image', 'input', 'hotspot'],
-  '数据展示': ['metrics', 'chart', 'table'],
-  '内容与媒体': ['text', 'carousel', 'masonry'],
-  '编辑器': ['layers', 'stage', 'properties'],
-  '移动端': ['social', 'social-nav'],
-};
-const artworkBlocks = new Set(['carousel', 'masonry', 'social']);
 const moveKeys = new Map([['ArrowLeft', [-1, 0]], ['ArrowRight', [1, 0]], ['ArrowUp', [0, -1]], ['ArrowDown', [0, 1]]]);
 const historyLimit = 60;
 
@@ -47,13 +59,6 @@ async function assetText(url) {
   return response.text();
 }
 
-function pageCode(project, styles, runtime) {
-  const title = project.title.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
-  const data = JSON.stringify(project).replaceAll('<', '\\u003c');
-  const script = runtime.replace(/<\/script/gi, '<\\/script');
-  return `<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${title}</title>\n<style>\n${styles}\n</style>\n</head>\n<body class="prototype-output">\n<main id="prototype-page"></main>\n<script type="application/json" id="prototype-data">${data}</script>\n<script>\n${script}\n</script>\n</body>\n</html>\n`;
-}
-
 export function initializePrototypeEditor(root) {
   const find = selector => root.querySelector(selector);
   const surface = find('.prototype-editor');
@@ -67,12 +72,20 @@ export function initializePrototypeEditor(root) {
   viewport.append(selectionBox);
   const layers = document.createElement('hy-tree');
   layers.setAttribute('aria-label', '板块图层');
+  const layerIcons = {
+    table: 'table', image: 'image', textbox: 'file-text', chart: 'chart-bar', metrics: 'grid',
+    group: 'folder', split: 'columns', menu: 'list', header: 'panel-left', instance: 'copy',
+  };
+  layers.renderIcon = ({ node }) => {
+    const icon = document.createElement('hy-icon');
+    icon.setAttribute('name', layerIcons[node.type] ?? (node.children?.length ? 'folder' : 'file'));
+    return icon;
+  };
   find('#prototype-layer-tree').append(layers);
   const layerPanel = find('#prototype-layer-panel');
   const layerVisibility = find('#prototype-layer-visibility');
   const layerLock = find('#prototype-layer-lock');
   const connections = find('#prototype-connections');
-  const connectionList = find('#prototype-connection-list');
   const layerMove = find('#prototype-layer-move');
   const layerDestination = find('#prototype-layer-destination');
   const pageTabs = find('#prototype-page-tabs');
@@ -108,17 +121,22 @@ export function initializePrototypeEditor(root) {
   const directionField = find('#prototype-split-direction');
   const geometryFields = new Map(geometryKeys.map(key => [key, find(`#prototype-${key}`)]));
   const modeButtons = [...root.querySelectorAll('[data-prototype-mode]')];
-  const saved = readDraft();
-  const projects = new Map(saved.projects?.map(item => [item.kind, item]));
+  const saved = readDrafts();
+  const writer = createDraftWriter(saved.projects);
+  const projects = new Map(saved.projects?.map(item => [item.id, item]));
+  const recentlyUsed = new Map(saved.templates);
   const views = new Map(saved.views);
   const draftHistory = new Map();
   const frames = new Map();
-  if (Object.hasOwn(prototypeTemplates, saved.active)) template.value = saved.active;
-  let workspace = projects.get(template.value) ?? createWorkspace(template.value);
-  projects.set(workspace.kind, workspace);
+  let workspace = projects.get(saved.active) ?? projects.get(template.value) ?? createWorkspace(template.value);
+  projects.set(workspace.id, workspace);
+  recentlyUsed.set(workspace.kind, workspace.id);
+  template.value = workspace.kind;
   let project = workspace.pages.find(page => page.id === workspace.current);
   let blocksByParent;
   let isEditing = true;
+  let device = Object.hasOwn(prototypeDevices, saved.device) ? saved.device : 'desktop';
+  let dataSession;
   let selectedIds = [];
   let selectedId;
   let destinationOverride;
@@ -138,9 +156,49 @@ export function initializePrototypeEditor(root) {
   let suppressCanvasClick = false;
   let renderedPage;
   let visitedPages = [];
+  let editingOverlay;
+  let renderVersion = 0;
+  let instanceRefreshQueued = false;
   let menuOrigin = viewport;
 
-  const categories = Object.keys(componentCategories).map(label => ({ value: label, label, keepOpen: true }));
+  const categories = [
+    { value: 'find-component', label: '搜索组件…' }, { separator: true },
+    ...Object.keys(componentCategories).map(label => ({ value: label, label, keepOpen: true })),
+  ];
+  const normalize = text => text.toLowerCase().replace(/[\s_-]/gu, '');
+  const componentTypes = new Map(Object.values(componentCategories).flat().map(type => {
+    const { title } = prototypeComponents[type];
+    const tag = widgets.get(type)?.tag ?? (type === 'header' ? '' : 'hy-' + type);
+    return [type, [title, type, tag].map(normalize)];
+  }));
+  const componentSearch = find('#prototype-component-search');
+  const query = componentSearch.querySelector('input');
+  const results = componentSearch.querySelector('.prototype-search-results');
+  function filterComponents() {
+    const term = normalize(query.value);
+    results.replaceChildren();
+    const matches = [...componentTypes].filter(([, names]) => names.some(name => name.includes(term)));
+    if (term) matches.sort((a, b) => Number(b[1].includes(term)) - Number(a[1].includes(term)));
+    for (const [type] of matches) {
+      const { title } = prototypeComponents[type];
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.textContent = title;
+      item.addEventListener('click', () => {
+        componentSearch.close();
+        addComponent(type);
+      });
+      results.append(item);
+    }
+    if (!results.childElementCount) results.textContent = '没有匹配的组件';
+    results.scrollTop = 0;
+  }
+  query.addEventListener('input', filterComponents);
+  query.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    results.firstElementChild?.click();
+  });
   add.items = categories;
   new MutationObserver(() => {
     addTrigger.setAttribute('aria-expanded', String(add.open));
@@ -150,14 +208,133 @@ export function initializePrototypeEditor(root) {
 
   const currentBlock = () => project.blocks.find(block => block.id === selectedId);
   const childrenOf = id => blocksByParent.get(id) ?? [];
-  const needsArtwork = draft => draft.blocks.some(block => !block.hidden && artworkBlocks.has(block.type) &&
-    (block.type !== 'carousel' || !block.props?.slides || block.props.slides.some((slide, index) => index < 4 && !slide.image)));
   const familyOf = block => [block, ...childrenOf(block.id).flatMap(familyOf)];
-  const renderData = () => ({ ...project, images });
+  const renderData = () => ({ ...project, get images() { return images; } });
+  const dataContext = () => ({ session: dataSession, device, pageId: project.id, editing: true, workspace });
+  function projectArtwork() {
+    const candidates = isEditing ? [project] : workspace.pages.filter(page => page === project || page.overlay);
+    return needsArtwork(workspace, candidates);
+  }
+  const canDeletePage = () => project.overlay || workspace.pages.some(page => page !== project && !page.overlay);
+  function nextBlockIds(count = 1) {
+    const refs = workspace.library?.filter(entry => entry.page === project.id) ?? [];
+    const sources = new Set(refs.map(entry => entry.id));
+    const reserved = workspace.pages.flatMap(page => page.blocks
+      .filter(block => sources.has(block.ref)).flatMap(block => Object.keys(block.overrides ?? {}).map(Number)));
+    for (const block of project.blocks) {
+      if (block.action?.type==='tab') reserved.push(block.action.target);
+      for (const event of block.events??[]) for (const step of event.steps) if (step.target) reserved.push(step.target);
+    }
+    return nextIds([...project.blocks, ...refs.map(entry => ({ id: entry.block })), ...reserved.map(id => ({ id }))], count);
+  }
+  const parentLayout = block => effectiveLayout(bindTokens(project.blocks.find(item => item.id === block.parentId) ?? project,workspace.theme?.tokens), device);
+  const inFlow = block => isFlow(block, parentLayout(block), device);
+  const isHidden = block => Boolean(block && effectiveItem(block, device).hidden);
+  const resetDataSession = () => {
+    dataSession?.dispose();
+    dataSession = createPrototypeDataSession(workspace.data, { simulate: !isEditing });
+  };
   const focusCanvas = () => viewport.focus({ preventScroll: true });
-  const viewKey = () => `${workspace.kind}:${project.id}`;
+  const viewKey = () => workspace.id + ':' + project.id;
   const selection = () => project.blocks.filter(block => selectedIds.includes(block.id));
   const editableSelection = () => selection().filter(block => !isLocked(block));
+
+  const settings = initializePrototypeSettings(root, {
+    state: () => ({ workspace, project, device, isEditing, session: dataSession }),
+    selectDevice(value) {
+      if (!Object.hasOwn(prototypeDevices, value) || value === device) return;
+      device = value; render(); queueSave();
+    },
+    changePage(changes) { remember(snapshot()); Object.assign(project, changes); render(); },
+    changeData(data) {
+      remember(snapshot()); workspace.data = data; resetDataSession(); render(); status.textContent = '已保存项目数据';
+    },
+  });
+  const presentation = initializePrototypePresentation(root, {
+    state: () => ({ workspace, project, isEditing, selected: selectedIds.length === 1 ? currentBlock() : undefined,
+      family: currentBlock() ? familyOf(currentBlock()) : [] }),
+    board,download,
+    update(changes, message) {
+      checkLibrary({...workspace,...changes});
+      remember(snapshot());
+      Object.assign(workspace, changes);
+      render();
+      status.textContent = message;
+    },
+    changePage(overlay) {
+      remember(snapshot());
+      if (overlay && workspace.start === project.id) workspace.start = undefined;
+      if (overlay && !project.overlay && !project.blocks.length) {
+        project.width = overlay === 'dialog' ? 480 : 390;
+        project.height = overlay === 'drawer' ? 550 : 360;
+      }
+      project.overlay = overlay;
+      render();
+    },
+    locate: locateFlowBlock,
+    insert(entry, source) {
+      const block = { type: 'instance', ref: entry.id, title: entry.name, text: '', x: 16,
+        y: Math.min(geometryLimit - source.height, Math.max(0, ...childrenOf().map(item => item.y + item.height)) + 16),
+        width: Math.min(source.width, project.width - 16), height: source.height, size: source.size, breakpoints: source.breakpoints };
+      if (!insertBlocks([[block]], {})) return false;
+      status.textContent = '已插入复用区块实例';
+      return true;
+    },
+    report(message) { status.textContent = message; },
+    allocateReference() {
+      return nextId(reservedMasters(workspace));
+    },
+  });
+  const projectControls = initializeProjectControls(root, {
+    active: () => workspace,
+    projects,
+    refresh() {
+      for (const saved of readDrafts().projects) if (saved.id !== workspace.id && !draftHistory.get(saved.id)?.undo.length) projects.set(saved.id, saved);
+    },
+    open: openWorkspace,
+    create(name) {
+      openWorkspace(createWorkspace(workspace.kind, name));
+      status.textContent = '已新建独立项目';
+    },
+    rename(name) {
+      workspace.name = name;
+      queueSave();
+    },
+    saveVersion(name) {
+      finishNudge();
+      const previous = workspace.versions;
+      const versions = previous ?? [];
+      if (versions.length >= versionLimit) return;
+      const version = { id: nextId(versions), name, createdAt: Date.now(), content: structuredClone(workspaceDocument(workspace)) };
+      workspace.versions = [...versions, version];
+      if (saveDraft()) return version;
+      workspace.versions = previous;
+    },
+    restoreVersion(version) {
+      finishNudge();
+      cacheView();
+      remember(snapshot());
+      Object.assign(workspace, structuredClone(version.content));
+      project = workspace.pages.find(page => page.id === workspace.current);
+      isEditing = true;
+      editingOverlay = undefined;
+      visitedPages = [];
+      resetDataSession();
+      restoreView();
+      queueSave();
+      status.textContent = '已恢复版本「' + version.name + '」';
+    },
+    removeVersion(version) {
+      workspace.versions = workspace.versions.filter(item => item !== version);
+      queueSave();
+    },
+  });
+  initializeDeliveryControls(root, {
+    active: () => workspace,
+    verify: verifyDelivery,
+    deliver: (document, format, issueCount) => deliver(document, format, issueCount, workspaceFileBase(workspace)),
+  });
+  resetDataSession();
 
   function cacheView() {
     views.set(viewKey(), { zoom: zoomControl.value, snap: snapControl.checked, selectedIds: [...selectedIds],
@@ -181,24 +358,31 @@ export function initializePrototypeEditor(root) {
   }
 
   function saveDraft() {
-    cacheView();
     const active = document.activeElement;
     const block = currentBlock();
     const pendingTitle = active === titleField && block && !titleField.disabled
       ? { title: titleField.value.trim() || prototypeComponents[block.type].title } : null;
     const pendingText = active === textField && block && !textField.disabled ? { text: textField.value } : null;
     const pendingPageTitle = active === pageTitle ? pageTitle.value.trim() : '';
-    const drafts = [...projects.values()].map(saved => saved === workspace && (pendingTitle || pendingText || pendingPageTitle)
-      ? { ...saved, pages: saved.pages.map(item => item === project ? { ...project, title: pendingPageTitle || project.title,
+    const draft = pendingTitle || pendingText || pendingPageTitle
+      ? { ...workspace, pages: workspace.pages.map(item => item === project ? { ...project, title: pendingPageTitle || project.title,
         blocks: project.blocks.map(item => item === block ? { ...item, ...pendingTitle, ...pendingText } : item) } : item) }
-      : saved);
+      : workspace;
     try {
-      localStorage.setItem(draftKey, JSON.stringify({ version: formatVersion, active: workspace.kind,
-        projects: drafts.map(project => ({ ...project, version: formatVersion })), views: [...views] }));
+      writer.project(draft);
       find('#prototype-draft-status').textContent = '草稿已保存';
+      saveView();
+      return true;
     } catch {
       find('#prototype-draft-status').textContent = '草稿保存失败，请下载项目文件';
+      return false;
     }
+  }
+
+  function saveView() {
+    cacheView();
+    try { writer.view({ active: workspace.id, device, templates: [...recentlyUsed], views: [...views] }); }
+    catch { /* View preferences are optional and cannot roll back a saved project. */ }
   }
 
   function queueSave() {
@@ -209,7 +393,7 @@ export function initializePrototypeEditor(root) {
 
   viewport.addEventListener('scroll', () => {
     clearTimeout(scrollSave);
-    scrollSave = setTimeout(saveDraft, 150);
+    scrollSave = setTimeout(saveView, 150);
   }, { passive: true });
   for (const field of [titleField, textField, pageTitle]) field.addEventListener('input', () => {
     clearTimeout(textSave);
@@ -225,13 +409,13 @@ export function initializePrototypeEditor(root) {
   });
 
   function history() {
-    if (!draftHistory.has(workspace.kind)) draftHistory.set(workspace.kind, { undo: [], redo: [] });
-    return draftHistory.get(workspace.kind);
+    if (!draftHistory.has(workspace.id)) draftHistory.set(workspace.id, { undo: [], redo: [] });
+    return draftHistory.get(workspace.id);
   }
 
   function snapshot() {
     const pages = workspace.pages.map(page => ({ ...page, blocks: page.blocks.map(block => ({ ...block })) }));
-    return { pages, current: project.id, selectedIds: [...selectedIds], blocks: pages.find(page => page.id === project.id).blocks };
+    return { pages, assets:workspace.assets, comments:workspace.comments, data: workspace.data, theme: workspace.theme, library: workspace.library, start: workspace.start, current: project.id, selectedIds: [...selectedIds], blocks: pages.find(page => page.id === project.id).blocks };
   }
 
   function updateHistoryControls() {
@@ -239,14 +423,17 @@ export function initializePrototypeEditor(root) {
     redo.disabled = history().redo.length === 0;
   }
 
+  let editRevision = 0;
   function remember(before) {
     finishNudge();
+    editRevision++;
     const stacks = history();
     stacks.undo.push(before);
     if (stacks.undo.length > historyLimit) stacks.undo.shift();
     stacks.redo.length = 0;
     updateHistoryControls();
     queueSave();
+    queueInstanceRefresh();
   }
 
   function restoreHistory(direction) {
@@ -254,8 +441,11 @@ export function initializePrototypeEditor(root) {
     const stacks = history();
     const state = stacks[direction].pop();
     if (!state) return;
+    editRevision++;
     stacks[direction === 'undo' ? 'redo' : 'undo'].push(snapshot());
-    workspace.pages = state.pages;
+    const { pages, theme, library, start } = state;
+    Object.assign(workspace, { pages, theme, library, start,assets:state.assets,comments:state.comments });
+    if (workspace.data !== state.data) { workspace.data = state.data; resetDataSession(); }
     workspace.current = state.current;
     project = workspace.pages.find(page => page.id === state.current);
     selectedIds = state.selectedIds;
@@ -270,8 +460,11 @@ export function initializePrototypeEditor(root) {
   function getImages() {
     imageRequest ??= loadImages().then(result => {
       images = result;
+      for (const preview of surface.querySelectorAll('hy-image-preview[data-widget]')) {
+        preview.images = images.map((src, i) => ({ src, alt: '图片 ' + (i + 1) }));
+      }
       artworkStatus.textContent = '';
-      for (const figure of board.querySelectorAll('.prototype-photo[data-photo]')) {
+      for (const figure of surface.querySelectorAll('.prototype-photo[data-photo]')) {
         const url = images[Number(figure.dataset.photo)];
         if (!url || figure.querySelector('img')) continue;
         const image = document.createElement('img');
@@ -282,25 +475,36 @@ export function initializePrototypeEditor(root) {
       return result;
     }, error => {
       imageRequest = undefined;
-      if (needsArtwork(project)) artworkStatus.textContent = '示例图片加载失败。可重试导出，或切换模板后重新加载。';
+      if (projectArtwork()) artworkStatus.textContent = '示例图片加载失败。可重试导出，或切换模板后重新加载。';
       throw error;
     });
     return imageRequest;
   }
 
   function requestImages() {
-    if (!needsArtwork(project)) { artworkStatus.textContent = ''; return; }
+    if (!projectArtwork()) { artworkStatus.textContent = ''; return; }
     void getImages().catch(() => { /* getImages already reports the failure. */ });
   }
 
+  function resizeDescendants(parent, old) {
+    if (parent.width === old.width && parent.height === old.height) return;
+    for (const child of childrenOf(parent === project ? undefined : parent.id)) {
+      if (child.fill || inFlow(child)) continue;
+      const original = { ...child };
+      writeGeometry(child, resizeChild(child, old, parent));
+      fitFrame(frames.get(child.id), child);
+      resizeDescendants(child, original);
+    }
+  }
+
   function writeGeometry(block, rect) {
-    for (const key of geometryKeys) block[key] = Math.round(rect[key]);
+    for (const key of geometryKeys) block[key] = Math.min(geometryLimit, Math.max(key === 'x' || key === 'y' ? 0 : 1, Math.round(rect[key])));
   }
 
   function applyGeometry(frame, rect) {
     const padding = regionPadding(frame.parentElement);
-    const width = Math.max(minWidth, frame.parentElement === board ? Math.min(rect.width, project.width) : rect.width);
-    const height = Math.max(minHeight, frame.parentElement === board ? Math.min(rect.height, project.height) : rect.height);
+    const width = Math.max(frame.minWidth, frame.parentElement === board ? Math.min(rect.width, project.width) : rect.width);
+    const height = Math.max(frame.minHeight, frame.parentElement === board ? Math.min(rect.height, project.height) : rect.height);
     const x = frame.parentElement === board ? Math.min(rect.x, project.width - width) : rect.x;
     const y = frame.parentElement === board ? Math.min(rect.y, project.height - height) : rect.y;
     return frame.setRect({ width, height, x: Math.max(0, x) + padding, y: Math.max(0, y) + padding });
@@ -325,7 +529,8 @@ export function initializePrototypeEditor(root) {
   function layerNodes(parent, slot) {
     return childrenOf(parent).filter(block => block.region === slot).toReversed().map(block => ({
       id: String(block.id),
-      label: `${block.title}${block.hidden ? '（隐藏）' : ''}${block.locked ? '（锁定）' : ''}`,
+      type: block.type,
+      label: `${block.title}${isHidden(block) ? '（隐藏）' : ''}${block.locked ? '（锁定）' : ''}`,
       children: block.type === 'group' ? layerNodes(block.id, 'body') : prototypeRegions(block).map(([region, label]) => ({
         id: `${block.id}/${region}`, label, children: layerNodes(block.id, region),
       })),
@@ -375,13 +580,16 @@ export function initializePrototypeEditor(root) {
     const editable = Boolean(block && !isLocked(block));
     if (refreshOptions) {
       blockPicker.replaceChildren(new Option('选择板块', ''), ...selectionOptions());
-      const data = layerNodes();
+      const term = normalize(find('#prototype-layer-search').value);
+      const filter = nodes => nodes.map(node => ({ ...node, children: filter(node.children) }))
+        .filter(node => normalize(node.label).includes(term) || node.children.length);
+      const data = term ? filter(layerNodes()) : layerNodes();
       const open = new Set(layers.expandedKeys);
       function branches(node) {
         return node.children.length ? [node.id, ...node.children.flatMap(branches)] : [];
       }
       const known = new Set(layers.data.flatMap(branches));
-      for (const key of data.flatMap(branches)) if (!known.has(key)) open.add(key);
+      for (const key of data.flatMap(branches)) if (term || !known.has(key)) open.add(key);
       layers.data = data;
       layers.expandedKeys = [...open];
     }
@@ -391,7 +599,7 @@ export function initializePrototypeEditor(root) {
     remove.disabled = !editableSelection().length;
     titleField.disabled = !editable;
     const siblings = block && frames.get(block.id)?.parentElement;
-    const candidates = editableSelection();
+    const candidates = editableSelection().filter(item => !inFlow(item));
     for (const [id, frame] of frames) {
       const item = project.blocks.find(block => block.id === id);
       const selected = selectedIds.includes(id);
@@ -402,6 +610,7 @@ export function initializePrototypeEditor(root) {
     }
     selectionBox.selectedKeys = selectedIds.map(String);
     titleField.value = block?.title ?? '';
+    textField.maxLength = textTypes.includes(block?.type) ? 8000 : 250;
     textField.value = block?.text ?? '';
     textField.disabled = !editable || !prototypeComponents[block.type].editableText;
     directionField.parentElement.hidden = block?.type !== 'split';
@@ -409,9 +618,9 @@ export function initializePrototypeEditor(root) {
     directionField.value = block?.direction ?? 'horizontal';
     arrange.disabled = candidates.length < 2;
     fitSelection.disabled = !block;
-    align.disabled = !editable || block.fill;
+    align.disabled = !editable || block.fill || inFlow(block);
     layerVisibility.disabled = !editable;
-    layerVisibility.textContent = block?.hidden ? '显示图层' : '隐藏图层';
+    layerVisibility.textContent = isHidden(block) ? '显示图层' : '隐藏图层';
     layerLock.disabled = !block || !block.locked && !editable;
     layerLock.textContent = block?.locked ? '解锁图层' : '锁定图层';
     syncGeometry(block);
@@ -419,9 +628,14 @@ export function initializePrototypeEditor(root) {
   }
 
   function syncGeometry(block) {
+    find('#prototype-readout').textContent = isEditing ? [
+      project.width + ' × ' + project.height, Math.round(zoom * 100) + '%', '选中 ' + selectedIds.length,
+      block && block.title + '  ·  X ' + block.x + '  Y ' + block.y + '  ·  ' + block.width + ' × ' + block.height,
+    ].filter(Boolean).join('     /     ') : '';
     for (const [key, field] of geometryFields) {
+      if (key === 'width' || key === 'height') field.min = String(minimum(block?.type)[key === 'width' ? 0 : 1]);
       field.value = block ? String(block[key]) : '';
-      field.disabled = !block || isLocked(block) || block.fill || block.type === 'group' && (key === 'width' || key === 'height');
+      field.disabled = !block || isLocked(block) || block.fill || inFlow(block) || block.type === 'group' && (key === 'width' || key === 'height');
     }
   }
 
@@ -442,20 +656,28 @@ export function initializePrototypeEditor(root) {
   }
 
   function placementFor(block) {
-    return block.parentId
-      ? frames.get(block.parentId).querySelector(`:scope > .prototype-container > * > [data-prototype-region="${block.region}"]`)
-      : board;
+    if (!block.parentId) return board;
+    const parent = frames.get(block.parentId);
+    return [...parent.firstElementChild.querySelectorAll(regionSelector)].find(region =>
+      region.dataset.prototypeRegion === block.region && region.closest('.prototype-edit-frame') === parent);
   }
 
   function placeFrame(frame, block) {
     const placement = placementFor(block);
     frame.bounds = 'none';
     placement.append(frame);
+    const layout = parentLayout(block);
+    applyPrototypeItemLayout(frame, block, layout, device);
+    const flow = isFlow(block, layout, device);
+    frame.movable = true;
+    frame.resizable = !flow && block.type !== 'group' && !block.fill;
     fitFrame(frame, block);
   }
 
   function fitFrame(frame, block) {
     const placement = frame.parentElement;
+    if (inFlow(block)) return;
+    const size = effectiveItem(block, device);
     const padding = regionPadding(placement);
     if (block.fill) {
       frame.setRect({ x: padding, y: padding,
@@ -464,9 +686,9 @@ export function initializePrototypeEditor(root) {
       return;
     }
     const width = block.parentId && block.props?.fillWidth && placement.clientWidth
-      ? Math.max(minWidth, placement.clientWidth - block.x - 2 * padding) : block.width;
+      ? Math.max(minWidth, placement.clientWidth - block.x - 2 * padding) : size.width;
     const height = block.parentId && block.props?.fillHeight && placement.clientHeight
-      ? Math.max(minHeight, placement.clientHeight - block.y - 2 * padding) : block.height;
+      ? Math.max(minHeight, placement.clientHeight - block.y - 2 * padding) : size.height;
     applyGeometry(frame, { ...block, width, height });
   }
 
@@ -482,6 +704,22 @@ export function initializePrototypeEditor(root) {
     }
   });
 
+  function allowsFamilies(parent, families) {
+    const byId = new Map(project.blocks.map(item => [item.id, item]));
+    let depth = 0;
+    for (let p = parent; p; p = byId.get(p.parentId)) depth++;
+    for (const family of families) {
+      if (!acceptsChild(parent, family[0])) return false;
+      const depths = new Map([[family[0].id, depth]]);
+      for (const item of family.slice(1)) depths.set(item.id, depths.get(item.parentId) + 1);
+      if (Math.max(...depths.values()) > 32) return false;
+    }
+    return true;
+  }
+  const marker = document.createElement('div');
+  marker.className = 'prototype-insertion';
+  marker.hidden = true;
+  surface.append(marker);
   function findDropTarget(drag) {
     for (const element of document.elementsFromPoint(drag.clientX, drag.clientY)) {
       if (drag.frame.contains(element)) continue;
@@ -489,7 +727,11 @@ export function initializePrototypeEditor(root) {
       const region = element.closest(regionSelector);
       if (region && board.contains(region)) {
         const owner = project.blocks.find(item => item.id === Number(region.closest('.prototype-edit-frame')?.dataset.blockId));
-        return owner && !isLocked(owner) ? region : undefined;
+        if (!owner || isLocked(owner)) return;
+        const dragged = project.blocks.find(item => item.id === Number(drag.frame.dataset.blockId));
+        if (dragged && !allowsFamilies(owner, [familyOf(dragged)])) return;
+        if (dragged && !canAddInstance(project,owner.id,workspace,familyOf(dragged))) return;
+        return region;
       }
       return element.closest('.prototype-container') ? undefined : board;
     }
@@ -497,6 +739,7 @@ export function initializePrototypeEditor(root) {
 
   function highlightDrop(drag) {
     const target = findDropTarget(drag);
+    drag.beforeId = insertionAt(target, drag, marker);
     if (target === drag.target) return;
     drag.target?.removeAttribute('data-drop-target');
     drag.target = target;
@@ -521,6 +764,7 @@ export function initializePrototypeEditor(root) {
 
   function clearMove() {
     if (!move) return;
+    marker.hidden = true;
     cancelAnimationFrame(move.scrollFrame);
     move.frame.removeAttribute('data-drop-source');
     move.target?.removeAttribute('data-drop-target');
@@ -543,16 +787,19 @@ export function initializePrototypeEditor(root) {
     }
     const { x: clientX, y: clientY } = pointIn(target, drag);
     const padding = regionPadding(target);
-    const width = Math.max(minWidth, Math.min(origin.width, target.clientWidth));
-    const height = Math.max(minHeight, Math.min(origin.height, target.clientHeight));
+    const width = Math.max(frame.minWidth, Math.min(origin.width, target.clientWidth));
+    const height = Math.max(frame.minHeight, Math.min(origin.height, target.clientHeight));
     const x = Math.min(target.clientWidth - width - padding, clientX - drag.offsetX * width / origin.width);
     const y = Math.min(target.clientHeight - height - padding, clientY - drag.offsetY * height / origin.height);
     writeGeometry(block, { x: Math.max(0, x), y: Math.max(0, y), width, height });
     project.blocks.splice(project.blocks.indexOf(block), 1);
-    project.blocks.push(block);
+    const index = project.blocks.findIndex(item => item.id === drag.beforeId);
+    project.blocks.splice(index < 0 ? project.blocks.length : index, 0, block);
     blocksByParent = groupPrototypeBlocks(project.blocks);
     placeFrame(frame, block);
-    if (!block.fill) writeGeometry(block, localRect(frame, frame.rect));
+    if (drag.beforeId && inFlow(block)) target.insertBefore(frame, frames.get(drag.beforeId));
+    if (previousParent === block.parentId && inFlow(block)) writeGeometry(block, origin);
+    if (!block.fill && !inFlow(block)) writeGeometry(block, localRect(frame, frame.rect));
     updateGroupBounds({ parentId: previousParent });
     updateGroupBounds(block);
     syncSelection(true);
@@ -578,7 +825,7 @@ export function initializePrototypeEditor(root) {
   function snapMove(block, rect, members, draw) {
     const target = frames.get(block.id).parentElement;
     const padding = regionPadding(target);
-    const others = childrenOf(block.parentId).filter(item => item.region === block.region && !item.hidden && !members.has(item.id));
+    const others = childrenOf(block.parentId).filter(item => item.region === block.region && !isHidden(item) && !members.has(item.id));
     const result = { ...rect };
     if (draw) guideParent = target;
     for (const [axis, dimension, extent] of [['x', 'width', target.clientWidth], ['y', 'height', target.clientHeight]]) {
@@ -586,6 +833,7 @@ export function initializePrototypeEditor(root) {
       const size = rect[dimension];
       const edges = [0, extent / 2 - padding, extent - 2 * padding,
         ...others.flatMap(item => [item[axis], item[axis] + item[dimension] / 2, item[axis] + item[dimension]])];
+      if (target === board && find('#prototype-rulers').checked) edges.push(...(project.guides ?? []).filter(g => g.axis === axis).map(g => g.value));
       const near = 6 / zoom;
       let offset = near;
       let guide;
@@ -594,6 +842,8 @@ export function initializePrototypeEditor(root) {
           if (Math.abs(edge - point) < Math.abs(offset)) { offset = edge - point; guide = edge; }
         }
       }
+      const gap = equalGap(others, axis, dimension, origin, size);
+      if (Math.abs(gap - origin) < Math.abs(offset)) { offset = gap - origin; guide = gap; }
       result[axis] = guide === undefined ? Math.round(origin / 8) * 8 : origin + offset;
       if (draw) {
         target.toggleAttribute(`data-guide-${axis}`, guide !== undefined);
@@ -638,7 +888,7 @@ export function initializePrototypeEditor(root) {
   }
 
   function nudgeSelection(x, y, step) {
-    const items = editableSelection();
+    const items = editableSelection().filter(item => !inFlow(item));
     if (!items.length) return;
     beginNudge();
     moveSiblings(items, x * step, y * step);
@@ -653,6 +903,7 @@ export function initializePrototypeEditor(root) {
       move.frame.setAttribute('data-drop-source', '');
       move.scrollFrame = requestAnimationFrame(scrollDuringMove);
     }
+    move.axis = event.shiftKey ? Math.abs(event.clientX - move.startX) > Math.abs(event.clientY - move.startY) ? 'x' : 'y' : undefined;
     move.dx = event.clientX - move.clientX || move.dx;
     move.dy = event.clientY - move.clientY || move.dy;
     move.clientX = event.clientX;
@@ -670,7 +921,10 @@ export function initializePrototypeEditor(root) {
   window.addEventListener('pointermove', updateMove, { capture: true });
   window.addEventListener('pointerup', event => {
     updateMove(event);
-    if (pointer?.event.pointerId === event.pointerId) pointer = undefined;
+    if (pointer?.event.pointerId === event.pointerId) {
+      if (pointer.split) queueInstanceRefresh();
+      pointer = undefined;
+    }
     queueSave();
   }, { capture: true });
   window.addEventListener('pointercancel', event => {
@@ -696,10 +950,9 @@ export function initializePrototypeEditor(root) {
     frame.dataset.blockId = String(block.id);
     frame.toggleAttribute('data-block-group', block.type === 'group');
     frame.resizable = block.type !== 'group' && !block.fill;
-    frame.hidden = Boolean(block.hidden);
     frame.disabled = isLocked(block);
-    frame.minWidth = block.fill ? 1 : minWidth;
-    frame.minHeight = block.fill ? 1 : minHeight;
+    frame.minWidth = block.fill ? 1 : minimum(block.type)[0];
+    frame.minHeight = block.fill ? 1 : minimum(block.type)[1];
     frame.setAttribute('move-handle', '[data-prototype-grip]');
     frame.setAttribute('cancel', '[data-no-move]');
     const grip = document.createElement('button');
@@ -708,7 +961,7 @@ export function initializePrototypeEditor(root) {
     const icon = document.createElement('hy-icon');
     icon.name = 'grip';
     grip.append(icon);
-    const content = createPrototypeBlock(block, renderData(), true);
+    const content = createPrototypeBlock(block, renderData(), true, undefined, dataContext());
     const isContainer = content.classList.contains('prototype-container');
     content.inert = !isContainer;
     if (block.type === 'split') observeSplit(content.firstElementChild, block);
@@ -725,10 +978,11 @@ export function initializePrototypeEditor(root) {
       if (pointer?.frame !== frame) { event.preventDefault(); return; }
       select(block.id, true);
       beforeDrag = snapshot();
+      frame.aspectRatio = block.aspect || pointer.event.shiftKey ? block.width / block.height : null;
       if (event.detail.handle === 'move') {
         const box = frame.getBoundingClientRect();
         const { pointerId, clientX, clientY } = pointer.event;
-        move = { frame, pointerId, clientX, clientY, offsetX: (clientX - box.left) / zoom, offsetY: (clientY - box.top) / zoom,
+        move = { frame, pointerId, clientX, clientY, startX: clientX, startY: clientY, copy: pointer.event.altKey && selectedIds.length === 1, offsetX: (clientX - box.left) / zoom, offsetY: (clientY - box.top) / zoom,
           group: beforeDrag.blocks.filter(item => selectedIds.includes(item.id) && !isLocked(item)) };
       }
     });
@@ -738,7 +992,8 @@ export function initializePrototypeEditor(root) {
       if (event.detail.handle === 'move' && move?.frame === frame) {
         const origin = beforeDrag.blocks.find(item => item.id === block.id);
         const point = pointIn(frame.parentElement, move);
-        moveSiblings(move.group, point.x - move.offsetX - origin.x, point.y - move.offsetY - origin.y, snapControl.checked, true);
+        if (!inFlow(block)) moveSiblings(move.group, move.axis === 'y' ? 0 : point.x - move.offsetX - origin.x,
+          move.axis === 'x' ? 0 : point.y - move.offsetY - origin.y, snapControl.checked && !move.axis, true);
       } else {
         const rect = localRect(frame, event.detail);
         const applied = localRect(frame, applyGeometry(frame, rect));
@@ -755,6 +1010,19 @@ export function initializePrototypeEditor(root) {
       if (drag) { clearMove(); if (drag.started) suppressClick(); }
       if (frames.get(block.id) !== frame) return;
       const origin = before.blocks.find(item => item.id === block.id);
+      if (drag?.started && drag.copy && !event.detail.cancelled && drag.target) {
+        const target = drag.target;
+        const copy = structuredClone(familyOf(block));
+        if (target !== frame.parentElement || inFlow(block)) {
+          const {x,y} = pointIn(target, drag);
+          writeGeometry(copy[0], { ...origin, x: x - drag.offsetX, y: y - drag.offsetY });
+        }
+        writeGeometry(block, origin);
+        fitFrame(frame, block);
+        updateGroupBounds(block);
+        insertBlocks([copy], destinationFor(target), true, undefined, drag.beforeId);
+        return;
+      }
       if (event.detail.cancelled || (block.parentId && drag?.started && !drag.target)) {
         for (const item of drag?.group ?? [origin]) {
           const current = project.blocks.find(block => block.id === item.id);
@@ -762,14 +1030,23 @@ export function initializePrototypeEditor(root) {
           if (current.fill || current.props?.fillWidth || current.props?.fillHeight) fitFrame(frames.get(item.id), current);
         }
         updateGroupBounds(block);
-      } else if (drag?.group.length === 1 && drag.target && drag.target !== frame.parentElement) {
+      } else if (drag?.group.length === 1 && drag.target && (drag.target !== frame.parentElement || inFlow(block))) {
+        const destination = destinationFor(drag.target);
+        if (!validStructure(project.blocks.map(item => item === block ? { ...item, ...destination } : item))) {
+          writeGeometry(block, origin);
+          fitFrame(frame, block);
+          updateGroupBounds(block);
+          return;
+        }
         moveToRegion(block, drag, origin);
         remember(before);
       } else {
-        if (drag?.started) {
+        if (drag?.started && !inFlow(block)) {
           const point = pointIn(frame.parentElement, drag);
-          moveSiblings(drag.group, point.x - drag.offsetX - origin.x, point.y - drag.offsetY - origin.y, snapControl.checked);
+          moveSiblings(drag.group, drag.axis === 'y' ? 0 : point.x - drag.offsetX - origin.x,
+            drag.axis === 'x' ? 0 : point.y - drag.offsetY - origin.y, snapControl.checked && !drag.axis);
         }
+        if (!drag) resizeDescendants(block, origin);
         if ((drag?.group ?? [origin]).some(item => {
           const current = project.blocks.find(block => block.id === item.id);
           return geometryKeys.some(key => current[key] !== item[key]);
@@ -780,7 +1057,7 @@ export function initializePrototypeEditor(root) {
     frames.set(block.id, frame);
     frame.toggleAttribute('data-fill', Boolean(block.fill));
     placeFrame(frame, block);
-    for (const region of content.querySelectorAll(regionSelector)) regionResize.observe(region);
+    if (isContainer) for (const region of content.querySelectorAll(regionSelector)) regionResize.observe(region);
     nameFrame(frame, block);
     for (const child of childrenOf(block.id)) renderFrame(child);
     return frame;
@@ -788,12 +1065,35 @@ export function initializePrototypeEditor(root) {
 
   function nameFrame(frame, block) {
     frame.setAttribute('aria-label', block.title);
-    frame.querySelector(':scope > [data-prototype-grip]').setAttribute('aria-label', `移动 ${block.title}`);
+    frame.querySelector(':scope > [data-prototype-grip]').setAttribute('aria-label', `${inFlow(block) ? '选择' : '移动'} ${block.title}`);
+  }
+
+  function queueInstanceRefresh() {
+    if (!isEditing || instanceRefreshQueued) return;
+    const refs = new Set(workspace.library?.filter(entry => entry.page === project.id).map(entry => entry.id));
+    if (!refs.size) return;
+    const instances = project.blocks.filter(block => block.type === 'instance');
+    if (!instances.length) return;
+    const version = renderVersion;
+    instanceRefreshQueued = true;
+    queueMicrotask(() => {
+      instanceRefreshQueued = false;
+      if (version !== renderVersion) return;
+      for (const block of instances) {
+        const frame = frames.get(block.id);
+        if (!frame || !project.blocks.includes(block)) continue;
+        const content = createPrototypeBlock(block, renderData(), true, undefined, dataContext());
+        content.inert = true;
+        frame.firstElementChild.replaceWith(content);
+      }
+    });
   }
 
   function render() {
+    renderVersion++;
+    const samePage = renderedPage === viewKey();
     const storedTabs = views.get(viewKey())?.tabs;
-    const tabValues = new Map(renderedPage === viewKey() && frames.size
+    const tabValues = new Map(samePage && frames.size
       ? [...frames].map(([id, frame]) => [id, frame.querySelector(':scope > .prototype-container > hy-tabs')?.value])
       : Array.isArray(storedTabs) ? storedTabs.filter(entry => Array.isArray(entry)) : []);
     renderedPage = viewKey();
@@ -815,20 +1115,29 @@ export function initializePrototypeEditor(root) {
     syncConnections();
     selectionBox.disabled = !isEditing;
     syncPan();
-    find('#prototype-add-tools').hidden = !isEditing;
-    const pageOptions = workspace.pages.map(page => ({ value: String(page.id), label: page.title }));
+    for (const id of ['add-tools', 'view-tools', 'page-actions']) find('#prototype-' + id).hidden = !isEditing;
+    atlas.sync();
+    const pageOptions = sheetTabs(workspace.pages.filter(page => isEditing || !page.overlay),project)
+      .map(({page,active}) => ({ value: String(active.id), label: pageLabel(page) }));
+    const grouped=workspace.pages.some(page=>page!==project&&sheet(page)===sheet(project));
+    deletePage.textContent=grouped?'删除画板':'删除页面';
     const options = pageTabs.options;
     if (options.length !== pageOptions.length || pageOptions.some(({ value, label }, index) =>
       options[index].value !== value || options[index].label !== label)) pageTabs.options = pageOptions;
     pageTabs.value = pagePanel.slot = String(project.id);
     addPage.hidden = !isEditing;
     addPage.disabled = workspace.pages.length >= 30;
-    deletePage.disabled = workspace.pages.length < 2;
+    deletePage.disabled = !canDeletePage();
     pageTitle.value = project.title;
     for (const [key, field] of Object.entries(canvasFields)) field.value = String(project[key]);
     for (const button of modeButtons) button.setAttribute('aria-pressed', String((button.dataset.prototypeMode === 'edit') === isEditing));
+    settings.sync();
+    presentation.sync();
+    projectControls.sync();
     if (isEditing) {
-      setPrototypeBoard(board, project);
+      disposePrototypePage(board);
+      delete board._prototypeMotion;
+      setPrototypeBoard(board, project, device, workspace.theme);
       board.classList.add('prototype-edit-board');
       board.replaceChildren();
       for (const block of childrenOf()) renderFrame(block);
@@ -836,31 +1145,46 @@ export function initializePrototypeEditor(root) {
         const frame = frames.get(block.id);
         frame.style.zIndex = String(index + 1);
         const tab = frame.querySelector(':scope > .prototype-container > hy-tabs');
-        if (tab && tabValues.get(block.id)) tab.value = tabValues.get(block.id);
+        if (tab && tab.options.some(option => option.value === tabValues.get(block.id))) tab.value = tabValues.get(block.id);
       }
       revealTabs(frames.get(selectedId));
       syncSelection(true);
-    } else renderPrototypePage(board, renderData(), navigatePage);
+    } else renderPrototypePage(board, renderData(), navigatePage, { device, session: dataSession, workspace, portal: surface, preserveOverlay: samePage });
+    studio.sync();
     applyZoom();
     updateHistoryControls();
     requestImages();
   }
 
-  template.addEventListener('change', () => {
+  function openWorkspace(next) {
     finishNudge();
-    cacheView();
-    if (!projects.has(template.value)) projects.set(template.value, createWorkspace(template.value));
-    workspace = projects.get(template.value);
+    saveDraft();
+    workspace = next;
+    projects.set(workspace.id, workspace);
+    recentlyUsed.set(workspace.kind, workspace.id);
+    template.value = workspace.kind;
+    editingOverlay = undefined;
+    resetDataSession();
     visitedPages = [];
     project = workspace.pages.find(page => page.id === workspace.current);
     status.textContent = '';
-    restoreView();
+    showCurrentPage();
     queueSave();
+  }
+
+  template.addEventListener('change', () => {
+    const kind = template.value;
+    openWorkspace(projects.get(recentlyUsed.get(kind)) ?? projects.get(kind) ?? createWorkspace(kind));
   });
+
+  function showCurrentPage() {
+    if (!isEditing && project.overlay) changePage(startPrototypePage(workspace).id);
+    else restoreView();
+  }
 
   function changePage(id) {
     const next = workspace.pages.find(page => page.id === id);
-    if (!next || next === project) return;
+    if (!next || next === project || !isEditing && next.overlay) return;
     finishNudge();
     cacheView();
     workspace.current = id;
@@ -874,12 +1198,12 @@ export function initializePrototypeEditor(root) {
     if (id === 'back') {
       while (visitedPages.length) {
         const previous = visitedPages.pop();
-        if (previous !== project.id && workspace.pages.some(page => page.id === previous)) {
+        if (previous !== project.id && workspace.pages.some(page => page.id === previous && !page.overlay)) {
           changePage(previous);
           break;
         }
       }
-    } else if (id !== project.id && workspace.pages.some(page => page.id === id)) {
+    } else if (id !== project.id && workspace.pages.some(page => page.id === id && !page.overlay)) {
       visitedPages.push(project.id);
       changePage(id);
     }
@@ -894,59 +1218,50 @@ export function initializePrototypeEditor(root) {
     else pageTitle.value = title;
   });
 
-  function insertPage(copy) {
+  function insertPage(copy, artboard=false) {
     if (workspace.pages.length >= 30) { status.textContent = '每个项目最多 30 页'; return; }
     finishNudge();
     remember(snapshot());
-    const id = nextId(workspace.pages);
+    const id = nextId(reservedPages(workspace));
     const page = copy ? { ...structuredClone(project), id, title: `${project.title.slice(0, 74)} 副本` }
       : { id, kind: workspace.kind, title: `页面 ${id}`, width: project.width, height: project.height, blocks: [] };
+    delete page.sheet;
+    delete page.point;
+    if (artboard) {
+      page.sheet=sheet(project);
+      if (!copy) page.title='画板 '+id;
+    }
     if (copy) {
-      for (const block of page.blocks) if (block.action?.type === 'page' && block.action.page === project.id) block.action.page = id;
+      for (const block of page.blocks) {
+        for (const event of block.events??[]) for (const step of event.steps) if (step.page===project.id) step.page=id;
+        if (block.action?.page === project.id) block.action.page = id;
+        if (block.binding?.detailPage === project.id) block.binding.detailPage = id;
+        for (const override of Object.values(block.overrides ?? {})) {
+          if (override.binding?.detailPage === project.id) override.binding.detailPage = id;
+        }
+        if (block.submit?.page === project.id) block.submit.page = id;
+      }
     }
     workspace.pages.push(page);
     changePage(id);
   }
 
-  function syncConnections() {
-    const actions = project.blocks.filter(block => !block.hidden && block.action);
-    connections.hidden = !isEditing || !actions.length;
-    connectionList.replaceChildren(...actions.map(block => {
-      const action = block.action;
-      const row = document.createElement('li');
-      const source = document.createElement('button');
-      source.type = 'button';
-      source.textContent = action.label || block.title;
-      source.addEventListener('click', () => { select(block.id); revealFrame(frames.get(block.id)); });
-      let destination;
-      if (action.type === 'page') {
-        const page = workspace.pages.find(page => page.id === action.page);
-        destination = document.createElement('button');
-        destination.type = 'button';
-        destination.disabled = !page;
-        destination.textContent = page?.title ?? '页面不存在';
-        destination.addEventListener('click', () => changePage(action.page));
-      } else if (action.type === 'tab') {
-        const tab = project.blocks.find(block => block.id === action.target);
-        destination = document.createElement('button');
-        destination.type = 'button';
-        destination.disabled = !tab;
-        destination.textContent = tab ? `${tab.title} / ${prototypeRegionLabel(tab, action.region)}` : '标签不存在';
-        destination.addEventListener('click', () => {
-          select(action.target);
-          const frame = frames.get(action.target);
-          revealFrame(frame);
-          const tabs = frame?.querySelector(':scope > .prototype-container > hy-tabs');
-          if (tabs) { tabs.value = action.region; queueSave(); }
-        });
-      } else {
-        destination = document.createElement('span');
-        destination.textContent = action.type === 'back' ? '返回上一页' : `弹窗 ${action.title}`;
-      }
-      row.append(source, ' → ', destination);
-      return row;
-    }));
+  function locateFlowBlock(page, id, region) {
+    changePage(page);
+    select(id);
+    const frame = frames.get(id);
+    revealFrame(frame);
+    if (region) {
+      const tabs = frame?.querySelector(':scope > .prototype-container > hy-tabs');
+      if (tabs) { tabs.value = region; queueSave(); }
+    }
   }
+
+  function syncConnections() {
+    connections.hidden = !isEditing;
+    if (isEditing && connections.open) renderPrototypeFlow(connections, workspace, { openPage: changePage, locate: locateFlowBlock });
+  }
+  connections.addEventListener('toggle', syncConnections);
 
   addPage.addEventListener('click', () => {
     insertPage(false);
@@ -954,12 +1269,15 @@ export function initializePrototypeEditor(root) {
   });
   find('#prototype-copy-page').addEventListener('click', () => insertPage(true));
   deletePage.addEventListener('click', () => {
-    if (workspace.pages.length < 2) return;
+    if (!isEditing || !canDeletePage()) return;
     finishNudge();
     remember(snapshot());
     const index = workspace.pages.indexOf(project);
     workspace.pages.splice(index, 1);
-    changePage(workspace.pages[Math.max(0, index - 1)].id);
+    workspace.comments=workspace.comments?.filter(c=>c.page!==project.id);
+    const sibling=workspace.pages.find(page=>sheet(page)===sheet(project));
+    if (workspace.start === project.id) workspace.start = undefined;
+    changePage(sibling?.id??workspace.pages[Math.max(0, index - 1)].id);
     pageTabs.shadowRoot.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
   });
 
@@ -971,9 +1289,11 @@ export function initializePrototypeEditor(root) {
       const value = Math.max(Number(field.min), Math.min(Number(field.max), Math.round(field.valueAsNumber)));
       if (!Number.isFinite(value) || value === project[key]) { field.value = String(project[key]); return; }
       remember(snapshot());
+      const previous = { width: project.width, height: project.height };
       project[key] = value;
+      resizeDescendants(project, previous);
       for (const block of childrenOf()) {
-        if (!block.fill) writeGeometry(block, localRect(frames.get(block.id), applyGeometry(frames.get(block.id), block)));
+        if (!block.fill && !inFlow(block)) writeGeometry(block, localRect(frames.get(block.id), applyGeometry(frames.get(block.id), block)));
       }
       render();
     });
@@ -984,7 +1304,17 @@ export function initializePrototypeEditor(root) {
     if (edit === isEditing) return;
     finishNudge();
     isEditing = edit;
+    resetDataSession();
+    visitedPages = [];
     status.textContent = '';
+    if (!edit) {
+      editingOverlay = project.overlay ? project.id : undefined;
+      if (editingOverlay) { changePage(startPrototypePage(workspace).id); return; }
+    } else if (editingOverlay) {
+      const previousOverlay = editingOverlay;
+      editingOverlay = undefined;
+      if (project.id !== previousOverlay) { changePage(previousOverlay); return; }
+    }
     render();
   });
 
@@ -995,6 +1325,7 @@ export function initializePrototypeEditor(root) {
 
   function revealTabs(frame) {
     for (let region = frame?.closest(regionSelector); region; region = region.parentElement.closest(regionSelector)) {
+      if (region.parentElement.localName === 'hy-carousel') region.parentElement.index = [...region.parentElement.children].indexOf(region);
       if (region.parentElement.localName === 'hy-tabs') region.parentElement.value = region.dataset.prototypeRegion;
     }
   }
@@ -1005,12 +1336,16 @@ export function initializePrototypeEditor(root) {
   }
 
   function changeGeometry(block, partial) {
-    if (isLocked(block)) return;
+    if (isLocked(block) || inFlow(block)) return;
     const frame = frames.get(block.id);
+    const previous = { ...block };
+    if (block.aspect && partial.width) partial.height = partial.width * block.height / block.width;
+    if (block.aspect && partial.height) partial.width = partial.height * block.width / block.height;
     const changed = localRect(frame, applyGeometry(frame, { ...block, ...partial }));
     if (geometryKeys.some(key => block[key] !== Math.round(changed[key]))) {
       remember(snapshot());
       writeGeometry(block, changed);
+      resizeDescendants(block, previous);
       if (block.props?.fillWidth && 'width' in partial || block.props?.fillHeight && 'height' in partial) {
         block.props = { ...block.props, ...('width' in partial ? { fillWidth: false } : {}), ...('height' in partial ? { fillHeight: false } : {}) };
         syncProperties(block);
@@ -1039,14 +1374,17 @@ export function initializePrototypeEditor(root) {
     if (current.classList.contains('prototype-container')) {
       const component = current.firstElementChild;
       component.setAttribute('aria-label', value);
-      if (block.type === 'card') component.heading = value;
+      if (block.type === 'card' || block.type === 'cell-group') component.heading = value;
+      if (block.type === 'form-item') component.label = value;
+      if (block.type === 'watermark') component.content = value;
     } else {
-      const content = createPrototypeBlock(block, renderData(), true);
+      const content = createPrototypeBlock(block, renderData(), true, undefined, dataContext());
       content.inert = true;
       current.replaceWith(content);
     }
     nameFrame(frame, block);
     syncSelection(true);
+    syncConnections();
   });
 
   directionField.addEventListener('change', () => {
@@ -1062,31 +1400,72 @@ export function initializePrototypeEditor(root) {
   });
 
   let propertyState;
+  function detachInstance() {
+    const instance=currentBlock();
+    if (instance?.type!=='instance'||isLocked(instance)) return;
+    const source=resolveInstance(instance,workspace);
+    if (!source || project.blocks.length+source.blocks.length-1>500) {status.textContent='母版不可用或板块数量超限';return;}
+    const family=structuredClone(source.blocks);
+    const allocated=[instance.id,...(family.length>1?nextBlockIds(family.length-1):[])];
+    const ids=new Map(family.map((item,index)=>[item.id,allocated[index]]));
+    for (const item of family) {
+      item.id=ids.get(item.id);
+      if (item.parentId) item.parentId=ids.get(item.parentId);
+      if (item.action?.type==='tab') item.action.target=ids.get(item.action.target)??item.action.target;
+      for (const event of item.events??[]) for (const step of event.steps) if (step.target) step.target=ids.get(step.target)??step.target;
+    }
+    for (const key of ['parentId','region','fill','x','y','width','height','size','breakpoints','hidden','locked']) family[0][key]=instance[key];
+    const parent=project.blocks.find(b=>b.id===instance.parentId);
+    if (!allowsFamilies(parent,[family])) {status.textContent='此位置无法容纳解除关联后的区块';return;}
+    const blocks = project.blocks.toSpliced(project.blocks.indexOf(instance), 1, ...family);
+    const pages = workspace.pages.map(page => page === project ? { ...page, blocks } : page);
+    try { parseWorkspace({ ...workspaceDocument(workspace), version: formatVersion, kind: workspace.kind, pages }); }
+    catch (error) { status.textContent = '无法解除关联，' + error.message; return; }
+    remember(snapshot());
+    project.blocks = blocks;
+    render();
+    status.textContent='已解除关联，保留实例内容';
+  }
   function syncProperties(block) {
     const disabled = !block || isLocked(block);
     sizing.value = block?.fill ? 'fill' : 'fixed';
-    sizing.disabled = disabled || block?.type === 'group';
+    sizing.disabled = disabled || block?.type === 'group' || inFlow(block);
     background.value = block?.background || '#ffffff';
     background.disabled = disabled;
     resetBackground.disabled = disabled || !block?.background;
     const locked = block ? isLocked(block) : false;
-    const pageNames = workspace.pages.map(page => page.title).join('\n');
-    if (propertyState?.block === block && propertyState?.props === block?.props && propertyState?.action === block?.action &&
-        propertyState?.locked === locked && propertyState?.page === project && propertyState.pageNames === pageNames) return;
-    const state = { block, props: block?.props, action: block?.action, locked, page: project, pageNames };
+    const widget = frames.get(block?.id)?.querySelector(':scope > .prototype-widget > [data-widget]');
+    const flowItem = block && inFlow(block);
+    const parentMode = block && parentLayout(block).mode;
+    const pageNames = workspace.pages.map(pageLabel).join('\n');
+    if (propertyState?.parentMode === parentMode && propertyState?.widget === widget && propertyState?.flowItem === flowItem && propertyState?.block === block && propertyState?.props === block?.props && propertyState?.action === block?.action &&
+        propertyState?.locked === locked && propertyState?.page === project && propertyState.pageNames === pageNames &&
+        propertyState.device === device && propertyState.data === workspace.data && propertyState.library === workspace.library && propertyState.theme === workspace.theme) return;
+    const state = { block, widget, parentMode, flowItem, props: block?.props, action: block?.action, locked, page: project, pageNames, device, data: workspace.data, library: workspace.library, theme: workspace.theme };
     propertyState = state;
     const field = document.activeElement?.dataset.propertyField;
     const page = project;
-    renderPropertyFields(propertyFields, { block, project, pages: workspace.pages, locked,
+    renderPropertyFields(propertyFields, { block, widget, project, pages: workspace.pages, library: workspace.library, data: workspace.data, theme: workspace.theme, device, parentMode, flowItem, locked,
       report: message => { status.textContent = message; },
       layout: () => layoutChildren(block),
+      locate: locateFlowBlock,detach:detachInstance,
       change: changes => {
         if (page !== project || currentBlock() !== block || propertyState !== state || isLocked(block)) return;
+        if (block.type==='instance') {
+          const pages=workspace.pages.map(p=>p!==project?p:{...p,blocks:p.blocks.map(b=>b===block?{...block,...changes}:b)});
+          try { checkLibrary({...workspace,pages}); }
+          catch(error){status.textContent=error.message;propertyState=undefined;syncProperties(block);return;}
+        }
         finishNudge();
         remember(snapshot());
         Object.assign(block, changes);
+        propertyState = undefined;
         render();
       } });
+    if(block?.extension&&!locked)pluginEditor(propertyFields,block,extension=>{
+      if(propertyState!==state||block!==currentBlock()||isLocked(block))return;
+      remember(snapshot());block.extension=extension;propertyState=undefined;render();
+    },message=>{status.textContent=message});
     if (field) [...propertyFields.querySelectorAll('[data-property-field]')]
       .find(element => element.dataset.propertyField === field)?.focus({ preventScroll: true });
   }
@@ -1117,9 +1496,9 @@ export function initializePrototypeEditor(root) {
     const moves = [];
     for (const [region] of prototypeRegions(parent)) {
       let y = 0;
-      for (const child of childrenOf(parent.id).filter(block => block.region === region && !block.hidden && !isLocked(block))) {
+      for (const child of childrenOf(parent.id).filter(block => block.region === region && !isHidden(block) && !isLocked(block))) {
         moves.push({ child, y });
-        y += child.height + (parent.props?.gap ?? 8);
+        y = Math.min(geometryLimit, y + child.height + effectiveLayout(parent, device, workspace.theme?.spacing).gap);
       }
     }
     if (!moves.some(({ child, y }) => child.y !== y)) return;
@@ -1128,49 +1507,88 @@ export function initializePrototypeEditor(root) {
     render();
   }
 
-  function insertBlocks(families, destination, duplicate = false, origin) {
-    if (project.blocks.length + families.flat().length > 500) { status.textContent = '每页最多 500 个板块'; return; }
+  function destinationFor(target) {
+    return { parentId: target === board ? undefined : Number(target.closest('.prototype-edit-frame').dataset.blockId), region: target.dataset.prototypeRegion };
+  }
+
+  function validStructure(blocks) {
+    if (!workspace.library?.length) return true;
+    const pages = workspace.pages.map(page => page === project ? { ...page, blocks } : page);
+    try { checkLibrary({ ...workspace, pages }); return true; }
+    catch (error) { status.textContent = error.message; return false; }
+  }
+
+  function insertBlocks(families, destination, duplicate = false, origin, beforeId) {
+    const inserted = families.flat();
+    const crossProject = origin && !origin.startsWith(workspace.id + ':');
+    if (inserted.some(block => block.type === 'instance') && (crossProject || !canAddInstance(project,destination.parentId,workspace,inserted))) {
+      status.textContent = '请先导入跨项目组件库，并避免母版循环引用';
+      return;
+    }
+    if (project.blocks.length + inserted.length > 500) { status.textContent = '每页最多 500 个板块'; return; }
     const parent = project.blocks.find(block => block.id === destination.parentId);
     if (parent && isLocked(parent)) return;
+    if (!allowsFamilies(parent, families)) { status.textContent = '容器不支持此组件或嵌套超过 32 层'; return; }
     finishNudge();
-    remember(snapshot());
-    let id = nextId(project.blocks);
-    const ids = new Map(families.flat().map(block => [block.id, id++]));
+    const allocated = nextBlockIds(inserted.length);
+    const ids = new Map(inserted.map((block, index) => [block.id, allocated[index]]));
     let bottom = Math.max(0, ...childrenOf(destination.parentId).filter(block => block.region === destination.region)
       .map(block => block.y + block.height));
     const added = [];
+    const planned = [];
+    let nextHeight = project.height;
     for (const [source, ...descendants] of families) {
       const item = { ...source, id: ids.get(source.id), ...destination };
       if (!item.parentId) { delete item.parentId; delete item.region; }
       const sameRegion = source.parentId === item.parentId && source.region === item.region;
       if (parent && !duplicate && (!sameRegion || source.id === undefined)) {
         item.x = 0;
-        item.y = bottom ? bottom + (parent.props?.gap ?? 8) : 0;
+        item.y = bottom ? Math.min(geometryLimit - item.height, bottom + effectiveLayout(parent, device, workspace.theme?.spacing).gap) : 0;
         bottom = item.y + item.height;
       }
       if (!item.parentId) {
         item.width = Math.min(item.width, project.width);
         item.x = Math.min(item.x, project.width - item.width);
-        project.height = Math.min(48_000, Math.max(project.height, item.y + item.height + 16));
+        nextHeight = Math.min(geometryLimit, Math.max(nextHeight, item.y + item.height + 16));
       }
       const group = [item, ...descendants.map(block => ({ ...block, id: ids.get(block.id), parentId: ids.get(block.parentId) }))];
       for (const block of group) {
+        if (block.events) block.events=block.events.map(event=>({...event,steps:event.steps.map(step=>{
+          if (step.target && ids.has(step.target)) return {...step,target:ids.get(step.target)};
+          if (step.target && origin && origin!==viewKey()) return {...step,target:0};
+          return crossProject && step.page ? {...step,page:0} : step;
+        })}));
         if (block.action?.type === 'tab') {
           if (ids.has(block.action.target)) block.action = { ...block.action, target: ids.get(block.action.target) };
           else if (origin && origin !== viewKey()) delete block.action;
-        } else if (block.action?.type === 'page' && origin && !origin.startsWith(`${workspace.kind}:`)) delete block.action;
+        } else if (crossProject && ['page', 'overlay'].includes(block.action?.type)) delete block.action;
+        if (crossProject && block.binding?.detailPage) block.binding = { ...block.binding, detailPage: undefined };
+        if (crossProject && block.submit?.page) block.submit = { ...block.submit, page: undefined };
       }
-      project.blocks.push(...group);
+      planned.push(...group);
       added.push(item.id);
     }
+    const index = project.blocks.findIndex(block => block.id === beforeId);
+    const blocks = project.blocks.toSpliced(index < 0 ? project.blocks.length : index, 0, ...planned);
+    if (!validStructure(blocks)) return;
+    remember(snapshot());
+    project.height = nextHeight;
+    project.blocks = blocks;
     selectedIds = added;
     selectedId = added.at(-1);
     destinationOverride = undefined;
     render();
     revealFrame(frames.get(selectedId));
+    return true;
   }
 
   add.addEventListener('item-select', ({ detail: { value: type } }) => {
+    if (type === 'find-component') {
+      query.value = '';
+      filterComponents();
+      componentSearch.showModal();
+      return;
+    }
     if (type === 'categories') { add.items = categories; return; }
     if (Object.hasOwn(componentCategories, type)) {
       add.items = [
@@ -1180,14 +1598,32 @@ export function initializePrototypeEditor(root) {
       ];
       return;
     }
-    const definition = prototypeComponents[type];
-    if (!isEditing || !definition) return;
-    const y = Math.max(0, ...childrenOf().map(block => block.y + block.height)) + 16;
-    const { title, width, height, text = '' } = definition;
-    const destination = destinationOverride ? destinationOf(destinationOverride) : { parentId: undefined, region: undefined };
-    insertBlocks([[{ type, title, width: Math.max(minWidth, Math.min(width, project.width - 32)), height, text, x: 16, y }]], destination);
-    status.textContent = `已添加${definition.title}`;
+    addComponent(type);
   });
+
+  function addComponent(type, placement, plugin) {
+    if (!isEditing || !componentTypes.has(type)&&!plugin) return;
+    const definition = prototypeComponents[type];
+    const { title, width, height, text = '', layout } = definition;
+    const y = Math.min(geometryLimit - height, Math.max(0, ...childrenOf().map(block => block.y + block.height)) + 16);
+    const destination = placement ? destinationFor(placement.target) : destinationOverride ? destinationOf(destinationOverride) : { parentId: undefined, region: undefined };
+    const item = { type, title, width: Math.max(minimum(type)[0], Math.min(width, project.width - 32)), height, text, x: 16, y, ...(layout && { layout: { ...layout } }) };
+    if(plugin){item.extension=materialize(plugin);item.title=plugin.title}
+    if (compositions[type] && find('#prototype-blank').checked) {
+      item.props = { compose: true };
+      item.layout = { mode: compositions[type][1] };
+    }
+    if (placement) {
+      writeGeometry(item, { ...item, ...placement.size, ...pointIn(placement.target, placement) });
+      item.width = Math.max(minimum(type)[0], item.width);
+      item.height = Math.max(minimum(type)[1], item.height);
+    }
+    if (insertBlocks([[item]], destination, Boolean(placement), undefined, placement?.beforeId)) {
+      if(plugin)find('#prototype-properties').open=true;
+      tools.record(type);
+      status.textContent = '已添加'+item.title;
+    }
+  }
 
   function deleteBlock() {
     const removed = editableSelection().filter(block => !familyOf(block).some(item => item.locked));
@@ -1215,7 +1651,7 @@ export function initializePrototypeEditor(root) {
     const target = duplicate ? { parentId: source.parentId, region: source.region } : pasteDestination();
     if (!target) { status.textContent = '目标容器已锁定'; return; }
     const copies = families.map(([item, ...children]) => [{ ...item, x: item.x + 16, y: item.y + 16 }, ...children]);
-    insertBlocks(copies, { parentId: target.parentId, region: target.region }, duplicate, duplicate ? undefined : clipboard.origin);
+    if (!insertBlocks(copies, { parentId: target.parentId, region: target.region }, duplicate, duplicate ? undefined : clipboard.origin)) return;
     status.textContent = `${duplicate ? '已创建副本' : '已粘贴'} ${copies.length} 个板块`;
     focusCanvas();
   }
@@ -1249,6 +1685,8 @@ export function initializePrototypeEditor(root) {
       revealFrame(frame);
       const tabs = frame?.querySelector(':scope > .prototype-container > hy-tabs');
       if (tabs) tabs.value = region.region;
+      const carousel = frame?.querySelector(':scope > .prototype-container > hy-carousel');
+      if (carousel) carousel.index = [...carousel.children].findIndex(item => item.dataset.prototypeRegion === region.region);
     } else {
       selectMany(ids.filter(id => !id.includes('/')).map(Number));
       revealFrame(frames.get(selectedId));
@@ -1304,6 +1742,14 @@ export function initializePrototypeEditor(root) {
     const { parentId, region } = destinationOf(destination);
     const moved = editableSelection().filter(block => block.parentId !== parentId || block.region !== region);
     if (!moved.length) return;
+    if (!allowsFamilies(project.blocks.find(item => item.id === parentId), moved.map(familyOf))) {
+      status.textContent = '容器不支持此组件或嵌套超过 32 层'; return;
+    }
+    if (!canAddInstance(project,parentId,workspace,moved.flatMap(familyOf))) {
+      status.textContent = '母版不能引用自身';
+      return;
+    }
+    if (!validStructure(project.blocks.map(item => moved.includes(item) ? { ...item, parentId, region } : item))) return;
     remember(snapshot());
     const parent = project.blocks.find(block => block.id === parentId);
     let bottom = Math.max(0, ...childrenOf(parentId).filter(block => block.region === region).map(block => block.y + block.height));
@@ -1311,10 +1757,10 @@ export function initializePrototypeEditor(root) {
       block.parentId = parentId;
       block.region = region;
       block.x = 0;
-      block.y = bottom ? bottom + (parent?.props?.gap ?? 8) : 0;
+      block.y = bottom ? Math.min(geometryLimit - block.height, bottom + effectiveLayout(parent ?? project, device, workspace.theme?.spacing).gap) : 0;
       if (!parent) {
         block.width = Math.min(block.width, project.width);
-        project.height = Math.min(48_000, Math.max(project.height, block.y + block.height + 16));
+        project.height = Math.min(geometryLimit, Math.max(project.height, block.y + block.height + 16));
       }
       bottom = block.y + block.height;
     }
@@ -1346,20 +1792,23 @@ export function initializePrototypeEditor(root) {
     const block = currentBlock();
     if (!block || isLocked(block)) return;
     remember(snapshot());
-    block.hidden = !block.hidden;
+    const hidden = !isHidden(block);
+    if (device === 'desktop') block.hidden = hidden;
+    else block.breakpoints = { ...block.breakpoints, [device]: { ...block.breakpoints?.[device], hidden } };
     render();
   }
   layerVisibility.addEventListener('click', toggleLayerVisibility);
   layerLock.addEventListener('click', toggleLayerLock);
 
   function canGroup() {
-    return selectedIds.length > 1 && project.blocks.length < 500 && editableSelection().length === selectedIds.length;
+    const editable = editableSelection();
+    return selectedIds.length > 1 && project.blocks.length < 500 && editable.length === selectedIds.length && editable.every(block => !inFlow(block));
   }
 
   function sizeGroup(group) {
     const children = childrenOf(group.id);
-    group.width = Math.max(minWidth, ...children.map(child => child.x + child.width));
-    group.height = Math.max(minHeight, ...children.map(child => child.y + child.height));
+    group.width = Math.min(geometryLimit, Math.max(minWidth, ...children.map(child => child.x + child.width)));
+    group.height = Math.min(geometryLimit, Math.max(minHeight, ...children.map(child => child.y + child.height)));
   }
 
   function updateGroupBounds(block) {
@@ -1372,23 +1821,37 @@ export function initializePrototypeEditor(root) {
     }
   }
 
-  function groupSelection() {
-    if (!canGroup()) return;
+  function groupSelection(auto = false) {
+    if (!canGroup()) { status.textContent = '请先选择同一自由布局中的多个未锁定板块'; return; }
     const members = editableSelection();
+    const parent = project.blocks.find(item => item.id === members[0].parentId);
+    const wrapper = { type: auto === true ? 'container' : 'group' };
+    if (!allowsFamilies(parent, members.map(block => [wrapper, { ...block, parentId: undefined }, ...familyOf(block).slice(1)]))) {
+      status.textContent = '当前容器或嵌套深度不允许编组'; return;
+    }
     const memberRects = members.map(block => ({ block, width: frames.get(block.id).width, height: frames.get(block.id).height }));
     const x = Math.min(...members.map(block => block.x));
     const y = Math.min(...members.map(block => block.y));
     const width = Math.max(...memberRects.map(({ block, width }) => block.x + width)) - x;
     const height = Math.max(...memberRects.map(({ block, height }) => block.y + height)) - y;
+    if (width > geometryLimit || height > geometryLimit) { status.textContent = '选区超过编组尺寸范围'; return; }
     const group = {
-      id: nextId(project.blocks), type: 'group', title: '编组', text: '', x, y, width, height,
+      id: nextBlockIds()[0], type: 'group', title: '编组', text: '', x, y, width, height,
       parentId: members[0].parentId, region: members[0].region,
     };
+    if (!validStructure([...project.blocks, group])) return;
     remember(snapshot());
     const top = project.blocks.indexOf(members.at(-1));
+    if (auto === true) {
+      const vertical = Math.max(...members.map(item => item.y)) - y > Math.max(...members.map(item => item.x)) - x;
+      Object.assign(group, { type: 'container', title: '自动布局', layout: { mode: vertical ? 'column' : 'row', gap: 8 } });
+      const ordered = members.slice().sort((a,b) => vertical ? a.y - b.y : a.x - b.x);
+      project.blocks = project.blocks.map(item => members.includes(item) ? ordered.shift() : item);
+    }
     project.blocks.splice(top + 1, 0, group);
     for (const rectangle of memberRects) {
       const { block, width, height } = rectangle;
+      if (auto === true) block.size = { ...block.size, absolute: false, widthMode: 'fixed', heightMode: 'fixed' };
       Object.assign(block, { x: block.x - x, y: block.y - y, width, height, parentId: group.id, region: 'body' });
       if (block.props?.fillWidth || block.props?.fillHeight) block.props = { ...block.props, fillWidth: false, fillHeight: false };
     }
@@ -1407,8 +1870,8 @@ export function initializePrototypeEditor(root) {
     project.blocks = project.blocks.flatMap(block => block === group ? members : ids.has(block.id) ? [] : [block]);
     for (const block of members) {
       const rect = frames.get(block.id).rect;
-      Object.assign(block, { x: group.x + block.x, y: group.y + block.y, width: rect.width, height: rect.height,
-        parentId: group.parentId, region: group.region });
+      writeGeometry(block, { x: group.x + block.x, y: group.y + block.y, width: rect.width, height: rect.height });
+      Object.assign(block, { parentId: group.parentId, region: group.region });
       if (group.hidden) block.hidden = true;
       if (block.props?.fillWidth || block.props?.fillHeight) block.props = { ...block.props, fillWidth: false, fillHeight: false };
     }
@@ -1421,7 +1884,7 @@ export function initializePrototypeEditor(root) {
   arrange.addEventListener('change', () => {
     const action = arrange.value;
     arrange.value = '';
-    const items = editableSelection().filter(item => !item.fill);
+    const items = editableSelection().filter(item => !item.fill && !inFlow(item));
     if (!action || items.length < (action.startsWith('space') ? 3 : 2)) return;
     const horizontal = ['left', 'right', 'center-x', 'space-x'].includes(action);
     const axis = horizontal ? 'x' : 'y';
@@ -1461,8 +1924,14 @@ export function initializePrototypeEditor(root) {
 
   function applyZoom() {
     zoom = !isEditing ? 1 : zoomControl.value === 'fit' ? Math.max(.1, Math.min(1,
-      (viewport.clientWidth - 20) / project.width, (viewport.clientHeight - 20) / project.height)) : Number(zoomControl.value) || 1;
+      (viewport.clientWidth - 20) / prototypeBoardWidth(project, device), (viewport.clientHeight - 20) / project.height)) : Number(zoomControl.value) || 1;
     board.style.zoom = String(zoom);
+    zoomControl.querySelector('[value="fit"]').textContent = '适应 ' + Math.round(zoom * 100) + '%';
+    find('#prototype-zoom-in').disabled = zoom >= 2;
+    find('#prototype-zoom-out').disabled = zoom <= .1;
+    tools.sync();
+    if (isEditing) syncGeometry(currentBlock());
+    else find('#prototype-readout').textContent = '';
   }
 
   function showZoom(value) {
@@ -1527,7 +1996,10 @@ export function initializePrototypeEditor(root) {
   }
 
   panControl.addEventListener('click', () => {
-    panControl.setAttribute('aria-pressed', String(panControl.getAttribute('aria-pressed') !== 'true'));
+    const enabling = panControl.getAttribute('aria-pressed') !== 'true';
+    if (enabling) tools.choose('select');
+    panControl.setAttribute('aria-pressed', String(enabling));
+    find('[data-draw="select"]').setAttribute('aria-pressed', String(!enabling));
     syncPan();
     focusCanvas();
   });
@@ -1585,7 +2057,7 @@ export function initializePrototypeEditor(root) {
       { label: '上移', value: 'front', disabled: !editable || siblings.at(-1) === block },
       { label: '下移', value: 'back', disabled: !editable || siblings[0] === block },
       { label: block?.locked ? '解锁' : '锁定', value: 'lock', disabled: !editable && !block?.locked },
-      { label: block?.hidden ? '显示' : '隐藏', value: 'visibility', disabled: !editable },
+      { label: isHidden(block) ? '显示' : '隐藏', value: 'visibility', disabled: !editable },
       { label: '移到根画布', value: 'move-root', disabled: !members.some(item => item.parentId) },
       { label: '移到容器…', value: 'move-container', disabled: !moveToContainer },
       { separator: true },
@@ -1608,6 +2080,61 @@ export function initializePrototypeEditor(root) {
       selectMany(selectedIds.includes(id) ? selectedIds.filter(key => key !== id) : [...selectedIds, id]);
     } else select(id, path.some(node => node instanceof HTMLElement && node.hasAttribute('data-prototype-grip')));
     if (!path.some(node => node instanceof HTMLElement && node.matches('button, [role="separator"]'))) focusCanvas();
+  });
+  function editText() {
+    const block = currentBlock();
+    if (textField.disabled || !textTypes.includes(block?.type)) return;
+    const frame = frames.get(block.id);
+    if (frame.querySelector(':scope > .prototype-inline')) return;
+    const field = document.createElement('textarea');
+    field.className = 'prototype-inline';
+    field.setAttribute('data-no-move','');
+    field.setAttribute('aria-label','画布文本');
+    field.value = block.text;
+    field.maxLength = textField.maxLength;
+    const copy = frame.querySelector('.prototype-textbox');
+    if (copy) field.style.font = getComputedStyle(copy).font;
+    for (const name of ['click','pointerdown','dblclick']) field.addEventListener(name, event => event.stopPropagation());
+    field.onkeydown = event => {
+      event.stopPropagation();
+      if (event.key === 'Escape') { field.value = block.text; field.blur(); focusCanvas(); }
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { field.blur(); focusCanvas(); }
+    };
+    field.onblur = () => {
+      field.remove();
+      if (currentBlock() === block && !isLocked(block) && field.value !== block.text) {
+        textField.value = field.value;
+        textField.dispatchEvent(new Event('change'));
+      }
+    };
+    frame.append(field);
+    field.focus();
+    field.select();
+  }
+
+  let styleClipboard;
+  function copyStyle() {
+    const block = currentBlock();
+    if (!block) return;
+    const props = Object.fromEntries(['fontSize','textColor','bold','textAlign'].map(key => [key, block.props?.[key]]));
+    styleClipboard = { design:block.design, background:block.background, texture:block.texture, props };
+    status.textContent = '已复制样式';
+  }
+  function pasteStyle() {
+    const members = editableSelection();
+    if (!styleClipboard || !members.length) return;
+    remember(snapshot());
+    const { props, ...appearance } = styleClipboard;
+    for (const block of members) {
+      Object.assign(block, appearance);
+      if (textTypes.includes(block.type)) block.props = { ...block.props, ...props };
+    }
+    propertyState = undefined;
+    render();
+    status.textContent = '已应用样式';
+  }
+  viewport.addEventListener('dblclick', event => {
+    if (isEditing && frameIn(event.composedPath()) === frames.get(selectedId)) editText();
   });
   viewport.addEventListener('contextmenu', event => {
     if (!isEditing || event.defaultPrevented || frames.get(selectedId)?.hasAttribute('resizing')) return;
@@ -1654,8 +2181,14 @@ export function initializePrototypeEditor(root) {
 
   surface.addEventListener('keydown', event => {
     const path = event.composedPath();
+    if (event.key === 'Escape' && panControl.getAttribute('aria-pressed') === 'true' && path.includes(viewport)) {
+      event.preventDefault();
+      panControl.click();
+      return;
+    }
     if (event.key === 'Escape' && event.defaultPrevented && path.includes(contextMenu)) menuOrigin.focus({ preventScroll: true });
-    if (event.defaultPrevented || event.isComposing || event.altKey || add.open) return;
+    if (event.defaultPrevented || event.isComposing || add.open ||
+        path.some(node => node instanceof HTMLElement && node.matches('dialog, .prototype-overlay'))) return;
     if (contextMenu.hasAttribute('open')) {
       if (event.key === 'Tab') contextMenu.close();
       return;
@@ -1676,8 +2209,13 @@ export function initializePrototypeEditor(root) {
     const block = currentBlock();
     const modified = event.ctrlKey || event.metaKey;
     let action;
+    if (event.altKey) {
+      if (modified && ['c','v'].includes(key)) { event.preventDefault(); if (key === 'c') copyStyle(); else pasteStyle(); }
+      return;
+    }
     if (modified && !event.repeat) {
-      if (key === 'z') action = event.shiftKey ? commands.redo : commands.undo;
+      if (key === '/') action = () => find('#prototype-command-open').click();
+      else if (key === 'z') action = event.shiftKey ? commands.redo : commands.undo;
       else if (key === 'y') action = commands.redo;
       else if (key === 'c' && block && !event.shiftKey) action = commands.copy;
       else if (key === 'v' && clipboard && !event.shiftKey) action = commands.paste;
@@ -1691,8 +2229,14 @@ export function initializePrototypeEditor(root) {
         action = () => nudgeSelection(x, y, step);
       } else if (!event.repeat) {
         if (key === 'delete' && block) action = commands.remove;
-        else if (key === 'escape' && block && document.fullscreenElement !== surface) action = () => { select(undefined); focusCanvas(); };
-        else if (key === 'f') action = toggleFullscreen;
+        else if (key === 'escape' && document.fullscreenElement !== surface) action = () => { if (!tools.cancel()) select(block?.parentId); focusCanvas(); };
+        else if (key === 'a' && event.shiftKey) action = () => groupSelection(true);
+        else if (key === 'enter' && path.includes(viewport) && block) action = () => {
+          const child = childrenOf(block.id).find(item => !isHidden(item));
+          if (child) { select(child.id); revealFrame(frames.get(child.id)); } else editText();
+        };
+        else if (key === 'f' && !event.shiftKey) action = toggleFullscreen;
+        else if (['v','t','r','o','f'].includes(key)) action = () => tools.choose(({v:'select',t:'textbox',r:'rectangle',o:'ellipse',f:'container'})[key]);
         else if (key === 'contextmenu' || key === 'f10' && event.shiftKey) action = () => {
           if (path.includes(layers)) {
             const active = layers.shadowRoot.activeElement;
@@ -1722,7 +2266,7 @@ export function initializePrototypeEditor(root) {
   });
 
   function download(content, filename, type) {
-    const url = URL.createObjectURL(new Blob([content], { type }));
+    const url = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type }));
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
@@ -1735,52 +2279,151 @@ export function initializePrototypeEditor(root) {
   find('#prototype-save-project').addEventListener('click', () => {
     finishNudge();
     download(JSON.stringify({ ...workspace, version: formatVersion }, null, 2),
-      `haiyue-${workspace.kind}.json`, 'application/json');
+      workspaceFileBase(workspace) + '.json', 'application/json');
     status.textContent = '已下载项目文件';
   });
   const projectFile = find('#prototype-project-file');
   find('#prototype-load-project').addEventListener('click', () => projectFile.click());
+  let importRevision = 0;
   projectFile.addEventListener('change', async () => {
     const file = projectFile.files[0];
     projectFile.value = '';
     if (!file) return;
+    const revision = ++importRevision;
     try {
-      const imported = parseWorkspace(JSON.parse(await file.text()));
-      finishNudge();
-      cacheView();
-      const previous = projects.get(imported.kind);
-      if (previous) {
-        const previousPage = previous.pages.find(page => page.id === previous.current);
-        draftHistory.set(imported.kind, { redo: [], undo: [{ pages: previous.pages, current: previous.current,
-          selectedIds: views.get(`${previous.kind}:${previous.current}`)?.selectedIds ?? [], blocks: previousPage.blocks }] });
+      const data = JSON.parse(await file.text());
+      if (revision !== importRevision) return;
+      const imported = parseWorkspace(data);
+      const previous = projects.get(imported.id);
+      const conflictingVersions = previous?.versions?.some(version => !imported.versions?.some(item =>
+        item.id === version.id && item.createdAt === version.createdAt && JSON.stringify(item) === JSON.stringify(version)));
+      if (conflictingVersions) {
+        imported.id = newWorkspaceId();
+        imported.name = workspaceName(imported).slice(0, 74) + ' 导入副本';
+      } else if (previous) {
+        finishNudge();
+        const selectedIds = previous === workspace ? selection().map(block => block.id)
+          : views.get(previous.id + ':' + previous.current)?.selectedIds ?? [];
+        draftHistory.set(imported.id, { redo: [], undo: [{ ...workspaceDocument(previous),
+          selectedIds, blocks: previous.pages.find(page => page.id === previous.current).blocks }] });
       }
-      workspace = imported;
-      projects.set(imported.kind, imported);
-      template.value = imported.kind;
-      project = workspace.pages.find(page => page.id === workspace.current);
-      restoreView();
-      queueSave();
-      status.textContent = '已导入项目文件';
-    } catch (error) { status.textContent = `导入失败：${error.message}`; }
+      openWorkspace(imported);
+      status.textContent = conflictingVersions ? '已导入项目副本，原项目版本已保留' : '已导入项目文件';
+    } catch (error) {
+      if (revision === importRevision) status.textContent = '导入失败：' + error.message;
+    }
   });
+
+  async function verifyDelivery(document, summary) {
+    const issues = [...summary.issues, ...await checkDeliveryImages(summary.images)];
+    if (summary.artwork) {
+      try { document.images = await getImages(); }
+      catch { return { ready: false, issues: [...issues, '示例图片加载失败，请重试'] }; }
+    }
+    return { ready: true, issues };
+  }
+
+  async function deliver(document, format, issueCount, filename) {
+    if(['png','svg','pdf'].includes(format)){
+      const {exportPictures}=await import('./prototype-pictures.js');
+      const [file,suffix]=await exportPictures(document,format);
+      download(file,filename+'.'+suffix);status.textContent='已导出 '+document.pages.length+' 张画板';return;
+    }
+    const [styles, manifest] = await Promise.all([assetText(styleUrl), assetText(runtimeUrl)]);
+    const modules=JSON.parse(manifest);
+    const runtime=focusedRuntime(document,modules,format==='source');
+    if(format==='source'){
+      const {main}=modules;
+      download(packageDelivery(document,styles,runtime,format,main),filename+'-source.zip');
+      status.textContent='已导出项目源码';
+      return;
+    }
+    download(packageDelivery(document, styles, runtime, format), filename + '.' + format);
+    status.textContent = (format === 'zip' ? '已导出分离文件 ZIP' : '已导出 HTML') +
+      (issueCount ? ' · ' + issueCount + ' 项交付提示' : '');
+  }
 
   exportButton.addEventListener('click', async () => {
     finishNudge();
-    const snapshot = structuredClone({ ...project, pages: workspace.pages, current: project.id });
+    const filename = workspaceFileBase(workspace);
+    const document = deliveryDocument(workspace);
     exportButton.disabled = true;
     status.textContent = '正在生成 HTML…';
     try {
-      if (snapshot.pages.some(needsArtwork)) {
-        try { snapshot.images = await getImages(); }
-        catch { status.textContent = '导出失败，示例图片加载失败。请重试。'; return; }
-      }
-      const [styles, runtime] = await Promise.all([assetText(styleUrl), assetText(runtimeUrl)]);
-      download(pageCode(snapshot, styles, runtime), `haiyue-${snapshot.kind}.html`, 'text/html;charset=utf-8');
-      status.textContent = '已导出 HTML';
+      const checked = await verifyDelivery(document, inspectDelivery(document));
+      if (checked.ready) await deliver(document, 'html', checked.issues.length, filename);
+      else status.textContent = '导出失败，示例图片加载失败。请重试。';
     } catch {
       status.textContent = '导出失败，请重试';
     } finally { exportButton.disabled = false; }
   });
 
+  const atlas=initializeAtlas(root,{
+    state:()=>({workspace,project,editing:isEditing,selected:currentBlock(),images,refresh:render}),
+    open:changePage,add:insertPage,remember:()=>remember(snapshot()),
+    connect(from,to){
+      const source=project===from?currentBlock():undefined;
+      if (source && isLocked(source)) return '请先解锁选中图层';
+      if (!source && from.blocks.length>=500) return '画板已达组件上限';
+      if (source?.events?.length>=20) return '已达事件上限';
+      const action={type:to.overlay?'overlay':'page',page:to.id,label:to.title};
+      remember(snapshot());
+      if (source) {
+        const events=source.events??[];
+        const jumps=events.find(event=>event.on==='click' && event.steps.length===1 && ['page','overlay'].includes(event.steps[0].type));
+        const next={on:'click',steps:[{type:action.type,page:to.id}]};
+        if (source.action && ['button','hotspot','transparent'].includes(source.type)) source.action={...action,label:source.action.label};
+        else source.events=jumps?events.map(event=>event===jumps?next:event):[...events,next];
+      }
+      else from.blocks.push({id:nextId(from.blocks),type:'button',title:'前往 '+to.title.slice(0,75),text:to.title,
+        x:8,y:Math.max(0,from.height-72),width:Math.min(180,from.width-8),height:56,action});
+      render();
+      return (source?.title??from.title)+' → '+to.title+'，已创建点击跳转';
+    },
+  });
+  function receiveDocument(next,shared=false){
+    const previous=project.id;
+    if(shared){
+      cacheView();
+      draftHistory.delete(workspace.id);
+    }else remember(snapshot());
+    Object.assign(workspace,workspaceDocument(next));
+    project=workspace.pages.find(page=>page.id===previous)??workspace.pages.find(page=>page.id===workspace.current);
+    workspace.current=project.id;
+    propertyState=undefined;
+    resetDataSession();
+    if(shared)showCurrentPage();
+    else render();
+    queueSave();
+  }
+  let editingField;
+  surface.addEventListener('input',event=>{editingField=event.target});
+  surface.addEventListener('focusout',()=>{editingField=undefined});
+  const studio=initializeStudio({find,board,frames,status,download,openWorkspace,
+    state:()=>({workspace,page:project,zoom,editing:isEditing,block:currentBlock(),locked:currentBlock()&&isLocked(currentBlock()),selection:selection(),
+      revision:editRevision, manipulating:Boolean(pointer||move||nudge||surface.querySelector('[resizing]')),
+      busy:Boolean(surface.querySelector('dialog[open]:not(#prototype-studio),[resizing]')||
+        editingField===document.activeElement||document.activeElement?.isContentEditable)}),
+    commit:receiveDocument,remote:next=>receiveDocument(next,true),insert:addComponent,
+    locate:(page,id)=>id?locateFlowBlock(page,id):changePage(page),
+  });
+  const tools = initializeTools({ find, surface, viewport, board, marker, add:addComponent,
+    state: () => ({ editing:isEditing, project, zoom, frame:frames.get(selectedId) }),
+    filterLayers: () => syncSelection(true),
+    resetPan: () => {
+      panControl.setAttribute('aria-pressed', 'false');
+      syncPan();
+    },
+    saveGuides: guides => { remember(snapshot()); project.guides = guides; },
+    commands: {
+      '选择工具  V': () => tools.choose('select'), '绘制矩形  R': () => tools.choose('rectangle'),
+      '绘制圆形  O': () => tools.choose('ellipse'), '插入文本  T': () => tools.choose('textbox'),
+      '创建容器  Shift + F': () => tools.choose('container'), '自动布局  Shift + A': () => groupSelection(true),
+      '复制样式  Ctrl + Alt + C': copyStyle, '粘贴样式  Ctrl + Alt + V': pasteStyle,
+      '切换标尺': () => find('#prototype-rulers').click(),
+      '适应窗口': () => { showZoom('fit'); applyZoom(); queueSave(); }, '切换全屏  F': toggleFullscreen,
+      '撤销  Ctrl + Z': commands.undo, '重做  Ctrl + Y': commands.redo,
+    }
+  });
   restoreView();
 }

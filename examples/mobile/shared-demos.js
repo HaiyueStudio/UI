@@ -1,5 +1,4 @@
 import { demo, disabled, text, toggle, property, cssNumber, modal, trigger, number, choice, sizes, optionData, cssColor } from './settings.js';
-import { HY_ICON_NAMES } from '../../dist/icon.js';
 import { nightMessages } from '../barrage-demo.js';
 
 function setupIcon(icon, index) {
@@ -68,6 +67,12 @@ function rangeConstraint(name, label, fallback) {
   };
 }
 
+export function iconDemo(names) {
+  const name = names.length ? choice('name', '图标名称', names) : text('name', '图标名称');
+  return demo('图标', [{ ...name, selection: true }, number('size', '尺寸（px）', 36), text('color', '颜色'), number('rotate', '旋转角度', 0)],
+    'name="gamepad" size="36"', '', names.map(name => [name, 'name="' + name + '" size="26"']), setupIcon);
+}
+
 export const basics = {
   'text-ellipsis': demo('文本省略', [
     { ...property('content', '文本内容', ''), multiline: true },
@@ -82,7 +87,7 @@ export const basics = {
   ], target => target.addEventListener('expand-change', () => target.dispatchEvent(new Event('demo-sync')))),
   barrage: demo('弹幕', [
     property('fontSize', '字号（px）', 18), text('color', '默认颜色'),
-    { label: '“前方高能！”颜色', fallback: '', validate: true,
+    { key: 'highlight', label: '“前方高能！”颜色', fallback: '', validate: true,
       read: target => target.items[1].color,
       write(target, value) {
         if (!CSS.supports('color', value)) return '请输入有效颜色';
@@ -162,8 +167,7 @@ export const basics = {
     'layout="vertical"', formItem, [['水平标签', 'layout="horizontal" label-width="80px"']]),
   'form-item': demo('表单项', [label(), text('help', '帮助文字'), text('error', '错误信息'), toggle('required', '必填')],
     'label="项目名称" help="便于团队搜索"', mainInput, [['校验错误', 'label="名称" required error="名称已存在"']]),
-  icon: demo('图标', [{ ...choice('name', '图标名称', HY_ICON_NAMES), selection: true }, number('size', '尺寸（px）', 36), text('color', '颜色'), number('rotate', '旋转角度', 0)],
-    'name="gamepad" size="36"', '', HY_ICON_NAMES.map(name => [name, 'name="' + name + '" size="26"']), setupIcon),
+  icon: iconDemo([]),
   image: demo('图片', [choice('fit', '填充方式', ['contain', 'cover', 'fill', 'none', 'scale-down']), number('width', '宽度（px）', 180),
     number('height', '高度（px）', 108), property('preview', '允许预览', true), text('alt', '替代文字'), choice('loading', '加载方式', ['eager', 'lazy']),
     property('checkerboard', '预览时显示透明区域棋盘格', false)], sampleImage + ' fit="contain"', '',
@@ -282,10 +286,10 @@ const syncDateFields = target => target.dispatchEvent(new Event('demo-sync'));
 const dateFields = [
   { ...choice('picker', '日期类型', ['date', 'datetime', 'month', 'year', 'week', 'quarter']),
     write(target, value) { target.picker = value; syncDateFields(target); } },
-  { label: '选择模式', fallback: '单选', choices: ['单选', '范围', '多选'],
+  { key: 'mode', label: '选择模式', fallback: '单选', choices: ['单选', '范围', '多选'],
     read: target => target.range ? '范围' : target.multiple ? '多选' : '单选',
     write(target, value) { target.range = value === '范围'; target.multiple = value === '多选'; syncDateFields(target); } },
-  { label: '选中值（多项用逗号分隔）', fallback: '', validate: true, selection: true,
+  { key: 'values', label: '选中值（多项用逗号分隔）', fallback: '', validate: true, selection: true,
     read: target => target.range ? target.values?.join(', ') ?? '' : target.multiple ? target.multipleValues.join(', ') : target.value,
     write(target, value) {
       const items = value.split(/[,，]/u).map(item => item.trim()).filter(Boolean);
@@ -366,7 +370,7 @@ export const controls = {
   'config-provider': demo('全局配置', [choice('locale', '语言', ['zh-CN', 'en-US']), choice('size', '尺寸', ['small', 'medium', 'large'])],
     'locale="zh-CN" size="large"', '<hy-time-select></hy-time-select>', [['英语', 'locale="en-US" size="small"']]),
   'context-menu': demo('上下文菜单', [{
-    label: '首项文字', fallback: '', read: menu => menu.items[0].label,
+    key: 'firstLabel', label: '首项文字', fallback: '', read: menu => menu.items[0].label,
     write: (menu, value) => { menu.items = [{ ...menu.items[0], label: value }, ...menu.items.slice(1)]; },
   }], '', '', [['带禁用项', '']], (target, index) => {
     target.items = options.map((item, i) => ({ ...item, disabled: Boolean(index && i === 1) }));

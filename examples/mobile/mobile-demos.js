@@ -65,13 +65,13 @@ function setTabCount(bar, count) {
 }
 
 const tabCount = {
-  label: '导航项数量', fallback: '3', choices: ['2', '3', '4', '5'],
+  key: 'tabCount', label: '导航项数量', fallback: '3', choices: ['2', '3', '4', '5'],
   read: bar => bar.items.length,
   write(bar, value) { setTabCount(bar, Number(value)); renderTabIcons(bar); bar.dispatchEvent(new Event('demo-sync')); },
 };
 
 const indexGroups = {
-  label: '索引分组（JSON）', fallback: '', validate: true, multiline: true,
+  key: 'groups', label: '索引分组（JSON）', fallback: '', validate: true, multiline: true,
   read: bar => JSON.stringify(Object.fromEntries([...bar.children].map(group => [
     group.dataset.index, [...group.querySelectorAll('hy-cell')].map(cell => cell.label),
   ])), null, 2),
@@ -100,7 +100,7 @@ const indexGroups = {
 };
 
 const actionLabel = (selector, label) => ({
-  label, fallback: '', validate: true,
+  key: selector, label, fallback: '', validate: true,
   read: row => row.querySelector(selector).textContent,
   write(row, value) {
     if (!value.trim()) return '按钮文字不能为空';
@@ -117,7 +117,7 @@ const cityColumns = [[
   { label: '广东', value: '广东', children: items(['广州', '深圳', '珠海']) },
 ]];
 const wheelMode = {
-  label: '数据模式', fallback: '单列', choices: ['单列', '多列', '级联'],
+  key: 'mode', label: '数据模式', fallback: '单列', choices: ['单列', '多列', '级联'],
   read(picker) {
     const count = picker.columns.length;
     return !count ? '单列' : count > 1 ? '多列' : '级联';
@@ -145,7 +145,7 @@ function setupWheel(picker, index) {
 }
 
 const wheelSelection = {
-  label: '选中值（逗号分隔或 JSON 数组）', fallback: '', validate: true, selection: true,
+  key: 'values', label: '选中值（逗号分隔或 JSON 数组）', fallback: '', validate: true, selection: true,
   snapshot: picker => picker.values,
   // Older links stored comma-separated strings. A leading '[' in a legacy ID
   // is literal, even if the ID also happens to be a valid JSON array.
@@ -171,7 +171,7 @@ const placement = () => [toggle('fixed', '固定到屏幕'), toggle('placeholder
 
 function asyncGuard(name, label) {
   return {
-    label, choices: ['直接通过', '延迟通过', '拦截'], fallback: '直接通过',
+    key: name, label, choices: ['直接通过', '延迟通过', '拦截'], fallback: '直接通过',
     read: target => target.dataset[name] ?? '直接通过',
     write(target, value) {
       target.dataset[name] = value;
@@ -194,7 +194,7 @@ function renderActionIcons(sheet) {
 }
 
 const wheelTemplate = {
-  label: '选项显示序号', fallback: false, read: picker => Boolean(picker.optionRenderer),
+  key: 'showIndex', label: '选项显示序号', fallback: false, read: picker => Boolean(picker.optionRenderer),
   write(picker, enabled) {
     picker.optionRenderer = enabled ? (option, i) => {
       const face = picker.ownerDocument.createElement('span');
@@ -260,7 +260,7 @@ export const mobileDemos = {
     group => feedback(group, 'cell-activate', event => '已选择 ' + event.target.label)),
   'notice-bar': demo('通知栏', [text('message', '通知正文'), property('scrollable', '循环滚动', false),
     property('scrollSpeed', '滚动速度（px/s）', 50), property('paused', '暂停滚动', false),
-    { label: '多条通知（每行一条，优先于正文）', multiline: true, fallback: '',
+    { key: 'messages', label: '多条通知（每行一条，优先于正文）', multiline: true, fallback: '',
       read: bar => bar.messages.join('\n'), write(bar, value) { bar.messages = value.split('\n'); } },
     property('interval', '多条轮播间隔（ms）', 3000), choice('transition', '多条过渡效果', ['slide', 'fade', 'none']),
     property('scrollDelay', '启动延迟（ms）', 0), property('pauseOnHover', '悬停暂停', false),
@@ -331,12 +331,12 @@ export const mobileDemos = {
       });
     }),
   'number-keyboard': demo('数字键盘', [toggle('decimal', '显示小数点'), disabled(), text('confirm-label', '确认按钮文字'),
-    { label: '弹出键盘', fallback: false, read: pad => pad.popup, write(pad, enabled) {
+    { key: 'popup', label: '弹出键盘', fallback: false, read: pad => pad.popup, write(pad, enabled) {
       pad.popup = enabled;
       pad.dispatchEvent(new Event('demo-popup'));
     } }, property('open', '打开弹层', false), property('closeOnOutside', '点击外部关闭', true),
     property('closeOnConfirm', '确认后关闭', true),
-    { label: '输入值', fallback: '', read: pad => pad.value, write(pad, value) {
+    { key: 'value', label: '输入值', fallback: '', read: pad => pad.value, write(pad, value) {
       pad.value = value;
       pad.dispatchEvent(new Event('demo-sync'));
     } }, property('maxLength', '最大长度（0 不限）', 0), text('heading', '标题'), property('random', '随机数字顺序', false), choice('extra-key', '额外按键（优先于小数点）', ['', '00', 'X']),
@@ -363,7 +363,7 @@ export const mobileDemos = {
     }),
   'index-bar': demo('字母索引', [text('aria-label', '索引标签'), cssNumber('--hy-index-bar-height', '列表高度（px）', 300),
     choice('rail-position', '索引位置', ['end', 'start']), toggle('sticky', '固定当前分组'), toggle('hide-indicator', '隐藏拖动提示'), disabled(),
-    property('stickyOffsetTop', '吸顶偏移（px）', 0), { label: '提示挂载到页面', fallback: false,
+    property('stickyOffsetTop', '吸顶偏移（px）', 0), { key: 'portal', label: '提示挂载到页面', fallback: false,
       read: bar => Boolean(bar.indicatorContainer), write(bar, enabled) { bar.indicatorContainer = enabled ? bar.ownerDocument.body : null; } },
     cssColor('--hy-index-bar-highlight-color', '高亮背景颜色'),
     cssNumber('--hy-index-bar-rail-width', '索引栏宽度（px）', 44), indexGroups], 'id="directory" aria-label="联系人索引"',

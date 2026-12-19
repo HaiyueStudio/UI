@@ -1,6 +1,6 @@
 function attribute(name, label, fallback, choices) {
   return {
-    label, fallback, choices,
+    key: name, label, fallback, choices,
     read: target => typeof fallback === 'boolean' ? target.hasAttribute(name) : target.getAttribute(name) ?? fallback,
     write: (target, value) => {
       if (typeof value === 'boolean') target.toggleAttribute(name, value);
@@ -12,7 +12,7 @@ function attribute(name, label, fallback, choices) {
 
 function property(name, label, fallback, choices) {
   return {
-    label, fallback, choices,
+    key: name, label, fallback, choices,
     read: target => target[name] ?? fallback,
     write: (target, value) => { target[name] = value; },
   };
@@ -20,7 +20,7 @@ function property(name, label, fallback, choices) {
 
 function cssNumber(name, label, fallback, unit = 'px', minimum = 1) {
   return {
-    label, fallback,
+    key: name, label, fallback,
     read: target => {
       const value = parseFloat(target.ownerDocument.defaultView.getComputedStyle(target).getPropertyValue(name));
       return Number.isFinite(value) ? value : fallback;
@@ -31,7 +31,7 @@ function cssNumber(name, label, fallback, unit = 'px', minimum = 1) {
 
 function snapPoints() {
   return {
-    validate: true, label: '吸附高度（px，逗号分隔）', fallback: '',
+    validate: true, key: 'snapPoints', label: '吸附高度（px，逗号分隔）', fallback: '',
     read: target => target.snapPoints.join(', '),
     write: (target, value) => {
       const heights = value.trim().split(/[,，\s]+/u).map(Number);
@@ -111,7 +111,7 @@ export const choice = (name, label, choices) => attribute(name, label, choices[0
 
 export function cssColor(name, label) {
   return {
-    label, fallback: '', validate: true,
+    key: name, label, fallback: '', validate: true,
     read: target => target.style.getPropertyValue(name),
     write(target, value) {
       if (value && !CSS.supports('color', value)) return '请输入有效颜色，例如 #5478ee';
@@ -134,15 +134,21 @@ export function optionData(name, label, afterWrite) {
     }
     return true;
   }
+  function parseOptions(value) {
+    let data;
+    try { data = JSON.parse(value); }
+    catch { return { error: '请输入有效的 JSON 数组' }; }
+    if (name === 'columns' ? !Array.isArray(data) || !data.every(column => valid(column)) : !valid(data)) {
+      return { error: '每项需包含文字 label 和唯一的字符串 value，多列请用二维数组' };
+    }
+    return { data };
+  }
   return {
-    label, fallback: '', validate: true, multiline: true,
+    key: name, label, fallback: '', validate: true, multiline: true, parseOptions,
     read: target => JSON.stringify(target[name], null, 2),
     write(target, value) {
-      let data;
-      try { data = JSON.parse(value); } catch { return '请输入有效的 JSON 数组'; }
-      if (name === 'columns' ? !Array.isArray(data) || !data.every(column => valid(column)) : !valid(data)) {
-        return '每项需包含文字 label 和唯一的字符串 value，多列请用二维数组';
-      }
+      const { data, error } = parseOptions(value);
+      if (error) return error;
       target[name] = data;
       afterWrite?.(target);
       target.dispatchEvent(new Event('demo-sync'));

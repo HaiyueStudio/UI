@@ -1,3 +1,4 @@
+import {handleRoom} from './prototype-rooms.mjs';
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -27,6 +28,7 @@ const mimeTypes = new Map([
 const server = createServer((request, response) => {
   const authority = request.headers.host ?? `${host}:${port}`;
   const requestUrl = new URL(request.url ?? '/', `http://${authority}`);
+  if(requestUrl.pathname==='/__prototype-room')return handleRoom(request,response);
   if (requestUrl.pathname === '/') {
     response.writeHead(302, { Location: '/examples/' });
     response.end();

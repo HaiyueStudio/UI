@@ -2,6 +2,121 @@
 
 本文件记录 `D:\HaiyueStudio\UI` 独立仓库历次技术债审查，最新轮次在前。
 
+## 第十六轮复审 · 原型编辑器交付与协作 · 2026-12-19
+
+### 审查结论
+
+- 选择部分画板交付时，原实现会带上整个项目的数据。已收窄到这些画板、实例和动作需要的变量和数据源。默认保留已引用数据源的全部映射记录，公开演示可在导出设置中清空项目数据。
+- 修复替换插槽再解除关联、母版批量展开超限两条会让草稿无法重载的路径。
+- 修复离线按需打包遗漏动态子组件、静态快照使用编辑态结构，以及导入组件库意外恢复失效引用。
+- 协作服务校验写入的项目，客户端在编辑提交后同步。保留整份文档冲突决策。依赖审计本次报告 0 项已知漏洞。
+
+### 架构与取证
+
+`59e27a3` 与当前工作区为审查基线。UI 包显式注册 Web Components，独立子路径、无 DOM 的核心和 Web 适配层各自构建。编辑器属于示例层，修改无需新增公开 API。项目由画板、扁平图层、母版、数据和版本组成，`examples/prototype-project.js:21` 的文档投影供快照与协作复用。编辑器负责提交变更，预览、图片快照、离线包共享 `examples/prototype-page.js:584` 的渲染器。
+
+按需导出分两次确定范围，先在 `examples/prototype-delivery.js:49` 选择画板、依赖和数据，再由 `examples/prototype-bundle.js:28` 与 `scripts/build-prototype-modules.mjs:7` 合并注册入口及其共享依赖。静态站点可以运行编辑器和交付功能，房间服务只由示例服务器提供。上轮 R15-01 至 R15-06 保持 RESOLVED，历史行号保留原审查时的定位。
+
+### 发现与修复
+
+| ID | 类别 | 文件与行号 | 严重度 | 工作量 | 触发条件与影响 | 处理 |
+| --- | --- | --- | --- | --- | --- | --- |
+| R16-01 NEW · RESOLVED | 数据边界 | `examples/prototype-delivery.js:19`、`examples/prototype-delivery.js:71` | High | M | 只导出公开页时，未选页的人员记录仍写进 HTML、分离 ZIP 和源码 ZIP。 | 递归收集实际实例覆盖、绑定与动作，补齐 Mock 参数依赖。三种交付都测试私有标记不出现。 |
+| R16-02 NEW · RESOLVED | 持久化 | `examples/prototype-presentation.js:207`、`examples/prototype-editor.js:1412` | High | M | 带参数的图标被母版替代后仍携带旧 widget 属性。解除关联把这些属性写入实例，重新解析报错。 | 只保留通用位置和外观字段，解除关联前验证候选文档。 |
+| R16-03 NEW · RESOLVED | 结构一致性 | `examples/prototype-editor.js:1025`、`examples/prototype-editor.js:1504`、`examples/prototype-editor.js:1563`、`examples/prototype-editor.js:1742`、`examples/prototype-editor.js:1832` | High | M | 母版有 41 个节点、另一页引用 239 次，增加普通子节点会使展开量从 9799 升至 10038，越过导入上限。 | 插入、移动、编组先检查候选结构。拒绝操作时保留原始内容、尺寸和历史。 |
+| R16-04 NEW · RESOLVED | 打包 | `examples/prototype-bundle.js:4`、`examples/prototype-bundle.js:36`、`examples/mobile/shared-demos.js:543` | High | S | 单独导出拖拽源、放置区、标签栏或动作面板时，初始化回调创建的配套元素未注册。全组件同页测试恰好补齐了依赖。 | 显式声明动态依赖，逐个用独立文档验证注册，并断言未引入表格。 |
+| R16-05 NEW · RESOLVED | 协作契约 | `scripts/prototype-rooms.mjs:54`、`scripts/prototype-rooms.mjs:72` | High | S | 房间只比较版本号，错误文档可替换最后一份可读内容，其他成员随后无法正常载入。 | 用项目解析器验证即将写入的文档和模板，拒绝异常更新并保留旧版本。 |
+| R16-06 NEW · RESOLVED | 引用完整性 | `examples/prototype-project.js:72`、`examples/prototype-project.js:85`、`examples/prototype-library.js:48` | Medium | S | 导入母版时忽略动作和插槽中暂时失效的目标，重用 ID 使旧跳转指向新画板。 | 统一预留页面和母版引用，导入在副本中重映射，避免修改调用方传入的数据。 |
+| R16-07 NEW · RESOLVED | 图片交付 | `examples/prototype-pictures.js:144`、`examples/prototype-page.js:255`、`examples/prototype-page.js:667` | Medium | S | 静态图片显示编辑态热点标题、所有折叠项，且缺少预览浮窗。 | 独立快照模式保留预览结构，停用事件、过渡和轮播自动播放。 |
+| R16-08 NEW · RESOLVED | 参数契约 | `examples/mobile/settings.js:137`、`examples/prototype-widgets.js:102`、`examples/prototype-properties.js:101` | Medium | S | 导入和实例覆盖只检查字符串长度，无效选项 JSON 保存后预览回落到预设值。 | 复用字段解析规则，覆盖错误 JSON、重复值和二维选择器。 |
+| R16-09 NEW · RESOLVED | 协作时序与成本 | `examples/prototype-collaboration.js:70`、`examples/prototype-editor.js:418`、`examples/prototype-editor.js:2382` | Medium | M | 每次轮询都序列化项目，拖动过程中还可能发出未提交的位置。 | 按本地编辑序号复用上次同步结果，指针变换和键盘微调结束后再发送，保留请求期间的本地修改检测。 |
+
+### 优先修复的五项
+
+1. R16-01 在生成交付文档前缩小数据范围，所有代码格式消费同一结果。
+2. R16-02 在类型切换时建立新的实例数据，再验证解除关联结果。
+3. R16-03 把展开上限检查前移到修改历史和图层之前。
+4. R16-04 用单一预设的离线测试隔离注册依赖。
+5. R16-05 在更新房间版本号之前读取并验证候选内容。
+
+### 低成本修复
+
+- [x] R16-04、R16-05 补动态依赖和协作入口校验。
+- [x] R16-06、R16-07、R16-08 统一标识分配、快照语义和选项校验。
+
+### 复核后保留的实现
+
+- `examples/prototype-zip.js:16` 按未压缩 ZIP 写文件，配合 `examples/prototype-bundle.js:48` 的本地运行库，用户可以解压后直接打开页面，无需加载外部模块。
+- `scripts/prototype-rooms.mjs:72` 的整份文档版本比较符合临时房间语义。仅凭时间顺序自动合并相同图层的删除和修改可能丢失编辑，保留显式决策。
+
+### 修复复核
+
+- R17-01 · 已修复。原始 Mock 响应可能带有未映射的附加字段。交付文档现在只包含映射后的记录和运行时筛选参数。HTML、分离文件 ZIP、项目源码 ZIP 都验证了未映射字段不会随包交付。断网打开含动态筛选的 HTML，页面只显示匹配的记录。
+- 「导出设置」增加记录数量和「仅保留项目数据结构」。勾选后从当前交付中清空所有数据源记录、Mock 参数和变量初值，保留列定义与变量名。快捷导出仍带数据，画板文字、静态组件内容、列选项及素材需要另外检查。
+- R17-02 · 已修复。关闭工作室、按 Esc 或切换面板时取消尚未完成的创建和加入请求，并忽略迟到的响应。连接过程中禁用重复提交，退出房间时中止同步请求。已有协作会话可在面板关闭后继续同步。
+- WebKit 双端协作用例在创建上下文时设置视口，并行初始化两个独立页面。维持原有 90 秒超时，两次运行分别用时 30.1 秒和 31.3 秒。
+
+### 验证与边界
+
+读取项目说明、架构决策、上轮审查和工作区差异，检查最近 200 条提交及近六个月变更统计，对比文件长度与提交频率前 20 项。人工复核集中在本轮编辑器和移动端预设变更。未新增运行依赖。仓库没有独立覆盖率脚本，本地未发现 knip、madge 或 depcheck。性能结论基于调用路径，未测量耗时改善。
+
+- `npm run typecheck`、`npm run build`、`npm test` 均通过，163 项测试通过。`npm audit --json` 返回 0 项已知漏洞。`git diff --check` 通过。
+- Chromium 编辑器 51 项全部通过。WebKit 双端协作、导出设置和取消加入 3 项各运行两轮，6 次均通过。未运行全部组件的浏览器矩阵。
+- 复核用例见 `test/prototype-editor-model.test.mjs:322`、`test/browser/prototype-editor.spec.mjs:2106` 和 `test/browser/prototype-editor.spec.mjs:2137`。
+
+## 第十五轮复审 · 原型编辑器 P0–P2 · 2026-12-17
+
+### 审查结论
+
+- 修复不同项目在多个标签页保存时的覆盖、并行表单的旧值回写，以及尺寸或编号达到上限后生成无法重载的项目。
+- 修复复用实例的示例素材遗漏、切换断点时弹层被关闭。预检复用一次板块遍历，流程可达性检查按来源访问出边。
+- 以 `59e27a3` 和当前未提交的 P0–P2 为审查基线。范围覆盖原型编辑器、预览与离线运行、项目文件、示例打包和对应测试。
+
+### 架构与取证
+
+编辑器维护项目、页面和扁平板块记录。撤销记录跟随项目，正式项目文件的解析器也用于浏览器草稿和命名版本。板块按 ID 表达父容器、复用来源和交互目标。不同标签页可以有各自的当前项目和画布视图。见 `examples/prototype-editor.js:114`、`examples/prototype-editor.js:364`、`examples/prototype-project.js:139` 和 `examples/prototype-drafts.js:7`。
+
+实时预览和导出 HTML 使用同一页面渲染器。表单把更改提交给预览会话，弹层和页面跳转消费同一次提交。交付预检用断点和实例成员判断实际可见的素材及目标。审查结合 README、架构决策、最近 200 条提交和近六个月变动、大文件排序、源码追踪及定向回归。见 `examples/prototype-page.js:545`、`examples/prototype-data-blocks.js:153` 和 `examples/prototype-delivery.js:37`。
+
+### 发现与修复
+
+| ID | 类别 | 文件 | 严重度 | 工作量 | 触发条件与影响 | 处理 |
+| --- | --- | --- | --- | --- | --- | --- |
+| R15-01 NEW · RESOLVED | 浏览器持久化 | `examples/prototype-drafts.js:7`、`examples/prototype-drafts.js:42`、`examples/prototype-editor.js:310` | High | M | 两个标签页各自编辑不同项目时，旧实现保存启动时读到的整份项目清单，晚保存的标签页可以删掉另一个标签页新建的项目。 | 每个项目按 ID 独立持久化。每个标签页保留自己的视图，项目写入成功后逐个回收旧格式记录，滚动画布只保存视图。 |
+| R15-02 NEW · RESOLVED | 数据绑定与一致性 | `examples/prototype-data-blocks.js:166`、`examples/prototype-data-blocks.js:210` | Medium | M | 两个表单显示同一记录时，第二个表单提交后，第一个表单仍复用原记录值。提交全部字段会覆盖第二个表单刚保存的字段。 | 同一记录的新版数据刷新未改字段，保留本控件中的草稿。提交只更新实际编辑字段。 |
+| R15-03 NEW · RESOLVED | 项目文件契约 | `examples/prototype-project.js:45`、`examples/prototype-editor.js:433`、`examples/prototype-editor.js:1333`、`examples/prototype-editor.js:1385` | Medium | M | 在接近画布最大高度处继续添加板块会写出超界位置。达到编号上限后，按第一个空位连续分配可能撞上已占用编号。两种情况均可使保存后的项目无法重新加载。 | 生成几何时使用项目格式已有的范围。批量复制逐个避让有效及保留编号。 |
+| R15-04 NEW · RESOLVED | 素材和依赖解析 | `examples/prototype-presentation.js:122`、`examples/prototype-delivery.js:37` | Medium | M | 母版轮播位于隐藏容器时，独立实例依旧可见。旧预检只按原父容器检测素材，会漏掉交付时需要的内置图片。 | 按实例实际渲染结构和断点展开素材，采用同一次遍历计算交付提示。 |
+| R15-05 NEW · RESOLVED | 响应式状态 | `examples/prototype-page.js:548`、`examples/prototype-page.js:628`、`examples/prototype-export.js:89` | Medium | S | 离线预览跨过设备断点时重建页面，已打开的弹层随旧画布销毁。用户需要再次进入弹层才能继续填写。 | 同一页面换断点时恢复活动弹层与原触发位置，并复用已有表单草稿。 |
+| R15-06 NEW · RESOLVED | 遍历和预检成本 | `examples/prototype-presentation.js:107`、`examples/prototype-flow.js:45` | Low | S | 旧流程图对每个板块和断点线性查找父级，可达性计算对每个访问节点扫描全部交互。导出预检又单独扫描素材。 | 按 ID 缓存断点可见性，按来源索引出边，预检共享展开结果。性能判断来自遍历结构。 |
+
+### 优先修复的五项
+
+1. R15-01 为不同项目分别保存内容，旧草稿迁移期间保留未编辑项目。
+2. R15-02 让数据提交发送编辑字段，并同步其他表单的未编辑字段。
+3. R15-03 让批量分配和画布坐标遵守项目导入的上限。
+4. R15-04 用实例实际可见结构扫描素材，覆盖隐藏母版来源。
+5. R15-05 重建断点界面时恢复活动弹层，继续原来的表单操作。
+
+### 低成本修复
+
+- [x] 重建同一响应式页面时恢复弹层，见 R15-05。
+- [x] 滚动时只保存视图，减少重复序列化项目和版本，见 R15-01。
+
+### 复核后保留的实现
+
+- 保留编辑器、在线预览、单文件 HTML 和 ZIP 共用板块渲染器的设计。原型的交互和断点行为在几种交付模式中保持一致。见 `examples/prototype-page.js:545` 和 `examples/prototype-export.js:75`。
+- 分离交付继续使用未压缩 ZIP 和 HTML 内嵌的项目 JSON。解压后可用 `file://` 直接打开，图片、脚本和样式可分别修改，也无需开本地服务。见 `examples/prototype-delivery.js:98` 和 `examples/prototype-zip.js:16`。
+
+### 待维护者确认
+
+- 浏览器草稿按项目隔离。同一项目在多个标签页同时编辑时仍采用后保存的版本。跨标签页合并同一项目内容属于后续产品契约。
+
+### 验证与边界
+
+- npm 在线审计报告 0 项已报告漏洞。使用仓库的 Node、Playwright、构建和类型检查。环境没有安装 ast-grep、knip、madge 或 depcheck。
+- 回归覆盖独立标签页持久化、旧草稿迁移、编号及几何上限、并行表单、隐藏母版的素材预检、离线弹层换断点。
+- Chromium 原型编辑器回归 31 项全部通过，WebKit 定向回归 4 项全部通过。Node 测试 149 项、构建、类型检查和 12 个 GitHub Pages 示例页面通过。
+
 ## 第十四轮复审 · 移动端状态与渲染 · 2026-12-15
 
 ### 审查结论
