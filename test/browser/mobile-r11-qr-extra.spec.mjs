@@ -119,6 +119,8 @@ test('a long QR remains scannable in both narrow orientations and restores witho
   const qr = page.locator('#device-qr hy-qr-code');
   for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
     await page.setViewportSize(viewport);
+    const trigger = page.locator('#device-qr button[slot="trigger"]');
+    await expect(trigger).toBeInViewport({ ratio: 1 });
     const url = await shareURL(page);
     expect(url.href.length).toBeGreaterThan(500);
     expect(url.hash).toMatch(/^#v1\./);
@@ -126,6 +128,8 @@ test('a long QR remains scannable in both narrow orientations and restores witho
     const panel = page.locator('#device-qr [part="panel"]');
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     expect(await decode(page, qr)).toBe(url.href);
+    await page.keyboard.press('Escape');
+    await expect(qr).toBeHidden();
   }
   await page.goto(await qr.getAttribute('value'));
   await expect(page.locator('hy-button').first()).toHaveAttribute('label', label);

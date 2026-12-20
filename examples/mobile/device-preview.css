@@ -59,6 +59,17 @@ main:has(> #mobile:not([hidden])) {
   grid-template-columns: minmax(0, 1fr) clamp(242px, 30%, 340px);
   gap: 16px;
 }
+/* Keep the QR trigger and settings reachable even when landscape height is
+   smaller than the gallery header. The content pane can scroll as needed. */
+@media (max-width: 660px) and (max-height: 480px) {
+  .compact-gallery-slot { padding-block: var(--hy-space-2, 4px); gap: var(--hy-space-2, 4px); }
+  .mobile-device-section.component-section { padding-block: var(--hy-space-2, 4px); }
+  .device-workspace { min-block-size: 160px; }
+}
+@media (min-width: 500px) and (max-width: 660px) and (max-height: 480px) {
+  .compact-gallery-slot .gallery-choices { inline-size: 100%; grid-template-columns: 1fr 1fr; align-items: center; }
+}
+
 .mobile-settings {
   min-inline-size: 0;
   min-block-size: 0;
