@@ -9,7 +9,7 @@ function fragment(key, edits, overrides = {}, compressed = false) {
 
 async function shareURL(page) {
   const share = page.locator('#device-qr');
-  await share.getByRole('button').focus();
+  await share.getByRole('button').click();
   const qr = share.locator('hy-qr-code');
   await expect(qr).toBeVisible();
   return new URL(await qr.getAttribute('value'));

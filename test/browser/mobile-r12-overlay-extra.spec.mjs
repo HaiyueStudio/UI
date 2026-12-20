@@ -49,7 +49,9 @@ test('R12-04 an overflowing drag header allows scrolling to the confirmation but
   if (browserName === 'chromium') {
     await dialog.evaluate(node => { window.scrolled = new Promise(resolve => node.addEventListener('scrollend', () => resolve(), { once: true })); });
     // Hold at the end of the drag so the next tap does not merely stop a fling.
-    await swipe(await touchSession(page), 100, 830, 630, 150);
+    // Header wrapping varies with installed fonts. Include room for the native touch threshold.
+    const distance = await dialog.evaluate(node => node.scrollHeight - node.clientHeight);
+    await swipe(await touchSession(page), 100, 830, 830 - distance - 48, 150);
     await page.evaluate(() => window.scrolled);
   } else {
     // WebKit cannot inject continuous touch. Verify the gesture is unclaimed before simulating native scroll.

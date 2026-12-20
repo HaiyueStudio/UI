@@ -136,8 +136,8 @@ test('gallery exposes adjustable Masonry in alphabetical category order and adds
   await expect(page.locator('#masonry-event')).toContainText('"itemCount":7');
   await page.locator('#masonry-remove').click();
   await expect(masonry.locator('article')).toHaveCount(6);
-  const ids = await page.locator('#component-nav a').evaluateAll(links => links.map(link => link.hash.slice(1)));
-  expect(ids.slice(ids.indexOf('expandable'), ids.indexOf('resizable') + 1)).toEqual(['expandable', 'header', 'masonry', 'resizable']);
-  expect(await page.locator('.component-section').evaluateAll(sections => sections.map(section => section.id))).toEqual(ids);
+  const ids = await page.locator('#pc-component-nav a').evaluateAll(links => links.map(link => link.hash.slice(1)));
+  expect(ids.slice(ids.indexOf('expandable'), ids.indexOf('resizable') + 1)).toEqual(['expandable', 'grid', 'header', 'layout', 'listy', 'masonry', 'resizable']);
+  expect(await page.locator('#pc-gallery .component-section').evaluateAll(sections => sections.map(section => section.id))).toEqual(ids);
   expect(errors).toEqual([]);
 });

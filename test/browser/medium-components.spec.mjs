@@ -198,5 +198,5 @@ test('gallery demonstrates medium priority controls with matching navigation ord
   await page.locator('#tree-select-live input').focus();await page.locator('#tree-select-live [data-value="ocean"]').click();await expect(page.locator('#tree-select-event')).toContainText('ocean');
   await page.locator('#image-break').click();await expect(page.locator('#image-live')).toHaveJSProperty('status','loaded');
   await page.locator('#image-preview-open').click();await expect(page.locator('#image-preview-live').getByRole('dialog')).toBeVisible();await page.keyboard.press('Escape');
-  const ids=await page.locator('#component-nav a').evaluateAll(links=>links.map(link=>link.hash.slice(1)));expect(await page.locator('.component-section').evaluateAll(sections=>sections.map(section=>section.id))).toEqual(ids);expect(errors).toEqual([]);
+  const ids=await page.locator('#pc-component-nav a').evaluateAll(links=>links.map(link=>link.hash.slice(1)));expect(await page.locator('#pc-gallery .component-section').evaluateAll(sections=>sections.map(section=>section.id))).toEqual(ids);expect(errors).toEqual([]);
 });

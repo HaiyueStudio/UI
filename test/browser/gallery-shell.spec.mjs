@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 
-test.beforeEach(async ({ page }) => { await page.goto('/examples/'); });
+test.beforeEach(async ({ page }) => { await page.goto('/examples/', { waitUntil: 'domcontentloaded' }); });
 
-test('the editor link sits beside the catalog tabs and opens a standalone page in either view', async ({ page }) => {
+test('desktop editor link opens a standalone page and returns to the gallery', async ({ page }) => {
   const tablist = page.getByRole('tablist', { name: '示例分类' });
   const editorLink = page.getByRole('link', { name: '原型编辑器', exact: true });
   await expect(page.locator('#prototype-editor')).toHaveCount(0);
@@ -17,18 +17,25 @@ test('the editor link sits beside the catalog tabs and opens a standalone page i
   await expect(page.locator('#gallery-shell')).toHaveCount(0);
   await page.getByRole('link', { name: '返回组件示例' }).click();
   await expect(page).toHaveURL(/\/examples\/$/u);
+});
 
-  await page.setViewportSize({ width: 320, height: 700 });
-  await tablist.getByRole('tab', { name: '移动端' }).click();
-  await expect(page.locator('#compact-gallery-slot').getByRole('link', { name: '原型编辑器' })).toBeVisible();
-  const bounds = await editorLink.boundingBox();
-  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
-  await editorLink.click();
-  await expect(page).toHaveURL(/\/examples\/prototype-editor\/$/u);
-  await expect(page.locator('#prototype-viewport')).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(/\/examples\/#mobile$/u);
-  await expect(tablist.getByRole('tab', { name: '移动端' })).toHaveAttribute('aria-selected', 'true');
+test.describe('compact gallery', () => {
+  test.use({ viewport: { width: 320, height: 700 } });
+
+  test('mobile editor link fits and back restores the mobile catalog', async ({ page }) => {
+    const tablist = page.getByRole('tablist', { name: '示例分类' });
+    const editorLink = page.getByRole('link', { name: '原型编辑器', exact: true });
+    await tablist.getByRole('tab', { name: '移动端' }).click();
+    await expect(page.locator('#compact-gallery-slot').getByRole('link', { name: '原型编辑器' })).toBeVisible();
+    const bounds = await editorLink.boundingBox();
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+    await editorLink.click();
+    await expect(page).toHaveURL(/\/examples\/prototype-editor\/$/u);
+    await expect(page.locator('#prototype-viewport')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/examples\/#mobile$/u);
+    await expect(tablist.getByRole('tab', { name: '移动端' })).toHaveAttribute('aria-selected', 'true');
+  });
 });
 
 test('the previous editor link forwards to the standalone editor with the saved skin', async ({ page }) => {
@@ -40,7 +47,8 @@ test('the previous editor link forwards to the standalone editor with the saved 
   await expect(page).toHaveURL(/\/examples\/prototype-editor\/$/u);
   await expect(page.locator('html')).toHaveAttribute('data-gallery-skin', 'custom');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(204, 221, 238)');
-  await expect(page.locator('.prototype-editor')).toHaveCSS('background-color', 'rgb(255, 253, 248)');
+  await expect(page.locator('.prototype-editor')).toHaveCSS('background-color', 'rgb(204, 221, 238)');
+  await expect(page.locator('.prototype-toolbar')).toHaveCSS('background-color', 'rgb(255, 253, 248)');
   await expect(page.locator('.prototype-edit-frame')).toHaveCount(5);
 });
 

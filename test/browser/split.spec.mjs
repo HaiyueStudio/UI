@@ -175,8 +175,13 @@ test('gallery demonstrates disabled state, bar presets and custom handles on des
     await page.setViewportSize({width,height:1000});await page.goto(`/examples/?split-width=${width}#split`);
     const split=page.locator('#split-live');const divider=split.locator('[part~="bar"]');
     await page.locator('#split-bar-style').selectOption('rounded');await expect(divider).toHaveCSS('border-top-left-radius','999px');
-    await page.locator('#split-bar-style').selectOption('grip');await page.locator('#split-bar').fill('12');await expect(split.locator('[slot="handle"]')).toBeVisible();
-    await expect(divider).toHaveCSS('border-left-width','1px');await page.locator('#split-direction').selectOption('vertical');await expect(split.locator('[slot="handle"]')).toHaveText('⋯');
+    await page.locator('#split-bar-style').selectOption('grip');await page.locator('#split-bar').fill('12');
+    const handle = split.locator('hy-icon[slot="handle"]');
+    await expect(handle).toBeVisible();
+    await expect(handle).toHaveAttribute('name', 'more-vertical');
+    await expect(divider).toHaveCSS('border-left-width','1px');await page.locator('#split-direction').selectOption('vertical');
+    await expect(handle).toHaveAttribute('name', 'more-horizontal');
+    await expect(handle.locator('svg')).toBeVisible();
     await page.locator('label:has(#split-disabled)').click();await expect(divider).toHaveAttribute('aria-disabled','true');
     await page.locator('#split-ratio').fill('0.45');await expect(split).toHaveJSProperty('ratio',.45);
     await page.locator('#split .split-controls').evaluate(element=>{element.scrollTop=0;if(element.assignedSlot?.parentElement)element.assignedSlot.parentElement.scrollTop=0;});
