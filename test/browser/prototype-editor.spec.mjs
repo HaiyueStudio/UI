@@ -1421,6 +1421,8 @@ test('prototype catalog renders every registered UI element and its inspector, i
   await editor.locator('#prototype-project-file').setInputFiles({
     name: 'catalog.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)),
   });
+  // The full catalog is imported asynchronously and builds every component in one pass.
+  await expect(editor.locator('#prototype-status')).toHaveText('已导入项目文件', { timeout: 45_000 });
   await expect(editor.locator('.prototype-edit-frame')).toHaveCount(blocks.length);
   const missing = (board, tags) => board.evaluate((root, tags) => tags.filter(tag => {
     const type = tag === 'hy-header' ? tag : tag.slice(3);
