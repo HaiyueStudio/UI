@@ -438,7 +438,9 @@ export class HYInput extends HTMLElement {
   };
 
   private _syncSearchCancel(): void {
-    this._searchCancelButton.textContent = this.getAttribute('search-cancel-label') ?? hyText(this, 'Cancel');
+    // Replacing even a hidden text node splits Chromium's native undo group while typing.
+    const label = this.getAttribute('search-cancel-label') ?? hyText(this, 'Cancel');
+    if (this._searchCancelButton.textContent !== label) this._searchCancelButton.textContent = label;
     this._searchCancelButton.hidden = this.type !== 'search' || !this.searchCancel || this.disabled || this._formControl.disabled
       || this.getAttribute('search-cancel') !== 'always' && !this._control.matches(':focus-within');
   }
