@@ -3,12 +3,22 @@ import { createWorkspace, draftKey, formatVersion, newWorkspaceId, parseWorkspac
 const prefix = draftKey + ':project:';
 const viewKey = draftKey + ':view';
 const persisted = new WeakMap();
+const legacyRecords = new WeakMap();
+function legacyProjects() {
+  const old = JSON.parse(localStorage.getItem(draftKey));
+  const records = Array.isArray(old) ? old : old?.projects;
+  return Array.isArray(records) ? records : [];
+}
 const encode = project => JSON.stringify({ ...project, version: formatVersion });
 
 export function readDrafts() {
   const legacy = readLegacyDraft();
   const projects = new Map(legacy.projects?.map(project => [project.id, project]));
   try {
+    if (projects.size) for (const record of legacyProjects()) {
+      const project = projects.get(record?.id ?? record?.kind);
+      if (project) legacyRecords.set(project, JSON.stringify(record));
+    }
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (!key?.startsWith(prefix)) continue;
@@ -49,9 +59,11 @@ export function createDraftWriter(projects) {
   const content = project => encode({ ...project, current: undefined });
   const committed = new Map();
   const previous = new Map();
+  const legacy = new Map();
   function track(project) {
     committed.set(project.id, content(project));
     previous.set(project.id, persisted.get(project) ?? null);
+    legacy.set(project.id, legacyRecords.get(project));
   }
   projects.forEach(track);
   const migrated = new Set();
@@ -63,10 +75,17 @@ export function createDraftWriter(projects) {
       const value = encode(project);
       const stored = localStorage.getItem(prefix + project.id);
       const expected = previous.get(project.id) ?? null;
-      // Another tab can persist the untouched built-in template while switching projects.
-      const pristine = !previous.has(project.id) && project.id === project.kind && stored !== null &&
-        stored === encode(createWorkspace(project.kind));
-      if (stored !== expected && stored !== value && !pristine) {
+      // A newly opened template can still be pristine after navigation or pointerup.
+      let pristine = false;
+      if (!previous.has(project.id) && project.id === project.kind && stored !== null) {
+        const initial = content(createWorkspace(project.kind));
+        if (fingerprint === initial) return;
+        try { pristine = content(JSON.parse(stored)) === initial; } catch { /* Keep unreadable drafts. */ }
+      }
+      const old = legacy.get(project.id);
+      const legacyConflict = stored === null && old !== undefined && JSON.stringify(
+        legacyProjects().find(record => (record?.id ?? record?.kind) === project.id)) !== old;
+      if (legacyConflict || (stored !== expected && stored !== value && !pristine)) {
         const copy = { ...project, id: newWorkspaceId(), name: workspaceName(project).slice(0, 74) + ' 冲突副本' };
         const serialized = encode(copy);
         localStorage.setItem(prefix + copy.id, serialized);
@@ -76,7 +95,8 @@ export function createDraftWriter(projects) {
       }
       try { localStorage.setItem(prefix + project.id, value); }
       catch (error) {
-        if (error?.name !== 'QuotaExceededError' || migrated.has(project.id) || !writeLegacyProject(project.id, value)) throw error;
+        if (error?.name !== 'QuotaExceededError' || migrated.has(project.id) || !writeLegacyProject(project.id, value, old)) throw error;
+        legacy.set(project.id, value);
         committed.set(project.id, fingerprint);
         return;
       }
@@ -96,11 +116,11 @@ export function createDraftWriter(projects) {
   };
 }
 
-function writeLegacyProject(id, value) {
+function writeLegacyProject(id, value, expected) {
   const old = JSON.parse(localStorage.getItem(draftKey));
   if (old?.version !== formatVersion || !Array.isArray(old.projects) || localStorage.getItem(prefix + id) !== null) return false;
   const index = old.projects.findIndex(project => (project?.id ?? project?.kind) === id);
-  if (index < 0) return false;
+  if (index < 0 || JSON.stringify(old.projects[index]) !== expected) return false;
   old.projects[index] = JSON.parse(value);
   localStorage.setItem(draftKey, JSON.stringify(old));
   return true;

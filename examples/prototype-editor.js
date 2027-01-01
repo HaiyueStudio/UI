@@ -2,7 +2,7 @@ import {initializeStudio} from './prototype-studio.js';
 import {pluginEditor,materialize} from './prototype-plugins.js';
 import { focusedRuntime } from './prototype-bundle.js';
 import { initializeAtlas, sheet, sheetTabs } from './prototype-atlas.js';
-import { bindTokens } from './prototype-tokens.js';
+import { bindTokens, withTokenBatch } from './prototype-tokens.js';
 import { initializeTools } from './prototype-tools.js';
 import { insertionAt, equalGap, resizeChild } from './prototype-geometry.js';
 import { minimum, textTypes } from './prototype-design.js';
@@ -366,7 +366,9 @@ export function initializePrototypeEditor(root) {
     const block = currentBlock();
     const pendingTitle = active === titleField && block && !titleField.disabled
       ? { title: titleField.value.trim() || prototypeComponents[block.type].title } : null;
-    const pendingText = active === textField && block && !textField.disabled ? { text: textField.value } : null;
+    const inline = block && frames.get(block.id)?.querySelector(':scope > .prototype-inline');
+    const pendingText = (inline || active === textField) && block && !textField.disabled
+      ? { text: (inline || textField).value } : null;
     const pendingPageTitle = active === pageTitle ? pageTitle.value.trim() : '';
     const draft = pendingTitle || pendingText || pendingPageTitle
       ? { ...workspace, pages: workspace.pages.map(item => item === project ? { ...project, title: pendingPageTitle || project.title,
@@ -415,10 +417,11 @@ export function initializePrototypeEditor(root) {
     clearTimeout(scrollSave);
     scrollSave = setTimeout(saveView, 150);
   }, { passive: true });
-  for (const field of [titleField, textField, pageTitle]) field.addEventListener('input', () => {
+  function scheduleTextSave() {
     clearTimeout(textSave);
     textSave = setTimeout(saveDraft, 150);
-  });
+  }
+  for (const field of [titleField, textField, pageTitle]) field.addEventListener('input', scheduleTextSave);
   window.addEventListener('pagehide', () => {
     finishNudge();
     const field = document.activeElement;
@@ -506,23 +509,32 @@ export function initializePrototypeEditor(root) {
     void getImages().catch(() => { /* getImages already reports the failure. */ });
   }
 
+  const geometryOf = item => ({ ...item, ...effectiveItem(item, device) });
+  function geometryChanged(block, original) {
+    const now = effectiveItem(block, device), old = effectiveItem(original, device);
+    return block.x !== original.x || block.y !== original.y || now.width !== old.width || now.height !== old.height;
+  }
+
   function resizeDescendants(parent, old) {
-    if (parent.width === old.width && parent.height === old.height) return;
+    const before = geometryOf(old), after = geometryOf(parent);
+    if (after.width === before.width && after.height === before.height) return;
     for (const child of childrenOf(parent === project ? undefined : parent.id)) {
       if (child.fill || inFlow(child)) continue;
       const original = { ...child };
-      writeGeometry(child, resizeChild(child, old, parent));
+      writeGeometry(child, resizeChild(geometryOf(child), before, after));
       fitFrame(frames.get(child.id), child);
       resizeDescendants(child, original);
     }
   }
 
   function writeGeometry(block, rect) {
+    const current = effectiveItem(block, device);
     for (const key of geometryKeys) {
       const dimension = key === 'width' || key === 'height';
       const breakpoint = block.breakpoints?.[device];
       const limit = key === 'width' && (breakpoint?.size?.width ?? block.size?.width) !== undefined ? 4096 : geometryLimit;
       const value = Math.min(limit, Math.max(dimension ? 1 : 0, Math.round(rect[key])));
+      if (dimension && value === current[key]) continue;
       if (dimension && breakpoint?.size?.[key] !== undefined) {
         block.breakpoints = { ...block.breakpoints, [device]: { ...breakpoint, size: { ...breakpoint.size, [key]: value } } };
       } else {
@@ -674,7 +686,7 @@ export function initializePrototypeEditor(root) {
   function selectMany(ids, region) {
     // A canvas pointerdown changes selection before the browser dispatches blur.
     const active = document.activeElement;
-    if (ids.at(-1) !== selectedId && (active === titleField || active === textField || active?.classList.contains('prototype-inline'))) active.blur();
+    if (ids.at(-1) !== selectedId && (active === titleField || active === textField || [...geometryFields.values()].includes(active) || active?.classList.contains('prototype-inline'))) active.blur();
     const primary = project.blocks.find(block => block.id === ids.at(-1));
     selectedIds = primary ? ids.filter(id => project.blocks.some(block => block.id === id &&
       block.parentId === primary.parentId && block.region === primary.region)) : [];
@@ -889,7 +901,7 @@ export function initializePrototypeEditor(root) {
   }
 
   function moveSiblings(origins, dx, dy, snap = false, draw = false) {
-    origins = origins.filter(item => !item.fill);
+    origins = origins.filter(item => !item.fill).map(geometryOf);
     if (!origins.length) return;
     const base = origins[0];
     const rect = snap ? snapMove(base, { ...base, x: base.x + dx, y: base.y + dy }, new Set(origins.map(item => item.id)), draw) : null;
@@ -919,7 +931,10 @@ export function initializePrototypeEditor(root) {
     const before = nudge;
     nudge = undefined;
     const original = new Map(before.blocks.map(block => [block.id, block]));
-    if (project.blocks.some(block => [...geometryKeys, 'ratio'].some(key => block[key] !== original.get(block.id)?.[key]))) remember(before);
+    if (project.blocks.some(block => {
+      const prior = original.get(block.id);
+      return !prior || block.ratio !== prior.ratio || geometryChanged(block, prior);
+    })) remember(before);
   }
 
   function nudgeSelection(x, y, step) {
@@ -1084,8 +1099,7 @@ export function initializePrototypeEditor(root) {
         if (!drag) resizeDescendants(block, origin);
         if ((drag?.group ?? [origin]).some(item => {
           const current = project.blocks.find(block => block.id === item.id);
-          const now = effectiveItem(current, device), old = effectiveItem(item, device);
-          return current.x !== item.x || current.y !== item.y || now.width !== old.width || now.height !== old.height;
+          return geometryChanged(current, item);
         })) remember(before);
       }
       if (block.id === selectedId) syncGeometry(block);
@@ -1125,7 +1139,8 @@ export function initializePrototypeEditor(root) {
     });
   }
 
-  function render() {
+  function render() { return withTokenBatch(workspace.theme?.tokens, renderWorkspace); }
+  function renderWorkspace() {
     renderVersion++;
     const samePage = renderedPage === viewKey();
     const storedTabs = views.get(viewKey())?.tabs;
@@ -1329,7 +1344,7 @@ export function initializePrototypeEditor(root) {
       project[key] = value;
       resizeDescendants(project, previous);
       for (const block of childrenOf()) {
-        if (!block.fill && !inFlow(block)) writeGeometry(block, localRect(frames.get(block.id), applyGeometry(frames.get(block.id), block)));
+        if (!block.fill && !inFlow(block)) writeGeometry(block, localRect(frames.get(block.id), applyGeometry(frames.get(block.id), geometryOf(block))));
       }
       render();
     });
@@ -1374,7 +1389,7 @@ export function initializePrototypeEditor(root) {
   function changeGeometry(block, partial) {
     if (isLocked(block) || inFlow(block)) return;
     const frame = frames.get(block.id);
-    const previous = { ...block, ...effectiveItem(block, device) };
+    const previous = geometryOf(block);
     if (block.aspect && partial.width) partial.height = partial.width * previous.height / previous.width;
     if (block.aspect && partial.height) partial.width = partial.height * previous.width / previous.height;
     const changed = localRect(frame, applyGeometry(frame, { ...previous, ...partial }));
@@ -1394,7 +1409,7 @@ export function initializePrototypeEditor(root) {
 
   for (const [key, field] of geometryFields) field.addEventListener('change', () => {
     const block = currentBlock();
-    if (!block || field.value === '') { syncGeometry(block); return; }
+    if (!block || !Number.isFinite(field.valueAsNumber)) { syncGeometry(block); return; }
     changeGeometry(block, { [key]: field.valueAsNumber });
   });
 
@@ -2131,6 +2146,7 @@ export function initializePrototypeEditor(root) {
     if (frame.querySelector(':scope > .prototype-inline')) return;
     const field = document.createElement('textarea');
     field.className = 'prototype-inline';
+    field.addEventListener('input', scheduleTextSave);
     field.setAttribute('data-no-move','');
     field.setAttribute('aria-label','画布文本');
     field.value = block.text;
@@ -2145,6 +2161,7 @@ export function initializePrototypeEditor(root) {
     };
     field.onblur = () => {
       field.remove();
+      queueSave();
       if (currentBlock() === block && !isLocked(block) && field.value !== block.text) {
         textField.value = field.value;
         textField.dispatchEvent(new Event('change'));

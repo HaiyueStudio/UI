@@ -2,6 +2,162 @@
 
 本文件记录 `D:\HaiyueStudio\UI` 独立仓库历次技术债审查，最新轮次在前。
 
+## 第十九轮复审 · 020a4f3 · 2027-01-01
+
+### 修复复核 · 2027-01-01
+
+本轮 32 项均已修复，按 High 10 项、Medium 19 项、Low 3 项处理。RESOLVED 表示对应复现场景已通过，原审计的行号、复现数据和建议保留在下方。浏览器用例路径相对于 `test/browser/`。
+
+| R19 编号 | 修复结果 | 回归文件 |
+|---|---|---|
+| 01、17、31 | 渲染、预检和导出按生效绑定取值。解绑后移除无关变量及旧详情跳转，预检跳过实例不执行的旧动作。检查 HTML 和两个 ZIP 中的内容，加载按需打包的离线表格并通过键盘重试。 | `test/prototype-r18.test.mjs`、`mobile-r19-delivery-extra.spec.mjs` |
+| 02、13、16 | 保存前同时核对旧草稿内容与独立键版本。存储空间不够时保留旧稿并提示保存失败。只浏览默认模板不另建冲突副本。传输中断后先向协作房间核对版本，再提交后续编辑。 | `test/prototype-r18.test.mjs`、`mobile-r18-editor-extra.spec.mjs` |
+| 03–05、14–15、29 | 画板约束、移动、右锚、键盘缩放和历史统一按生效断点尺寸计算。行内文字纳入自动保存，切层前提交几何输入，Esc 取消编辑。 | `mobile-r18-editor-extra.spec.mjs` |
+| 06–12 | Selector 校验与归一化只读取可提交选择。异步快照包含成功值及错误。Calendar 按原生有效性保留校验状态。地区字段拒绝不完整路径，支持先挂载再加载选项，选中后清除服务端错误。 | `mobile-r19-forms-extra.spec.mjs` |
+| 18–20、32 | 退场克隆持有字体，嵌套实例共享单次渲染的令牌解析结果。字段更新同步原生输入类型，脚本写入的超长值截断时保留完整代理对。 | `mobile-r19-delivery-extra.spec.mjs`、`test/prototype-r18.test.mjs` |
+| 21–24 | 地址标签优先使用当前选项，滚轮恢复或删除标签后清理提示。短列表用布局位置判断分页进展并跳过隐藏占位。 | `mobile-r19-forms-extra.spec.mjs` |
+| 25–28、30 | 虚拟列表在 DOM 提交和变高测量发生重入时以最新数据为准。文本省略初判复用实际文字样式。可排序网格延后列数写入并换算百分比间距，测试同时监听窗口错误。 | `mobile-r19-forms-extra.spec.mjs` |
+
+- `npm test` 包含构建和 Node 测试 173/173。类型检查、API 基线 126 个入口、发布包 392 个文件和 Pages 12 个页面通过。
+- 本轮新增 15 项浏览器用例、2 项 Node 用例，并扩展协作重试、令牌缓存、冲突副本与 ZIP 文件内容断言。按引擎与测试名称去重，定向 Playwright 回归 Chromium 147/147、WebKit 52/52。未运行整个浏览器套件及 iOS、Android 真机测试。
+- WebKit 首轮在筛选器重开和离线重试的等待断言超时。改为关闭前订阅 `filter-close` 并核对重开结果，离线用例按可访问单元格等待并确认重试按钮消失。上述两项及跨标签页冲突副本用例在两种引擎各重复两次，12/12 通过。以上计数含修正后的复跑。
+- 发布包实测 615,551 字节，解包后 2,714,318 字节，分别超出旧上限 582 和 2,422 字节。按实测值更新 `review/package-budget.json` 中的基线，保留压缩后 3,000 字节、解包后 12,000 字节和 4 个文件的增长余量。未新增运行时依赖或公共入口。
+- 跨标签页草稿仍采用写入前比对，localStorage 的读取与写入无法组成原子事务。隐藏内容及静态文本的交付范围保持原约定。
+
+### 原始审计摘要
+
+- 复核第十八轮 36 项修复，范围为 `7fb906d..020a4f3`，共 33 个文件。本轮 32 项 NEW，其中 High 10 项、Medium 19 项、Low 3 项。NEW 指本次首次记录。14 项由本次改动引入，16 项属于原有边界，另 2 项同时包含新旧问题。
+- **对外分享前先处理 01。** 表格解绑后，按画板交付的三种包仍带出无关变量初值。临时可启用「仅保留项目数据结构」并检查静态内容。
+- **草稿和画板存在写坏或丢失改动的风险。** 旧存储回退仍可覆盖另一标签页的编辑。修改画板高度会重写无关宽度，手机断点下右锚点可移出父容器，画布行内编辑未失焦就刷新会丢字。
+- **表单仍可能提交无效数据。** 禁用值可经归一化或异步校验回流，日历卸载改变校验结果，地区路径可静默降级为父级。
+- **双引擎均发现上传排序的运行时错误。** 5 张上传卡片切换列数时触发 ResizeObserver 错误，已有键盘排序断言仍能通过。
+- Node 171/171、定向 Playwright 38/38 通过。另做修复前后对照、双引擎独立复现、真实离线 HTML 和模拟存储及房间故障验证。只更新审计记录，未改组件、示例或正式测试。
+
+### 架构与范围
+
+`src/index.ts` 负责全量显式注册，组件也可以单独注册。无 DOM 的 core、portable 与 Web 适配层分离，符合 README、`docs/portable-ui.md`、`docs/web-adapter.md` 与三份 ADR。表单通过 ElementInternals 接入原生提交，Form Item 管规则，Form 负责归一化、异步校验与卸载保留。新增的 `selectionEntries` 仅记录部分控件的成功提交值和部分错误，其他环节仍可能读取原始选择。
+
+编辑器在内存中保留基础尺寸、固定尺寸和设备覆盖。渲染、移动、历史与序列化分别读取这些值。草稿按项目存储，浏览位置另存，临时协作房间依赖远端版本。交付工具分别收集数据、母版和运行时组件。复审沿这些读写路径追踪到真实提交、重载、预览和离线文件，未扩展为对表格、树等无关组件的完整审查。
+
+### 上轮逐项复核（本轮修复前）
+
+36 项中 16 项标记 RESOLVED，限上轮原始复现。其余 20 项标记 PARTIAL，原用例通过，同一能力仍有影响结果的边界。上轮行号与状态保留为历史记录。
+
+| R18 编号 | 本次结论 | 证据与新增边界 |
+|---|---|---|
+| 01–04 | PARTIAL | `test/browser/mobile-r18-workflows-extra.spec.mjs:9–72`，见 06–12。 |
+| 05–06 | RESOLVED | `test/browser/mobile-r18-editor-extra.spec.mjs:16–40` 覆盖复制、坐标上限与非法解组。 |
+| 07–08 | PARTIAL | 同文件 41–92，切层文字和双写冲突通过。见 02、05、13、15。 |
+| 09 | PARTIAL | `test/prototype-r18.test.mjs:15–36` 过期条件通过，解绑见 01。 |
+| 10 | RESOLVED | 同一交付测试中失效覆盖未引入额外母版。原始静态正文的范围见待确认项。 |
+| 11–13 | RESOLVED | `test/prototype-r18.test.mjs:38–53` 与编辑器专项 118–169，删除重建、未知列、SVG 和像素检查通过。同一记录类型变更另见 20。 |
+| 14–15 | PARTIAL | `test/prototype-r18.test.mjs:54–65`，见 17、31。 |
+| 16–17、19 | RESOLVED | 编辑器专项 94–117、`test/prototype-r18.test.mjs:70–74`，保留编号、条件、拒绝错误覆盖。 |
+| 18、20 | PARTIAL | 编辑器专项 41–71、`test/prototype-r18.test.mjs:75–86`，见 03、04、14、19、29。 |
+| 21–23 | PARTIAL | 移动工作流专项 74–135，见 21–24。 |
+| 24–25、27 | RESOLVED | 移动工作流专项 115–184，取消半选、延迟升级和双向布局均通过。 |
+| 26、28–30 | PARTIAL | 移动工作流专项 136–203、`test/prototype-r18.test.mjs:89–126`，见 16、25–28、30。 |
+| 31、33、35、36 | RESOLVED | 上传进度、重复注销、README 变高列表与归焦通过，测试的保护范围见下文。 |
+| 32、34 | PARTIAL | 编辑器专项 118–142、170–191，见 18、32。 |
+
+### 发现
+
+“引入”有父提交对照或新增逻辑直接证据，“残留”涵盖旧故障的遗漏路径和相关旧边界。“双端”指 Windows 上的 Playwright Chromium 和 WebKit。S 为局部改动，M 涉及多个路径，L 需要跨模块协调。编号均为 R19。
+
+| ID | 类别 | 文件与行号 | 严重度 | 工作量 | 复现与影响 | 建议与回归断言 |
+|---|---|---|---|---|---|---|
+| R19-01 NEW · RESOLVED | 交付范围 | `examples/prototype-properties.js:396–416`、`examples/prototype-delivery.js:28–33`、`examples/prototype-data-blocks.js:247–252`、`examples/prototype-flow.js:37–38` | High | M | 残留。表格清除数据源后留有 searchVariable 和 detailPage，指标清除筛选列后留有 filterVariable。双端仅选本页交付，HTML、ZIP、源码包仍包含未读变量的 private-note，表格还误报旧详情页。 | 按组件类型、有效来源和筛选条件收集依赖，编辑时清除失效字段。三种交付物同时断言正反标记并检查断链。 |
+| R19-02 NEW · RESOLVED | 草稿覆盖 | `examples/prototype-drafts.js:9–20,64–81,99–106` | High | M | 残留。Node 模拟已存在 v1 projects，新增独立键抛 QuotaExceededError，旧键仍可等长写入。两个写入器从相同旧稿先后保存 A、B，均返回成功，最后只剩 B。旧键回退跳过版本比对。 | 记录加载时该项目的旧键内容，回退写入前再次核对。写不下冲突副本时拒绝覆盖并提示下载，测试旧键迁移和同键改动。 |
+| R19-03 NEW · RESOLVED | 画板改高重写宽度 | `examples/prototype-editor.js:509–532,1324–1334`、`examples/prototype-geometry.js:23–36` | High | M | 引入。基础宽 160、固定宽 120、手机宽 140。仅改画板高 680→700，双端桌面固定宽或当前手机宽均被保存为 160。Chromium 父提交仍为 120、140。 | 约束和第二次边界校正均读取生效尺寸，只回写实际变化轴。断言重载及撤销前后的宽度和断点原值。 |
+| R19-04 NEW · RESOLVED | 断点子层越界 | `examples/prototype-editor.js:509–516,1377–1385`、`examples/prototype-geometry.js:25–32` | High | M | 引入。双端自由布局表单基础宽 340、手机宽 220，右锚子层 x=110、宽 100。改手机宽至 250，子层 x 存为 230，右侧超出 80。前值取 220，后值误取基础 340。 | 递归前后都计算相同设备的生效父矩形。断言 x=140，切回桌面、重载并撤销，另测 scale 和嵌套容器。 |
+| R19-05 NEW · RESOLVED | 行内编辑丢失 | `examples/prototype-editor.js:364–374,418–428,2127–2153` | High | M | 残留。双端选中文本框后按 Enter，输入新正文，等 300 ms 不失焦直接刷新，草稿仍为旧正文。150 ms 保存与 pagehide 未取行内 textarea 值。 | 让草稿投影读取行内会话绑定的页和层。覆盖未失焦刷新、Esc 放弃后刷新、切层和单次撤销。 |
+| R19-06 NEW · RESOLVED | 必填绕过 | `src/form-item.ts:179–192,237`、`src/selector.ts:148–159` | High | M | 残留。仅在 Form Item 设 required，Selector 只选禁用 a。双端单选、多选 submit 均为 true，FormData 没有该字段。规则按原始值判断非空。 | 必填规则读取实际可提交值，保留原值供回显。测仅禁用、选后禁用、可用与禁用混合。 |
+| R19-07 NEW · RESOLVED | 归一化复活禁用值 | `src/form.ts:653–676,810–819`、`src/selector.ts:148–155` | High | M | 引入。选 a、b 后禁用 b，normalizeValue 仅将每项转大写。双端原生仅 a，挂载与卸载后组件都交 A、B。Chromium 父提交挂载时仅 a。条目计数已修正，输入仍含禁用值。 | 用成功项形成相同类型的归一化输入，保留编辑态供恢复。断言只交 A，后续同名 tail 不被替换。 |
+| R19-08 NEW · RESOLVED | 异步提交过期 | `src/internal/form-control.ts:81–92`、`src/form.ts:491–497` | High | M | 残留。异步 validator 等待时将 b 改为禁用，原选择仍为 a、b。双端完成校验后提交旧 a、b，当前 FormData 仅 a。 | 将成功条目与有效性加入提交快照。过期时取消本次提交，下次只交 a，覆盖同名项与无事件的 options 更新。 |
+| R19-09 NEW · RESOLVED | 日历卸载校验 | `src/calendar.ts:309–320`、`src/internal/editable-value.ts:49–71`、`src/form.ts:810–820` | High | M | 引入与残留。双端只读半区间挂载可交，卸载却拒绝，父提交 Chromium 两者都可交。反向情况包括禁用单日、必填空 range 或 multiple、完整区间 setCustomValidity 后卸载均从拒绝变为通过，禁用日期可被交出。 | 以最终生效的校验状态和免校验条件保存快照，覆盖单日、多日、范围、readonly、required 和自定义错误。 |
+| R19-10 NEW · RESOLVED | 地区路径截断 | `src/form.ts:423–429`、`src/cascader.ts:381–389,407–408` | High | M | 引入。父级 a 可用、子级 b 禁用，changeOnSelect=false。setFieldValue 传 [a,b]，双端必填校验通过且交 [a]。父提交 Chromium 未接受该值。 | 赋值后核验整条路径。在禁止中间节点时拒绝截短值。测未知或禁用子级、允许父级以及原有有效选择。 |
+| R19-11 NEW · RESOLVED | 地区重挂载 | `src/form.ts:824–835,901–915`、`src/cascader.ts:287–302` | Medium | M | 残留。双端卸载后可交 [n,c]。换新 AreaPicker，晚一个微任务设置 options，已消费的快照变成空路径，必填失败。已有用例插回同一节点。 | 路径未被新控件接受时保留待恢复值，等待选项，显式清空优先。覆盖替换节点及迟到选项。 |
+| R19-12 NEW · RESOLVED | 地区事件遗漏 | `src/form-item.ts:77–80,298–302`、`src/internal/form-control.ts:102–104`、`src/cascader.ts:598–612` | Medium | S | 残留。双端 setFieldErrors 后点击 AreaPicker 的有效选项，值已变但 touched=false、服务端错误仍在、提交失败。Cascader 对照正常。 | 让地区控件复用级联的提交事件分支。用真实点击验证清错、touched、变更校验只触发一次。 |
+| R19-13 NEW · RESOLVED | 空操作产生冲突副本 | `examples/prototype-drafts.js:47–75`、`examples/prototype-editor.js:124–135,957–964` | Medium | M | 引入。双端两个新标签首次打开默认模板，A 改标题保存，B 只点空白处就产生未修改模板的冲突副本并切换活动项目。新模板没有初始指纹。Node 仅更改两页模板的 current 后首次落盘也会误判。 | 给新模板记录初始内容，分离首次落盘与用户修改。用相反顺序验证空点击、翻页、关闭、实际双写。 |
+| R19-14 NEW · RESOLVED | 微调改变显示宽度 | `examples/prototype-editor.js:894–910,925–929` | Medium | S | 残留。基础宽 160、固定宽 120，双端按右键后 x 增 1，框宽跳到 160。草稿仍 120，刷新复原。移动边界也按基础宽裁切。 | 移动起点和边界用生效矩形，仅写位置。断言移动前后宽度恒定及贴边步长。 |
+| R19-15 NEW · RESOLVED | 切层丢失几何输入 | `examples/prototype-editor.js:674–683,1395–1399` | Medium | S | 残留。双端右侧 X 从 0 输入 130，不按 Tab 直接点第二层，原层仍为 0。失焦白名单仅包含文字。 | 切换选中层前向旧层提交有效几何输入。覆盖四个字段、非法值回退、新层不受影响及一次撤销。 |
+| R19-16 NEW · RESOLVED | 连续丢响应 | `examples/prototype-collaboration.js:85–109,125–135`、`test/prototype-r18.test.mjs:89–126` | Medium | M | 残留。Node 单人房间，A 请求到达前失败，B 写入成功但响应丢失，继续改 C。客户端只记住 A，服务器持有 B，重试错误进入冲突。 | 按基准版本保留未确认写入或用同一写入重试。验证自动推进至 C，另测真实远端写入仍需显式决策。 |
+| R19-17 NEW · RESOLVED | 离线重试失效 | `examples/prototype-bundle.js:14–16,30–39`、`examples/prototype-data-blocks.js:16–25,88,115–120` | Medium | S | 残留。未绑定的 table 母版由实例覆盖为 error 源。双端实际加载按需打包的 HTML，出现“重试”文字，但 hy-button 未注册、无影子根。metrics 对照可用。 | 按生效实例收集依赖，或补 table 的按钮依赖。离线启动后用 Tab、Enter 触发重试并验证请求。 |
+| R19-18 NEW · RESOLVED | 退场字体提前释放 | `examples/prototype-design.js:14–52`、`examples/prototype-motion.js:114–139`、`examples/prototype-page.js:587,673` | Medium | M | 引入。真实 Consolas 字体切到无字体画板，淡出克隆仍有一条动画，原节点消失后 fontSource 已被清除。24px 下十个 W 的测量宽度从约 132 变为 Chromium 244、WebKit 227。 | 为退场克隆持有字体引用，动画取消或结束时释放。用可加载字体检查退场期间及最后一个快照移除后的状态。 |
+| R19-19 NEW · RESOLVED | 令牌计算与失效 | `examples/prototype-tokens.js:93–104,123–128`、`examples/prototype-page.js:416–417,481,605`、`examples/prototype-presentation.js:52–53` | Medium | M | 残留与引入。Chromium 快照中 150 个令牌，100 个普通块读取 values 150 次，100 个同源实例读取 15150 次。递归 setup 每次重新编译。相反，同任务原地改值后直接 bindTokens 仍取旧色，下一微任务才更新。 | 由最外层渲染传递解析上下文，主题修订时显式失效。测真实嵌套实例的读取次数和同任务重绘。 |
+| R19-20 NEW · RESOLVED | 记录值与输入框分离 | `examples/prototype-data-blocks.js:175–178,195–211`、`examples/prototype-data.js:147–160` | Medium | M | 残留。双端同一记录 name 由数字 42 更新为字符串 newname，session.update 返回成功。hy-input.value 已更新，原生 input 仍为 number，显示空白。 | 按列类型约束变更或在字段类型改变时重建对应控件。验证模型、原生值、必填与保存一致。 |
+| R19-21 NEW · RESOLVED | 地区标签过期 | `src/address-edit.ts:83–110,128–132` | Medium | S | 引入。仅输入路径 n，异步解析为 North 后将 value 回填，再将同 ID 标签改为 New Name。双端显示新标签，保存仍取 North，自动生成的旧标签遮蔽实时选项。 | 区分显式别名与派生值，正常路径优先当前标签。测试保存、回填、更名、再保存到列表。 |
+| R19-22 NEW · RESOLVED | 滚轮提示残留 | `src/picker-group.ts:79–98,116–126,145–157` | Medium | S | 引入。双端因 loading 滚轮确认失败后，选项加载好且值为 1，甚至删除该标签后，status 仍播报 Loading…。 | 跟踪问题标签和当前阻塞原因，恢复、切换数据或删页时清理消息。断言读屏状态与只发一次确认。 |
+| R19-23 NEW · RESOLVED | 空页重复请求 | `src/infinite-scroll.ts:104–117,184–200` | Medium | M | 引入。160px 容器末项每次请求仅 translateY 增 1px，返回 true、无新增数据。双端 9 帧调用 9 次，Chromium 父提交仅 1 次。视觉位移被当作分页进展。 | 基于稳定布局末端或内容增量判断，排除 transform、抖动和收缩。让空结果跨多帧保持一次请求。 |
+| R19-24 NEW · RESOLVED | 隐藏尾项卡住分页 | `src/infinite-scroll.ts:155–163,184–200` | Medium | S | 残留。双端固定 160px 容器尾部有 hidden 占位，在其前每页插入 30px，第 3 页才结束。9 帧仅 1 页，状态 idle。正常尾项对照 3 页。 | 选择最后一个参与布局的内容节点，或用内层内容容器测量。覆盖 hidden、空占位和真实空页。 |
+| R19-25 NEW · RESOLVED | 虚拟列表提交重入 | `src/virtual-list.ts:323–357,372–384` | Medium | M | 残留。双端 renderItem 返回自定义元素，首行 connectedCallback 将 [0,1,2,3] 换成 [9,10]，最终 DOM 为 9,10,1,2,3，事件 total 依次 2、4。行按钮 blur 换数据也出现模型 [7,8]、画面 [4,5,6]。 | 把世代检查延伸到移焦、删除、插入和事件派发，必要时合并为最后一次提交。检查行、事件、焦点和点击数据。 |
+| R19-26 NEW · RESOLVED | 变高测量重入 | `src/virtual-list.ts:171–181,217–220,290–295` | Medium | M | 残留。首次 getItemHeight 内同步把 5 个 10 换为 5 个 80。双端数据已是 80，行仍高 10，60px 视口定位索引 2 结果为 0，预期 160。 | 测量时固定输入并在结果写回前核对版本，丢弃过期偏移和锚点。覆盖变高回调内换数据与换测量器。 |
+| R19-27 NEW · RESOLVED | 省略初判漏样式 | `src/text-ellipsis.ts:107–132`、`README.md:1319–1321` | Medium | S | 残留。宽 170、16px 等宽字体、行高 24，给 ::part(text) 加 10px 字距，输入 ABCDEFGHIJKLM。双端实际高 48，truncated=false。仅进入二分后才有带 part 的文本节点。 | 初判和截断共用相同文字、按钮及样式。断言实际行数、展开按钮和缩短后恢复。 |
+| R19-28 NEW · RESOLVED | 上传网格观察循环 | `src/upload.ts:429–435,472–481`、`src/sortable.ts:63–66,149–150` | Medium | S | 引入。5 张排序卡片连续切换 600→280→600→280→200→400px。双端均收到 5 次 ResizeObserver loop completed with undelivered notifications。改列数会改变正在观察的同一容器高度。 | 监听稳定的外层宽度，或将列数写入合并到下一帧并在断开后取消。断言列数、排序和 window.error，避免只过滤消息。 |
+| R19-29 NEW · RESOLVED | 键盘缩放缺历史 | `examples/prototype-editor.js:520–529,917–922,1024–1038,1085–1089`、`src/internal/resizable.ts:282–301` | Medium | S | 引入。双端手机断点宽 140，聚焦右手柄按右箭头，画面 141，300 ms 后草稿 140、撤销禁用，刷新时 pagehide 才保存 141。finishNudge 只比较基础字段，未递增协作修订。 | 复用拖拽的生效尺寸比较。断言键盘连按合并一次、刷新前已保存、撤销重做和协作修订。 |
+| R19-30 NEW · RESOLVED | 网格百分比间距 | `src/upload.ts:87–89,429–434` | Low | S | 引入。400px 宽、--hy-space-4 为 5%，parseFloat 按 5px 使用。双端排序时 3 列、单卡 120px，关闭排序后 2 列、单卡 190px，低于原 128px 下限。 | 让 CSS 负责网格布局并读取实际列数，或解析有效像素间距。覆盖百分比与非整数宽度。 |
+| R19-31 NEW · RESOLVED | 实例误报断链 | `examples/prototype-project.js:122–125`、`examples/prototype-presentation.js:148,165`、`examples/prototype-flow.js:25–26`、`examples/prototype-page.js:407–434,667–669` | Low | S | 引入，限导入。实例外壳带合法旧 action.page=2，只交第 1 页时报告断链。渲染实例已提前返回，外壳仅处理 events，未生成该旧动作按钮。 | 预检区分旧 action 与可执行事件，或在导入明确拒绝不支持的动作。保留实例事件和贴图正例。 |
+| R19-32 NEW · RESOLVED | 输入截断破坏字符 | `examples/prototype-data-blocks.js:46–55`、`examples/prototype-data.js:6–7` | Low | S | 引入，限脚本赋值等绕过原生 maxlength 的路径。双端 999 个 a 后接 🎈 并派发 input，保存长度为 1000，isWellFormed() 为 false，留下半个代理对。 | 沿用 UTF-16 上限并在截断处回退不完整代理对。断言输入、其他绑定与导出值都是合法字符串。 |
+
+### 最优先的五项改动
+
+1. **先缩小导出数据范围（01、17）。** 从 renderBoundPrototypeBlock 的实际分支提取生效绑定，供数据投影、预检与依赖清单复用。保留独立的母版循环检查。将解绑前后的不同字符串作为标记，检查三种包，并独立启动按需打包的 HTML。
+2. **统一表单成功值和校验状态（06–12）。** 分开保存编辑原值、可提交值及最终校验状态。提交前用成功值生成归一化输入，异步完成后复核同一份投影。恢复时先确认新控件接受了原值，再删除快照。
+3. **防止覆盖和无操作分叉（02、13）。** 为首次模板、旧键项目、独立键项目分别跟踪最近读取的持久版本与本地内容指纹。先判断本地有没有编辑，再判断持久版本是否前移。配额不足时不能牺牲旧稿。保留冲突副本机制。
+4. **统一尺寸来源（03、04、14、29）。** 为一次操作记录设备、父子生效矩形和被编辑轴。约束计算前后使用同一设备，移动只写位置，缩放仅写变化尺寸。鼠标和键盘结束时共用生效值比较。
+5. **先保存旧层的未完成输入（05、15）。** 用页面 ID、图层 ID 和原值标识编辑会话。自动保存读取待定值，失焦提交一次历史，Esc 取消，切层和 pagehide 复用相同收尾逻辑。
+
+### 低成本优先项
+
+- [x] R19-12 复用 AreaPicker 与 Cascader 的值变更处理。
+- [x] R19-14 移动选择时读取当前断点矩形。
+- [x] R19-15 几何字段切层前先向原层提交。
+- [x] R19-17 补表格重试按钮的离线注册并测试实际点击。
+- [x] R19-21、22 更新选项后清理旧标签和失效的加载提示。
+- [x] R19-24 末尾隐藏占位不参与内容高度判断。
+- [x] R19-27 两次省略测量使用相同的文字样式。
+- [x] R19-28、29 网格列数延迟写入，键盘缩放比较断点值。
+
+### 回归测试缺口
+
+以下为测试建议，未另计入 32 项。各行的具体复现亦可作为下一轮用例输入。
+
+- `test/browser/mobile-r18-workflows-extra.spec.mjs:44–70` 在禁用 b 前删除 tail 并关闭 normalizeValue，只覆盖互相分离的状态。补同名、禁用、归一化、保留和重挂载的组合。9–37 只重挂旧节点，70 行只断言回显。
+- `test/browser/mobile-r18-editor-extra.spec.mjs:41–92` 移动端改宽后只检查当场重做，未再重载移动断点。冲突副本检查标题和名称，但未断言第二页签实际改的 x=65。补重新打开两份项目、核对值、各自撤销后再保存。
+- `test/prototype-r18.test.mjs:15–36,54–65` 对 ZIP 直接读取字节文本、对组件检查集合。建议解压并检查每个数据文件，使用实际运行库离线加载 HTML、触发重试。避免将来压缩方式变化后明文检索失效。
+- `test/prototype-r18.test.mjs:89–126` 在 apply 内 assert.fail 可能被 `examples/prototype-collaboration.js:129–135` 捕获。用外部调用计数和同步状态断言，加入 16 的连续网络故障序列。
+- `test/browser/mobile-r18-workflows-extra.spec.mjs:136–203` 未核对虚拟列表最后一次事件、行点击与卸载焦点，也未监听窗口错误。204–227 通过拦截 JSON.stringify 检查预览重建，需同时断言多图片当前索引、缩放、焦点和自定义进度行。
+- `test/browser/mobile-workflows-extra.spec.mjs:118–150` 记录 elapsed 但没有针对关闭时限的断言，第二轮再次包裹上轮的 animate。建议逐轮恢复原方法，使用可控计时器验证截止点、只触发一次及重开取消。保留真实 WebKit 页面上的事件与焦点检查，避免 CPU 调度抖动导致误报。
+
+### 看似可疑但实际合理
+
+- `src/internal/modal.ts:255–267,281–289,312–319` 同时等待动画与定时器有必要。完成函数核对动画身份，清理时取消计时器。双端立即重开后 600 ms 仍打开，关闭次数 0。再次关闭后次数为 1。定时器不能保证主线程被阻塞时的精确时限。
+- `src/barrage.ts:27–33,102–113` 固定轨道方向令物理位移一致，文字仍有 dir=auto。两种方向在 0%、50%、90% 的用例通过。
+- `examples/prototype-presentation.js:172–199` 循环检查保留暂不生效的覆盖，可避免恢复后形成递归。交付按生效实例缩小范围另行处理即可。
+- `examples/prototype-plugins.js:20–24` 注销函数的标志和身份比较可同时保护相同 ID 同一对象重新注册，`test/prototype-r18.test.mjs:128–137` 已覆盖。
+
+### 待维护者确认
+
+- `src/form.ts:837–844` 在原本并存的同名 input 仍挂载时清除其他字段的保留记录。Chromium 中同名字段原先提交 a、b、tail，移除多选 Selector 后仅剩 tail。是否同名字段全部以当前挂载者为准？已有“替换字段”与“并存字段”需分别约定。
+- `docs/prototype-editor.md:16,85`、`examples/prototype-delivery.js:52,91–104` 中，始终隐藏的指标仍带出绑定记录，被实例文本覆盖的母版原文也可随包保留。文档已提醒静态内容需人工检查。隐藏是否只影响显示，或应提供排除隐藏内容的导出选项？
+- `src/picker-group.ts:116–134` 先检查所有滚轮，再校验其他控件。第一页半选日历、第二页加载中滚轮时先定位第二页。产品期望优先解决未结束的手势，还是按从左到右的首个错误定位？
+
+### 验证记录与范围
+
+- 对比 `7fb906d` 与 `020a4f3`。在 Chromium 中通过替换所涉模块复核表单、画板与滚动行为。其他标记依据新增代码与对应探针，未对每条历史行为逐提交二分。02、16 使用 Node 故障模拟，19 的多实例计数使用 Chromium。实测数值为当前环境结果。
+- `npm test` 包含构建与 171 项 Node 测试。类型检查、portable 类型检查、API 126 个入口通过。Playwright 单工作进程，运行两个 `mobile-r18-*` 文件、`test/browser/mobile-workflows-extra.spec.mjs:98,118`、`test/browser/prototype-editor.spec.mjs:1315`。Chromium 19/19，WebKit 19/19，首跑通过。未跑完整 Playwright 套件，未使用 iOS 或 Android 真机，未统计行覆盖率。临时探针未计入正式通过数。
+- `npm ls --depth=0` 未见缺失，`npm audit --json` 返回 0 项已知漏洞。无新增依赖和环境变量。使用 TypeScript 分析 dist 193 个 JS 文件的相对导入，未检出循环，动态拼接路径未覆盖。未安装 knip、madge、depcheck 或 ast-grep。审计范围内未发现其他需单列的配置或依赖问题。
+
+<details>
+<summary>规模和变更频率前 20 项</summary>
+
+- 获取最近 200 条中的全部 97 条提交及近六个月逐提交统计。对 src、examples、scripts、test 内受版本控制的 TS、JS、MJS、CSS 和 HTML 计行数，排除 vendor 和文件尾空行，共 85,322 行。
+- 行数为 examples/index.html 2493、examples/prototype-editor.js 2474、src/table.ts 2373、test/browser/prototype-editor.spec.mjs 2233、examples/examples.js 1539、test/browser/mobile.spec.mjs 1525、src/tree.ts 1287、src/form.ts 992、src/internal/date-picker.ts 974、examples/examples.css 973、src/select.ts 924、src/internal/qrcodegen.ts 833、src/index.ts 831、test/ui-surface.test.mjs 739、examples/prototype-editor.css 719、examples/prototype-page.js 681、src/cascader.ts 654、src/wheel-picker.ts 625、examples/mobile/shared-demos.js 616、src/tree-select.ts 607。
+- 涉及文件的提交次数为 README.md 53、package.json 48、examples/index.html 44、CHANGELOG.md 42、review/package-budget.json 36、test/ui-surface.test.mjs 35、examples/examples.js 35、src/index.ts 33、review/api-surface.json 31、examples/examples.css 29、src/tabs.ts 18、package-lock.json 16、TECH_DEBT_AUDIT.md 13、src/input.ts 11、test/web-adapter/package.test.mjs 11、test/browser/gallery-shell.spec.mjs 10、playwright.config.mjs 10、src/tree.ts 10、src/table.ts 9、src/form.ts 8。
+- 两榜交集包括示例主页和脚本、样式、注册入口、组件契约测试、表格、树和表单。本次交集中优先核查表单及其内部契约。
+
+</details>
+
 ## 第十八轮复审 · 315ac44 · 2026-12-25
 
 ### 修复复核 · 2027-01-01

@@ -23,6 +23,13 @@ export function isCheckable(field: Field): boolean {
 // Keep the actual successful values separate from the editable selection.
 export const selectionEntries = new WeakMap<HTMLElement, { values: string[]; error?: string }>();
 
+/** Keep disabled choices for editing but exclude them from validation and normalization. */
+export function submissionValue(field: HTMLElement, raw: unknown): unknown {
+  const selection = selectionEntries.get(field);
+  if (!selection || field.tagName !== 'HY-SELECTOR') return raw;
+  return Array.isArray(raw) ? [...selection.values] : selection.values[0] ?? '';
+}
+
 export function usesPluralValue(field: HTMLElement): boolean {
   return (field.matches('hy-select,hy-cascader,hy-area-picker,hy-selector') && Reflect.get(field, 'multiple') === true)
     || (field.matches('hy-date-picker,hy-date-picker-panel,hy-time-picker,hy-range,hy-calendar') && Reflect.get(field, 'range') === true);
@@ -84,6 +91,7 @@ export function captureFormFields(form: HTMLFormElement, includes: (field: HTMLE
   const read = (field: Field): unknown[] => [
     field.getAttribute('name'), field.matches(':disabled'), field.disabled, field.getAttribute('type'),
     isCheckable(field) ? field.value : undefined, comparableValue(field, readFieldValue(field)),
+    selectionEntries.get(field)?.values, selectionEntries.get(field)?.error,
   ];
   const values = fields.map(read);
   return () => {

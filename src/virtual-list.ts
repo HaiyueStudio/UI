@@ -175,7 +175,7 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
     const key = keyOf && anchor >= 0 && anchor < this._items.length ? keyOf(this._items[anchor]!, anchor) : undefined;
     const inset = anchor >= 0 ? top - this._offset(anchor) : 0;
     this._items = Array.isArray(value) ? value : [];
-    this._measure();
+    if (!this._measure()) return;
     const next = keyOf && key !== undefined ? this._items.findIndex((item, index) => keyOf(item, index) === key) : -1;
     if (next >= 0) this._viewport.scrollTop = this._offset(next) + Math.min(inset, this._offset(next + 1) - this._offset(next) - 1);
     this._renderWindow(true);
@@ -216,8 +216,7 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
 
   refresh(): void {
     this._range = null;
-    this._measure();
-    this._renderWindow(true);
+    if (this._measure()) this._renderWindow(true);
   }
 
   scrollToKey(key: string | number, align: HYVirtualListAlign = 'auto'): boolean {
@@ -287,11 +286,16 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
 
   private _offset(index: number): number { return this._offsets?.[index] ?? index * this._itemHeight; }
 
-  private _measure(): void {
+  private _measureGeneration = 0;
+  private _measure(): boolean {
+    const generation = ++this._measureGeneration;
     const size = this._getItemHeight;
-    this._offsets = size ? measureVirtualOffsets(this._items, (item, index) => finiteNumber(size(item, index), this._itemHeight)) : null;
+    const offsets = size ? measureVirtualOffsets(this._items, (item, index) => finiteNumber(size(item, index), this._itemHeight)) : null;
+    if (generation !== this._measureGeneration) return false;
+    this._offsets = offsets;
     this._spacer.hidden = this._items.length === 0;
     this._spacer.style.height = `${this._offset(this._items.length)}px`;
+    return true;
   }
 
   private _visibleRange(scrollTop: number): HYVirtualListRange {
@@ -302,15 +306,17 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
   }
 
   private _renderGeneration = 0;
+  private _committing = false;
   private _renderWindow(force = false): void {
+    // Focus changes and custom element lifecycle callbacks can synchronously replace items.
+    if (this._committing) { this._renderGeneration++; return; }
     const count = this._items.length;
     this._spacer.hidden = count === 0;
     this._empty.hidden = count !== 0;
 
     if (count === 0) {
-      this._renderGeneration++;
-      this._replaceRows([]);
       this._range = null;
+      this._commitRows([], ++this._renderGeneration);
       return;
     }
 
@@ -345,7 +351,7 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
       else row.textContent = String(content);
       rows.push(row);
     }
-    this._replaceRows(rows);
+    if (!this._commitRows(rows, generation)) return;
     this.dispatchEvent(new CustomEvent<HYVirtualListRangeChangeDetail>('visible-range-change', {
       bubbles: true,
       composed: true,
@@ -367,6 +373,15 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
       composed: true,
       detail: { item, index },
     }));
+  }
+
+  private _commitRows(rows: readonly HTMLElement[], generation: number): boolean {
+    this._committing = true;
+    try { this._replaceRows(rows); }
+    finally { this._committing = false; }
+    if (generation === this._renderGeneration) return true;
+    this._renderWindow(true);
+    return false;
   }
 
   private _replaceRows(rows: readonly HTMLElement[]): void {

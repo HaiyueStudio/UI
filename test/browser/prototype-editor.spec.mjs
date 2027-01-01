@@ -1,3 +1,4 @@
+import { zipEntries } from '../prototype-zip.mjs';
 import { expect, test } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -1220,26 +1221,6 @@ test('prototype projects from the same template and named versions stay independ
   expect(backup.versions[0].content.pages[0].blocks[0].title).toBe('评审页头');
   expect(backup.pages[0].blocks[0].title).toBe('后续修改');
 });
-
-function zipEntries(bytes) {
-  const files = new Map();
-  const directoryOffset = bytes.readUInt32LE(bytes.length - 6);
-  let offset = 0;
-  while (offset < directoryOffset) {
-    expect(bytes.readUInt32LE(offset)).toBe(0x04034b50);
-    expect(bytes.readUInt16LE(offset + 8)).toBe(0);
-    const size = bytes.readUInt32LE(offset + 18);
-    const nameLength = bytes.readUInt16LE(offset + 26);
-    const headerEnd = offset + 30 + nameLength + bytes.readUInt16LE(offset + 28);
-    const name = bytes.toString('utf8', offset + 30, offset + 30 + nameLength);
-    files.set(name, bytes.subarray(headerEnd, headerEnd + size));
-    offset = headerEnd + size;
-  }
-  expect(bytes.readUInt32LE(directoryOffset)).toBe(0x02014b50);
-  expect(bytes.readUInt32LE(bytes.length - 22)).toBe(0x06054b50);
-  expect(bytes.readUInt16LE(bytes.length - 12)).toBe(files.size);
-  return files;
-}
 
 test('prototype delivery checks a selected range and ships editable files with private masters', async ({ page, context }, testInfo) => {
   test.setTimeout(120_000);

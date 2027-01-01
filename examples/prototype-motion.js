@@ -1,3 +1,5 @@
+import { retainClonedFonts } from './prototype-design.js';
+
 const types = { none: '无', fade: '淡入淡出', slide: '滑动', zoom: '缩放', smart: '智能动画' };
 const ease = {
   linear: '线性',
@@ -118,6 +120,7 @@ export function prepareTransition(board, project, editing) {
       if (!motion?.exit || motion.exit === 'none') continue;
       const box = el.getBoundingClientRect();
       const ghost = el.cloneNode(true);
+      retainClonedFonts(ghost);
       ghost.inert = true;
       ghost.removeAttribute('id');
       ghost.setAttribute('aria-hidden', 'true');

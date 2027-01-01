@@ -27,6 +27,13 @@ function releaseUnusedFonts() {
     observer = undefined;
   }
 }
+export function retainClonedFonts(root) {
+  if (!faces.size) return;
+  for (const node of [root, ...root.querySelectorAll('[style]')]) {
+    const url = fontSource(node.style.fontFamily);
+    if (url) faces.get(url).users.add(node);
+  }
+}
 export function assetFont(url, node) {
   let entry = faces.get(url);
   if (!entry) {

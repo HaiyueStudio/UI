@@ -113,9 +113,12 @@ export class HYTextEllipsis extends HTMLElement {
       probe.textContent = 'M';
       const height = parseFloat(getComputedStyle(probe).lineHeight) || probe.offsetHeight;
       const limit = Math.ceil(height * this.rows);
-      probe.textContent = content;
+      const text = this.ownerDocument.createElement('span');
+      text.part.add('text');
+      text.textContent = content;
+      probe.replaceChildren(text);
       this._overflow = probe.offsetHeight > limit || probe.scrollWidth > probe.clientWidth;
-      if (this.truncated) displayed = this._fit(content, limit);
+      if (this.truncated) displayed = this._fit(content, limit, text);
       probe.replaceChildren();
     }
     if (this._text.textContent !== displayed) this._text.textContent = displayed;
@@ -124,11 +127,8 @@ export class HYTextEllipsis extends HTMLElement {
     this._action.setAttribute('aria-expanded', String(this.expanded));
   }
 
-  private _fit(content: string, limit: number): string {
+  private _fit(content: string, limit: number, text: HTMLSpanElement): string {
     const probe = this._probe;
-    const text = this.ownerDocument.createElement('span');
-    text.part.add('text');
-    probe.replaceChildren(text);
     if (this.expandable) {
       const action = this._action.cloneNode(false) as HTMLButtonElement;
       action.hidden = false;

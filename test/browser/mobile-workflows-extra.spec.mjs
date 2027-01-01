@@ -346,14 +346,20 @@ test('R14 filter-close releases the old editor before a listener opens another o
   await setup(page, '<hy-filter-bar><input slot="state"><input slot="priority"></hy-filter-bar>', () => {
     const bar = document.querySelector('hy-filter-bar');
     bar.items = [{ key: 'state', label: 'Status' }, { key: 'priority', label: 'Priority' }];
-    bar.addEventListener('filter-close', ({ detail }) => {
-      if (detail.key === 'state') bar.open('priority');
-    });
   });
   const bar = page.locator('hy-filter-bar');
   await bar.getByRole('button', { name: 'Status' }).click();
-  await bar.evaluate(el => el.close());
-  await expect(bar.locator('[part=filter]').filter({ hasText: 'Priority' })).toHaveAttribute('aria-expanded', 'true', { timeout: 2500 });
+  // Run the deadline on the same timeline as the close animation and its fallback.
+  const result = await bar.evaluate(el => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error('filter-close did not fire')), 2500);
+    el.addEventListener('filter-close', ({ detail }) => {
+      clearTimeout(timer);
+      resolve([detail.key, el.open('priority')]);
+    }, {once:true});
+    el.close();
+  }));
+  expect(result).toEqual(['state', true]);
+  await expect(bar.locator('[part=filter]').filter({ hasText: 'Priority' })).toHaveAttribute('aria-expanded', 'true');
   await expect(bar.getByRole('dialog')).toHaveAccessibleName('Priority');
 });
 

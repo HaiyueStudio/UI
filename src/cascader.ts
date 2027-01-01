@@ -61,6 +61,7 @@ export class HYCascader extends HTMLElement {
   private readonly _panelId = `${PANEL_ID_PREFIX}-${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
   private _options: readonly HYCascaderOption[] = [];
   private _value: readonly HYCascaderValue[] = [];
+  private _pendingPath: readonly HYCascaderValue[] | undefined;
   private _activePath: readonly HYCascaderValue[] = [];
   private _reflecting = false;
   private _loadChildren: HYCascaderLoadChildren | null = null;
@@ -273,7 +274,7 @@ export class HYCascader extends HTMLElement {
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
     if (oldValue === newValue || this._reflecting) return;
     if (name === 'options') { this._cancelLoads(); this._readOptionsAttribute(); this._readValueAttribute(); }
-    if (name === 'value') this._readValueAttribute();
+    if (name === 'value') { this._pendingPath = undefined; this._readValueAttribute(); }
     if (name === 'open') {
       if (this.open) this._activePath = [...(this.multiple ? this.values.at(-1) ?? [] : this._value)];
       else this._search.value = '';
@@ -288,7 +289,7 @@ export class HYCascader extends HTMLElement {
   set options(value: readonly HYCascaderOption[]) {
     this._cancelLoads();
     this._options = normalizeOptions(value);
-    this._value = this._normalizePath(this._value);
+    this._setPath(this._pendingPath ?? this._value);
     this._activePath = this.open ? [...this._value] : [];
     this._reflectValue();
     this._render();
@@ -296,7 +297,7 @@ export class HYCascader extends HTMLElement {
 
   get value(): readonly HYCascaderValue[] { return [...this._value]; }
   set value(value: readonly HYCascaderValue[]) {
-    this._value = this._normalizePath(Array.isArray(value) ? value : []);
+    this._setPath(Array.isArray(value) ? value : []);
     this._activePath = this.open ? [...this._value] : [];
     this._reflectValue();
     this._render();
@@ -365,8 +366,8 @@ export class HYCascader extends HTMLElement {
 
   private _readValueAttribute(): void {
     const raw = this.getAttribute('value');
-    if (!raw) { this._value = []; return; }
-    try { this._value = this._normalizePath(JSON.parse(raw)); }
+    if (!raw) { this._setPath(this._pendingPath ?? []); return; }
+    try { this._setPath(JSON.parse(raw)); }
     catch (error) { console.warn('Invalid hy-cascader value attribute.', error); }
   }
 
@@ -376,6 +377,13 @@ export class HYCascader extends HTMLElement {
     this._reflecting = true;
     if (this._value.length) this.setAttribute('value', serialized); else this.removeAttribute('value');
     this._reflecting = false;
+  }
+
+  private _setPath(path: readonly HYCascaderValue[]): void {
+    const value = this._normalizePath(path);
+    // A preserved field can be restored before its options arrive.
+    this._pendingPath = path.length && !this._options.length ? [...path] : undefined;
+    this._value = value.length === path.length ? value : [];
   }
 
   private _normalizePath(value: readonly HYCascaderValue[]): HYCascaderValue[] {
@@ -600,7 +608,7 @@ export class HYCascader extends HTMLElement {
       }));
       return;
     }
-    this._value = this._normalizePath(value);
+    this._setPath(value);
     this._activePath = [...this._value];
     this._reflectValue();
     if (close && this.open) this.open = false;

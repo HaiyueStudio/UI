@@ -1,3 +1,4 @@
+import { zipEntries } from './prototype-zip.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorkspace, parseWorkspace } from '../examples/prototype-project.js';
@@ -5,8 +6,16 @@ import { deliveryDocument, inspectDelivery, packageDelivery } from '../examples/
 import { requiredElements } from '../examples/prototype-bundle.js';
 import { createPrototypeDataSession } from '../examples/prototype-data.js';
 import { registerPrototypePlugin, prototypePlugins } from '../examples/prototype-plugins.js';
-import { bindTokens } from '../examples/prototype-tokens.js';
+import { bindTokens, withTokenBatch } from '../examples/prototype-tokens.js';
 import { initializeCollaboration } from '../examples/prototype-collaboration.js';
+
+async function readDelivery(doc, format) {
+  const blob = packageDelivery(doc,'','',format,'');
+  if (format === 'html') return blob.text();
+  const files = zipEntries(Buffer.from(await blob.arrayBuffer()));
+  assert.ok(files.has('index.html'));
+  return [...files.values()].map(data=>data.toString('utf8')).join('\n');
+}
 
 const block = (id, type, fields) => ({id, type, x:0, y:0, width:180, height:80, title:type, text:'', ...fields});
 const page = (id, blocks) => ({id, kind:'admin', title:'Board '+id, width:600, height:400, blocks});
@@ -26,7 +35,7 @@ test('R18-09/10 only live expressions and exposed instance overrides reach parti
   const doc = delivery(project);
   assert.deepEqual(doc.data.variables,{used:'real-condition'});
   for (const format of ['html','zip','source']) {
-    const text = await packageDelivery(doc,'','',format,'').text();
+    const text = await readDelivery(doc, format);
     assert.doesNotMatch(text,/unrelated-|HiddenMaster/);
     assert.match(text,/public-text/);
     assert.match(text,/real-condition/);
@@ -72,18 +81,21 @@ test('R18-19 reject overrides on non-instance blocks at import', () => {
     block(1,'rectangle',{overrides:{2:null}})])]}),/板块属性/);
 });
 
-test('R18-20 token resolution is shared within a render and invalidated by theme mode or the next batch', async () => {
+test('R18-20/R19-19 token resolution is scoped to a render and invalidates on mode and value changes', () => {
   let reads = 0;
   const row = {name:'ink',type:'color',get values(){ reads++;return {light:'#ffffff',dark:'#101010'}; }};
   const set = {mode:'light',modes:['light','dark'],rows:[row]};
   const render = () => bindTokens({tokens:{background:'ink'}},set).background;
-  for (let i=0;i<500;i++) assert.equal(render(),'#ffffff');
+  withTokenBatch(set, () => {
+    for (let i=0;i<500;i++) assert.equal(render(),'#ffffff');
+  });
   assert.equal(reads,1);
   set.mode='dark';
   assert.equal(render(),'#101010');
-  await Promise.resolve();
   set.rows[0] = {name:'ink',type:'color',values:{dark:'#123456'}};
   assert.equal(render(),'#123456');
+  set.rows[0].values.dark = '#654321';
+  assert.equal(render(),'#654321');
 });
 
 test('R18-29 lost acknowledgement handles reordered keys, later edits and a genuine conflict', async t => {
@@ -96,6 +108,7 @@ test('R18-29 lost acknowledgement handles reordered keys, later edits and a genu
   t.mock.method(globalThis,'setTimeout',fn=>{tick=fn;return 1;});
   t.mock.method(globalThis,'fetch',async (_,options)=>{
     const body = JSON.parse(options.body);
+    if (body.content?.pages[0].title==='offline') throw Error('offline');
     const accepted = body.create || Boolean(body.content && body.revision===version);
     if (accepted) {
       stored=body.content;
@@ -104,8 +117,9 @@ test('R18-29 lost acknowledgement handles reordered keys, later edits and a genu
     }
     return {ok:true,json:async()=>({revision:version,accepted,peers:[],content:!accepted && body.revision!==version ? stored : undefined})};
   });
+  let applied=0;
   const api = initializeCollaboration({board,state:()=>({workspace,revision}),indicator:{removeAttribute(){}},
-    refresh(){},apply(){assert.fail('must not overwrite pending edits');}});
+    refresh(){},apply(){applied++;}});
   await api.join('','local');
   await new Promise(setImmediate);
   for (const editDuringRetry of [false,true]) {
@@ -118,6 +132,17 @@ test('R18-29 lost acknowledgement handles reordered keys, later edits and a genu
     await tick();
     assert.equal(stored.pages[0].title,workspace.pages[0].title);
   }
+  // R19-16 a failed send followed by a lost acknowledgement must not lose C.
+  workspace.pages[0].title='offline'; revision++;
+  await tick();
+  workspace.pages[0].title='B'; revision++; drop=true;
+  await tick(); await tick();
+  assert.equal(stored.pages[0].title,'B');
+  workspace.pages[0].title='C'; revision++;
+  await tick(); await tick();
+  assert.equal(stored.pages[0].title,'C');
+  assert.equal(applied,0);
+  assert.ok(!api.active.conflict);
   stored.pages[0].title='remote'; version++;
   workspace.pages[0].title='local'; revision++;
   await tick();
@@ -155,4 +180,49 @@ test('R18-08 saving an untouched template in a sibling tab is not a content conf
   copy.pages[0].title='third';
   assert.equal(b.project(copy),undefined);
   assert.equal(items.size,2);
+});
+test('R19-01/31 stale bindings and inert instance actions are excluded from delivery', async () => {
+  const project = parseWorkspace({version:1,kind:'admin',current:1,
+    data:{variables:{secret:'private-note',live:'live-search'},sources:{
+      people:{columns:[{key:'name',label:'Name'}],rows:[{id:'1',name:'Bob'}]}
+    }},
+    pages:[page(1,[
+      block(1,'table',{binding:{searchVariable:'secret',detailPage:2}}),
+      block(2,'metrics',{binding:{source:'people',filterVariable:'secret',searchVariable:'live'}}),
+      block(3,'instance',{ref:1,action:{type:'page',page:2,label:'unused'}})
+    ]), page(2,[block(1,'text')])],
+    library:[{id:1,page:2,block:1,name:'Master'}]});
+  const doc = delivery(project);
+  assert.deepEqual(doc.data.variables,{live:'live-search'});
+  assert.deepEqual(inspectDelivery(doc).issues,[]);
+  for (const format of ['html','zip','source']) {
+    const text = await readDelivery(doc, format);
+    assert.doesNotMatch(text,/private-note/);
+    assert.match(text,/live-search/);
+  }
+  project.pages[0].blocks[1].binding.filterField='name';
+  assert.equal(delivery(project).data.variables.secret,'private-note');
+});
+
+test('R19-02 a stale aggregate draft cannot overwrite a quota fallback or migration', async t => {
+  const {createDraftWriter, readDrafts} = await import('../examples/prototype-drafts.js');
+  const {draftKey} = await import('../examples/prototype-project.js');
+  const original = Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  const items = new Map([[draftKey, JSON.stringify({version:1,projects:[{...createWorkspace('admin'),version:1}]})]]);
+  let full=true;
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    get length(){return items.size;},key:i=>[...items.keys()][i],getItem:k=>items.get(k)??null,
+    setItem(k,v){if(full && k!==draftKey) throw new DOMException('quota','QuotaExceededError');items.set(k,v);}
+  }});
+  t.after(()=>{if(original) Object.defineProperty(globalThis,'localStorage',original); else delete globalThis.localStorage;});
+  const a=readDrafts().projects,b=readDrafts().projects;
+  const first=createDraftWriter(a), second=createDraftWriter(b);
+  a[0].pages[0].title='first';
+  b[0].pages[0].title='second';
+  first.project(a[0]);
+  assert.throws(()=>second.project(b[0]),{name:'QuotaExceededError'});
+  assert.equal(readDrafts().projects[0].pages[0].title,'first');
+  full=false;
+  assert.notEqual(second.project(b[0]).id,'admin');
+  assert.deepEqual(readDrafts().projects.map(p=>p.pages[0].title).sort(),['first','second']);
 });

@@ -307,17 +307,13 @@ export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
     this.toggleAttribute('data-multi-month', !yearly && this.months > 1);
     this._days.setAttribute('aria-multiselectable', String(this.range || this.multiple));
     const invalid = selection.some(day => !this._available(day)) || this.range && selection.length === 1;
-    if (this.range || this.multiple) {
-      const data = new FormData();
-      const values = invalid ? [] : [...selection];
-      const error = invalid ? hyText(this, 'Enter an available date.') : '';
-      selectionEntries.set(this, { values, ...(error && { error }) });
-      if (this.name) for (const day of values) data.append(this.name, day);
-      this.syncValue(data, !selection.length, error);
-    } else {
-      selectionEntries.delete(this);
-      this.syncValue(selection[0] ?? '', !selection.length, invalid ? hyText(this, 'Enter an available date.') : '');
-    }
+    const plural = this.range || this.multiple;
+    const values = plural ? invalid ? [] : [...selection] : [selection[0] ?? ''];
+    const data = plural ? new FormData() : values[0]!;
+    if (data instanceof FormData && this.name) for (const day of values) data.append(this.name, day);
+    this.syncValue(data, !selection.length, invalid ? hyText(this, 'Enter an available date.') : '');
+    const error = this.field.internals.willValidate && this.validationMessage;
+    selectionEntries.set(this, { values, ...(error && { error }) });
     if (yearly) { this._renderYear(view, locale); return; }
     const dates = calendarDays(view, this.weekStart);
     this._weekdays.replaceChildren(...dates.slice(0, 7).map(date => {

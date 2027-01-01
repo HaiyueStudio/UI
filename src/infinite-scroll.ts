@@ -22,7 +22,7 @@ export class HYInfiniteScroll extends HTMLElement {
   private _stopLocale: (() => void) | undefined;
   private _visible = false;
   private _state: HYInfiniteScrollState = 'idle';
-  private _lastExtent: string | undefined;
+  private _lastExtent: number | undefined;
   private _scheduled: { view: Window; id: number } | undefined;
 
   static get observedAttributes(): string[] { return ['threshold', 'disabled', 'manual', 'finished']; }
@@ -181,13 +181,17 @@ export class HYInfiniteScroll extends HTMLElement {
     this._scheduled = { view, id: view.requestAnimationFrame(() => { this._scheduled = undefined; this._check(); }) };
   }
 
-  private _extent(): string {
+  private _extent(): number {
     const target = this._target;
-    if (!target) return String((this.ownerDocument.scrollingElement?.scrollHeight ?? 0) + this.offsetTop);
-    if (target.scrollHeight > target.clientHeight) return String(target.scrollHeight);
-    // scrollHeight is clamped to the viewport until the first overflow.
-    const end = target.lastElementChild;
-    return target.scrollHeight + ':' + (end ? end.getBoundingClientRect().bottom - target.getBoundingClientRect().top : 0);
+    if (!target) return (this.ownerDocument.scrollingElement?.scrollHeight ?? 0) + this.offsetTop;
+    if (target.scrollHeight > target.clientHeight) return target.scrollHeight;
+    // Until the first overflow, measure layout progress, not animated transforms.
+    for (let node = target.lastElementChild; node; node = node.previousElementSibling) {
+      if (!(node instanceof HTMLElement) || !node.offsetHeight) continue;
+      const offset = node.offsetParent === target ? 0 : target.offsetTop + target.clientTop;
+      return node.offsetTop + node.offsetHeight - offset;
+    }
+    return 0;
   }
 
   private _check = (): void => {
@@ -197,7 +201,7 @@ export class HYInfiniteScroll extends HTMLElement {
       ? target.clientHeight > 0 && target.scrollHeight - target.clientHeight - target.scrollTop <= this.threshold
       : this._visible;
     if (!nearEnd) { this._lastExtent = undefined; return; }
-    if (this._lastExtent !== this._extent()) void this.requestLoad();
+    if (this._lastExtent === undefined || this._extent() > this._lastExtent) void this.requestLoad();
   };
 
   private _render(): void {

@@ -90,16 +90,16 @@ export class HYAddressEdit extends HTMLElement {
   set loadAreaChildren(value: HYCascaderLoadChildren | null) { this._region.loadChildren = value; }
 
   private _regionName(): string {
-    if (this._displayRegion.trim()) return this._displayRegion;
+    const fallback = this._displayRegion.trim();
     const labels = [];
     let options = this._region.options;
     for (const value of this._unresolvedRegion ?? this._region.value) {
       const option = options.find(item => item.value === value);
-      if (!option) return '';
+      if (!option) return fallback;
       labels.push(option.label);
       options = option.children ?? [];
     }
-    return labels.join(' ');
+    return labels.join(' ') || fallback;
   }
 
   get value(): HYAddress {

@@ -7,6 +7,19 @@ export const dataValueLimit = 1000;
 const scalar = value => value === null || typeof value === 'boolean' || Number.isFinite(value) || text(value, dataValueLimit);
 const hasState = value => sourceStates.some(([key]) => key === value);
 
+// Use only the fields read by this block's live renderer, including for old imports.
+export function activeBinding({ type, binding }) {
+  if (!binding) return;
+  const { source, variable, filterField, filterVariable, searchVariable, selectionVariable, detailPage } = binding;
+  if (type === 'input') return variable ? { variable } : undefined;
+  if (!source) return;
+  if (type === 'data-filter') return { source, variable, filterField };
+  if (type === 'data-form') return { source, selectionVariable };
+  if (!['metrics', 'table', 'data-list'].includes(type)) return;
+  return { source, searchVariable, ...(filterField && { filterField, filterVariable }),
+    ...(type !== 'metrics' && { selectionVariable, detailPage }) };
+}
+
 export function parsePrototypeData(raw) {
   if (raw === undefined) return { variables: {}, sources: {} };
   if (!object(raw) || !object(raw.variables) || !object(raw.sources)) throw new Error('变量和数据源需要使用 JSON 对象');

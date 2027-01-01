@@ -88,6 +88,7 @@ test('R18-08 stale edits fork the project and each tab reopens its own version',
   await expect(page.locator('#prototype-title')).toHaveValue('first');
   await other.reload();
   await expect(other.locator('#prototype-title')).toHaveValue('textbox1');
+  await expect(other.locator('#prototype-x')).toHaveValue('65');
   await expect(other.locator('#prototype-active-project')).toContainText('冲突副本');
 });
 
@@ -189,4 +190,69 @@ test('R18-32 shared fonts remain until the last surface is removed', async ({pag
     await Promise.resolve();
     return [both,one,count(),fontSource(name)===undefined];
   })).toEqual([1,1,0,true]);
+});
+
+test('R19-03/14/29 canvas changes and arrow keys preserve active breakpoint dimensions and history', async ({page}) => {
+  await open(page,[block(1,'rectangle',{size:{width:120,widthMode:'fixed'},breakpoints:{mobile:{size:{width:140}}}})]);
+  const frame = page.locator('.prototype-edit-frame[data-block-id="1"]');
+  const height = page.locator('#prototype-canvas-height');
+  await height.fill('700'); await height.press('Tab');
+  await expect(frame).toHaveAttribute('width','120');
+  await page.locator('#prototype-viewport').press('ArrowRight');
+  await expect(frame).toHaveAttribute('width','120');
+  await page.getByLabel('设备断点').selectOption('mobile');
+  await height.fill('710'); await height.press('Tab');
+  await expect(frame).toHaveAttribute('width','140');
+  await frame.locator('.handle.e').press('ArrowRight');
+  const width = async () => (await draft(page)).pages[0].blocks[0].breakpoints.mobile.size.width;
+  await expect.poll(width).toBe(141);
+  await page.locator('#prototype-undo').click();
+  await expect(frame).toHaveAttribute('width','140');
+  await page.locator('#prototype-redo').click();
+  await page.reload();
+  await expect(frame).toHaveAttribute('width','141');
+  expect((await draft(page)).pages[0].blocks[0].size.width).toBe(120);
+});
+
+test('R19-04 right pinned children follow effective mobile width', async ({page}) => {
+  await open(page,[block(1,'form',{width:340,props:{compose:true},layout:{mode:'free'},breakpoints:{mobile:{size:{width:220}}}}),
+    block(2,'rectangle',{x:110,parentId:1,region:'body',width:100,pinX:'end'})]);
+  await page.getByLabel('设备断点').selectOption('mobile');
+  const width=page.locator('#prototype-width');
+  await width.fill('250'); await width.press('Tab');
+  const position = async () => (await draft(page)).pages[0].blocks[1].x;
+  await expect.poll(position).toBe(140);
+  await page.locator('#prototype-undo').click();
+  await expect.poll(position).toBe(110);
+});
+
+test('R19-05/15 inline text survives reload and changing layers commits geometry', async ({page}) => {
+  await open(page,[block(1,'textbox'),block(2,'rectangle',{x:360})]);
+  const frame=page.locator('.prototype-edit-frame[data-block-id="1"]');
+  await frame.click();
+  await page.locator('#prototype-viewport').press('Enter');
+  await page.locator('.prototype-inline').fill('inline draft');
+  await expect.poll(async () => (await draft(page)).pages[0].blocks[0].text).toBe('inline draft');
+  await page.reload();
+  await frame.click();
+  await expect(page.locator('#prototype-text')).toHaveValue('inline draft');
+  await page.locator('#prototype-viewport').press('Enter');
+  await page.locator('.prototype-inline').fill('discarded');
+  await page.locator('.prototype-inline').press('Escape');
+  await page.locator('#prototype-x').fill('130');
+  await page.locator('.prototype-edit-frame[data-block-id="2"]').click();
+  const [first, second] = (await draft(page)).pages[0].blocks;
+  expect([first.x,second.x,first.text]).toEqual([130,360,'inline draft']);
+});
+
+test('R19-13 an untouched tab never forks a default template', async ({page,context}) => {
+  await open(page);
+  const other = await context.newPage();
+  await open(other);
+  await page.locator('#prototype-title').fill('edited');
+  await page.locator('#prototype-title').press('Tab');
+  await other.mouse.click(1,1);
+  await other.reload();
+  await expect(other.locator('#prototype-title')).toHaveValue('edited');
+  expect(await other.evaluate(() => Object.keys(localStorage).filter(k=>k.includes(':project:')))).toEqual([key]);
 });

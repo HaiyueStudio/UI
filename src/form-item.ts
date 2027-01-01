@@ -1,6 +1,6 @@
 import { hyText, watchLocale } from './internal/locale.js';
 import { finiteNumber } from './internal/numbers.js';
-import { captureFormValidation, captureScopedFormFields, equalControlValue, formNormalizerChanged, readFieldValue, readFormValues, usesCommittedValueEvents, validateFormItem, type FormValidation } from './internal/form-control.js';
+import { captureFormValidation, captureScopedFormFields, equalControlValue, formNormalizerChanged, readFieldValue, readFormValues, submissionValue, usesCommittedValueEvents, validateFormItem, type FormValidation } from './internal/form-control.js';
 
 export type HYFormItemStatus = '' | 'validating' | 'success' | 'error';
 export type HYFormValidateTrigger = 'blur' | 'change' | 'submit';
@@ -76,7 +76,7 @@ export class HYFormItem extends HTMLElement {
     this.addEventListener('input', this._onInput, { signal }); this.addEventListener('change', this._onChange, { signal }); this.addEventListener('focusout', this._onBlur, { signal });
     this.addEventListener('value-change', event => {
       const field = event.target as HTMLElement | null;
-      if (usesCommittedValueEvents(field) || field && ['HY-SELECT', 'HY-DATE-PICKER', 'HY-TIME-PICKER', 'HY-CASCADER', 'HY-RANGE', 'HY-INPUT-NUMBER'].includes(field.tagName)) this._onInput(event);
+      if (usesCommittedValueEvents(field) || field && ['HY-SELECT', 'HY-DATE-PICKER', 'HY-TIME-PICKER', 'HY-CASCADER', 'HY-AREA-PICKER', 'HY-RANGE', 'HY-INPUT-NUMBER'].includes(field.tagName)) this._onInput(event);
     }, { signal });
     this._slot.addEventListener('slotchange', this._sync, { signal });
     this._labelHint.addEventListener('slotchange', this._sync, { signal });
@@ -184,7 +184,8 @@ export class HYFormItem extends HTMLElement {
     try {
       const normalized = run.normalized?.get(this);
       if (normalized && 'error' in normalized) throw normalized.error;
-      const value = normalized ? normalized.value : this.normalizeValue ? this.normalizeValue(rawValue) : rawValue;
+      const submitted = submissionValue(field, rawValue);
+      const value = normalized ? normalized.value : this.normalizeValue ? this.normalizeValue(submitted) : submitted;
       for (const rule of rules) {
         let error = '';
         const empty = value === undefined || value === null || value === false || typeof value === 'string' && !value.trim() || Array.isArray(value) && value.length === 0;

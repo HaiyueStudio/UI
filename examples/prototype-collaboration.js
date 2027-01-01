@@ -85,10 +85,12 @@ export function initializeCollaboration({ board, state, open, apply, indicator, 
       const local = snapshot(active.project);
       const sent = active.savedEdit === revision ? active.base : stamp(local);
       const pending = active.unacknowledged;
+      // After a transport failure, ask the room what arrived before sending
+      // another snapshot against the same revision.
       if (sent !== active.base && !pending) active.unacknowledged = { sent, revision };
       const result = await post(active.key, {
         revision: active.revision,
-        content: sent !== active.base ? local : undefined,
+        content: !pending && sent !== active.base ? local : undefined,
       }, active.controller.signal);
       if (active !== room) return;
       cursors(result.peers);
@@ -118,7 +120,7 @@ export function initializeCollaboration({ board, state, open, apply, indicator, 
           active.base = latest;
           active.savedEdit = current.revision;
         }
-      } else if (result.accepted || sent === active.base) {
+      } else if (result.accepted || (!pending && sent === active.base)) {
         active.base = sent;
         active.savedEdit = revision;
       }

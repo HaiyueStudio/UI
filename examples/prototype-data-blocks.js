@@ -1,4 +1,4 @@
-import { dataValueLimit } from './prototype-data.js';
+import { activeBinding, dataValueLimit } from './prototype-data.js';
 
 function element(tag, text = '', className = '') {
   const node = document.createElement(tag);
@@ -51,7 +51,10 @@ function renderInput(content, item, context) {
     input.disabled = context.session.get(variable) === undefined;
   });
   input.addEventListener('input', () => {
-    if (input.value.length > dataValueLimit) input.value = input.value.slice(0, dataValueLimit);
+    if (input.value.length > dataValueLimit) {
+      const end = input.value.charCodeAt(dataValueLimit - 1);
+      input.value = input.value.slice(0, end >= 0xd800 && end <= 0xdbff ? dataValueLimit - 1 : dataValueLimit);
+    }
     context.session.set(variable, input.value);
   });
   content.append(input);
@@ -197,7 +200,6 @@ function renderForm(content, item, context) {
       input.setAttribute('aria-label', column.label);
       input.setAttribute('required', '');
       if (column.options) input.replaceChildren(...column.options.map(value => new Option(value, value)));
-      else if (typeof row[column.key] === 'number') input.setAttribute('type', 'number');
       else input.setAttribute('maxlength', String(dataValueLimit));
       controls.set(column.key, input);
       field.append(caption, input);
@@ -206,6 +208,10 @@ function renderForm(content, item, context) {
     syncFields = () => {
       const draft = session.draft(draftKey) ?? {};
       for (const [key, input] of controls) {
+        if (input.localName === 'hy-input') {
+          const type = typeof currentRow[key] === 'number' ? 'number' : 'text';
+          if (input.type !== type) input.type = type;
+        }
         const value = Object.hasOwn(draft, key) ? draft[key] : fieldValue(currentRow, key);
         if (input.value !== value) input.value = value;
       }
@@ -247,10 +253,12 @@ export const dataBlockTypes = ['input', 'metrics', 'table', 'data-filter', 'data
 export function renderBoundPrototypeBlock(content, item, context) {
   if (!dataBlockTypes.includes(item.type)) return false;
   const custom = item.type.startsWith('data-');
-  if (!item.binding || (!item.binding.source && !item.binding.variable) || !context) {
+  const binding = activeBinding(item);
+  if (!binding || !context) {
     if (custom) content.append(element('h3', item.title), element('p', '在组件配置中选择数据绑定'));
     return custom;
   }
+  item = { ...item, binding };
   if (item.type === 'input') renderInput(content, item, context);
   else if (item.type === 'data-filter') renderFilter(content, item, context);
   else if (item.type === 'data-form') renderForm(content, item, context);

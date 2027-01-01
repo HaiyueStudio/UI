@@ -1,5 +1,5 @@
 import { hyText, watchLocale } from './internal/locale.js';
-import { captureFormFields, captureFormValidation, captureScopedFormFields, equalFieldValue, fieldPath, formNormalizerChanged, isCheckable, readFieldValue, readFormValues, resolveFieldName, selectionEntries, usesCommittedValueEvents, usesMultipleDates, usesPluralValue, validateFormItem, type FormValidation } from './internal/form-control.js';
+import { captureFormFields, captureFormValidation, captureScopedFormFields, equalFieldValue, fieldPath, formNormalizerChanged, isCheckable, readFieldValue, readFormValues, resolveFieldName, selectionEntries, submissionValue, usesCommittedValueEvents, usesMultipleDates, usesPluralValue, validateFormItem, type FormValidation } from './internal/form-control.js';
 
 export type HYFormValue = FormDataEntryValue | FormDataEntryValue[];
 type SettableFormValue = string | number | boolean | readonly (string | number)[] | readonly (readonly (string | number)[])[];
@@ -669,7 +669,7 @@ export class HYForm extends HTMLElement {
         const item = field.closest<FormItem>('hy-form-item');
         if (!item?.normalizeValue || item.name !== name || item.closest('hy-form') !== this) continue;
         try {
-          const value = item.normalizeValue(readFieldValue(field));
+          const value = item.normalizeValue(submissionValue(field, readFieldValue(field)));
           if (!normalized.has(item)) normalized.set(item, { value });
           const at = replacements.get(name) ?? new Map();
           at.set(index, this._normalizeEntries(value));
@@ -813,7 +813,7 @@ export class HYForm extends HTMLElement {
       let normalized = entries;
       let error = disabled ? undefined : selectionEntries.get(field)?.error;
       if (normalizer && entries.length) {
-        try { normalized = [...this._normalizeEntries(normalizer(raw))]; }
+        try { normalized = [...this._normalizeEntries(normalizer(submissionValue(field, raw)))]; }
         catch (cause) { error = cause instanceof Error && cause.message || hyText(this, 'Validation failed'); }
       }
       const saved = this._preservedValues.get(name) ?? [];

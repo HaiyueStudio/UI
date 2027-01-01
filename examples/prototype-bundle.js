@@ -13,7 +13,7 @@ const dependencies = {
   navigation: 'button',
   metrics: 'statistic button',
   chart: 'button',
-  table: 'input table',
+  table: 'input table button',
   layers: 'tree',
   stage: 'window button',
   properties: 'input button',

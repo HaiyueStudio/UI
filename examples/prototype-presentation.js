@@ -49,8 +49,8 @@ export function parsePrototypeTheme(value) {
   return fields;
 }
 
-export function applyPrototypeTheme(element, theme) {
-  applyTokens(element,theme?.tokens);
+export function applyPrototypeTheme(element, theme, inheritTokens = false) {
+  if (!inheritTokens) applyTokens(element,theme?.tokens);
   for (const [key, , names, min] of themeFields) {
     const value = theme?.[key];
     for (const name of names) {

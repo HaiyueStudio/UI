@@ -1,3 +1,4 @@
+import { activeBinding } from './prototype-data.js';
 import { mapMock } from './prototype-mock.js';
 import { prototypeFlowEdges } from './prototype-flow.js';
 import { prototypeLink } from './prototype-page.js';
@@ -26,7 +27,8 @@ function scopedData(workspace, pages) {
     if (typeof value === 'string' && value.startsWith('$')) variables.add(value.slice(1));
   };
   function collect(block) {
-    const { binding, events } = block;
+    const { events } = block;
+    const binding = activeBinding(block);
     if (binding) {
       sources.add(binding.source);
       for (const key of ['variable', 'filterVariable', 'searchVariable', 'selectionVariable']) variables.add(binding[key]);

@@ -92,10 +92,15 @@ export function validTokenBindings(bindings) {
 // Rebuild at board setup; share one lookup across the synchronous layer render.
 function tokenBatch(set) {
   const index = indexTokens(set);
-  const batch = { mode: set.mode, rows: set.rows, index, values: resolveTokens(set, set.mode, index) };
-  renderTokens.set(set, batch);
-  queueMicrotask(() => { if (renderTokens.get(set) === batch) renderTokens.delete(set); });
-  return batch;
+  return { mode: set.mode, rows: set.rows, index, values: resolveTokens(set, set.mode, index) };
+}
+
+// Share one snapshot across nested instances. Standalone calls always see current values.
+export function withTokenBatch(set, render) {
+  if (!set || renderTokens.has(set)) return render();
+  renderTokens.set(set, tokenBatch(set));
+  try { return render(); }
+  finally { renderTokens.delete(set); }
 }
 export function bindTokens(block, set) {
   if (!set || !block.tokens) return block;
@@ -123,7 +128,7 @@ export function bindTokens(block, set) {
 export function applyTokens(element, set) {
   for (const key of Array.from(element.style)) if (key.startsWith(prefix)) element.style.removeProperty(key);
   if (!set) return;
-  const { values } = tokenBatch(set);
+  const { values } = renderTokens.get(set) ?? tokenBatch(set);
   for (const { name, type } of set.rows)
     element.style.setProperty(prefix + type + '-' + name, values.get(name) + suffix(type));
 }

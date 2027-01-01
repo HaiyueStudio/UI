@@ -1,3 +1,4 @@
+import { activeBinding } from './prototype-data.js';
 import { panels } from './prototype-containers.js';
 import { prototypeDevices } from './prototype-layout.js';
 import { pageLabel, startPrototypePage, visiblePrototypeBlocks } from './prototype-presentation.js';
@@ -22,7 +23,7 @@ export function prototypeFlowEdges(workspace, visible = visiblePrototypeBlocks(w
     for (const event of block.events??[]) for (const step of event.steps) {
       if (step.type==='page' || step.type==='overlay') link(step,block.title);
     }
-    const action = block.action;
+    const action = block.type === 'instance' ? undefined : block.action;
     if (action?.type === 'page' || action?.type === 'overlay') link(action, label);
     else if (action?.type === 'tab') {
       const targetBlock = local.byId.get(action.target);
@@ -34,7 +35,7 @@ export function prototypeFlowEdges(workspace, visible = visiblePrototypeBlocks(w
     } else if (action) {
       edges.push({ page, source, label, targetLabel: action.type === 'back' ? '返回上一页' : '弹窗 ' + action.title, activeOn });
     }
-    if (['data-list', 'table'].includes(block.type) && block.binding?.detailPage) {
+    if (activeBinding(block)?.detailPage) {
       link({ type: 'page', page: block.binding.detailPage }, block.title, '选择记录 → ');
     }
     if (block.type === 'data-form' && block.submit) {

@@ -398,6 +398,8 @@ function renderDataBindingFields(host, { block, data, pages, control, change }) 
       if (value === '') delete next[key];
       else next[key] = key === 'detailPage' ? Number(value) : value;
       if (key === 'source' && !data?.sources?.[value]?.columns.some(column => column.key === next.filterField)) delete next.filterField;
+      if (key === 'source' && !value) { change({ binding: undefined }); return; }
+      if (!next.filterField) delete next.filterVariable;
       change({ binding: Object.keys(next).length ? next : undefined });
     }, { options: [['', empty], ...choices] });
   }

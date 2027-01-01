@@ -1,7 +1,7 @@
 import {renderExtension} from './prototype-extensions.js';
 import { installActions } from './prototype-actions.js';
 import { prepareTransition, installMotion, closeAnimated } from './prototype-motion.js';
-import { bindTokens } from './prototype-tokens.js';
+import { bindTokens, withTokenBatch } from './prototype-tokens.js';
 import { applyDesign, artwork, renderArtwork } from './prototype-design.js';
 import { composedRegions, configureComposition } from './prototype-containers.js';
 import { basicContainers, renderWidget, widgets } from './prototype-widgets.js';
@@ -414,7 +414,7 @@ export function createPrototypeBlock(item, project, editing = false, onAction, c
     const inner = node('div');
     const { width, height } = source.root;
     renderPrototypePage(inner, { ...project, width, height, layout: undefined, breakpoints: undefined, blocks: source.blocks },
-      context.navigate, { ...context, editing, scope: (context.scope ?? project.id) + '/instance-' + item.id });
+      context.navigate, { ...context, editing, inheritTokens:true, scope: (context.scope ?? project.id) + '/instance-' + item.id });
     inner.classList.add('prototype-instance-board');
     content.append(inner);
     return content;
@@ -474,11 +474,11 @@ export function createPrototypeBlock(item, project, editing = false, onAction, c
   return content;
 }
 
-export function setPrototypeBoard(board, project, device = 'desktop', theme) {
+export function setPrototypeBoard(board, project, device = 'desktop', theme, inheritTokens = false) {
   board.className = 'prototype-board';
   board.dataset.prototype = project.kind;
   board.dataset.device = device;
-  applyPrototypeTheme(board, theme);
+  applyPrototypeTheme(board, theme, inheritTokens);
   if (project.background) board.style.setProperty('--prototype-canvas',project.background);
   board.toggleAttribute('data-responsive', usesResponsiveLayout(project));
   applyPrototypeLayout(board, effectiveLayout(project, device, theme?.spacing));
@@ -581,8 +581,12 @@ function overlayPresenter(board, project, workspace, navigate, options) {
   };
 }
 
-export function renderPrototypePage(board, project, navigate, {
-  device = 'desktop', session, workspace, signal, editing = false, snapshot = false, portal, openOverlay, onCloseOverlay, scope = project.id, preserveOverlay = false,
+export function renderPrototypePage(board, project, navigate, options = {}) {
+  return withTokenBatch(options.workspace?.theme?.tokens, () => renderBoard(board, project, navigate, options));
+}
+
+function renderBoard(board, project, navigate, {
+  device = 'desktop', session, workspace, signal, editing = false, snapshot = false, portal, openOverlay, onCloseOverlay, scope = project.id, preserveOverlay = false, inheritTokens = false,
 } = {}) {
   const transition=prepareTransition(board,project,editing || snapshot);
   const previousOverlay = preserveOverlay ? presentedOverlays.get(board) : undefined;
@@ -602,7 +606,7 @@ export function renderPrototypePage(board, project, navigate, {
       if (submit?.page) navigate?.(submit.page);
     },
   };
-  setPrototypeBoard(board, project, device, workspace?.theme);
+  setPrototypeBoard(board, project, device, workspace?.theme, inheritTokens);
   board.classList.add('prototype-preview-board');
   const layers = new Map(project.blocks.map((item, index) => [item.id, index + 1]));
   const byParent = groupPrototypeBlocks(project.blocks);
