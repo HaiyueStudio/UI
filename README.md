@@ -1781,7 +1781,7 @@ Syntax colors follow the selected skin; short examples fit their contents and lo
 
 在[原型编辑器](https://haiyuestudio.github.io/UI/examples/prototype-editor/)中搭建多画板页面，配置响应式布局、数据与交互，导出离线 HTML、项目源码或图片。草稿保存在当前浏览器。临时协作需要本地示例服务器。
 
-参见[原型编辑器使用说明](https://github.com/HaiyueStudio/UI/blob/v0.6.0/docs/prototype-editor.md)了解快捷键、组件复用、协作和交付范围。
+参见[原型编辑器使用说明](https://github.com/HaiyueStudio/UI/blob/v0.6.1/docs/prototype-editor.md)了解快捷键、组件复用、协作和交付范围。
 
 ## Empty, Result, Avatar, Card and Descriptions
 
