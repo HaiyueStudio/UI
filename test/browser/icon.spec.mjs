@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-const deviceIcons = ['gamepad', 'apple', 'android', 'wifi'];
 import { mount } from './comparison-audit-fixture.mjs';
+
+const searchableIcons = ['gamepad', 'apple', 'android', 'wifi', 'history', 'params', 'command', 'options'];
 
 test('Icon registers explicitly and renders every published SVG name', async ({ page }) => {
   await page.goto('/test/browser/expandable.html');
@@ -32,7 +33,7 @@ test('Icon registers explicitly and renders every published SVG name', async ({ 
   expect(result.names).toEqual([...new Set(result.names)].sort());
   expect(result.names.length).toBeGreaterThanOrEqual(80);
   expect(result.names).toEqual(expect.arrayContaining([
-    'arrow-left', 'search', 'plus', 'success', 'folder', 'chart-bar', 'fullscreen', 'fullscreen-exit', ...deviceIcons,
+    'arrow-left', 'search', 'plus', 'success', 'folder', 'chart-bar', 'fullscreen', 'fullscreen-exit', ...searchableIcons,
   ]));
 });
 
@@ -112,7 +113,7 @@ test('gallery displays searchable icons and an icon slotted into a Button', asyn
   await query.fill('chevron');
   await expect(demo.locator('#icon-catalog li')).toHaveCount(7);
   await expect(demo.locator('#icon-count')).toHaveText('7 个图标');
-  for (const name of deviceIcons) {
+  for (const name of searchableIcons) {
     await query.fill(name.toUpperCase());
     const entries = demo.locator('#icon-catalog li');
     await expect(entries).toHaveText([name]);
