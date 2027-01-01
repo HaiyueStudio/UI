@@ -1,3 +1,4 @@
+import { selectionEntries } from './internal/form-control.js';
 import { addCalendarMonths, addDays, addMonths, calendarDays, parseISODate, toISODate, toISOWeek } from './internal/date-grid.js';
 import { decodeStringList, encodeStringList, HYEditableValue, HY_EDITOR_STYLES, HY_VALUE_ATTRIBUTES } from './internal/editable-value.js';
 import { hyLocale, hyText } from './internal/locale.js';
@@ -308,9 +309,15 @@ export class HYCalendar extends HYEditableValue<string, HTMLButtonElement> {
     const invalid = selection.some(day => !this._available(day)) || this.range && selection.length === 1;
     if (this.range || this.multiple) {
       const data = new FormData();
-      if (this.name && !invalid) for (const day of selection) data.append(this.name, day);
-      this.syncValue(data, !selection.length, invalid ? hyText(this, 'Enter an available date.') : '');
-    } else this.syncValue(selection[0] ?? '', !selection.length, invalid ? hyText(this, 'Enter an available date.') : '');
+      const values = invalid ? [] : [...selection];
+      const error = invalid ? hyText(this, 'Enter an available date.') : '';
+      selectionEntries.set(this, { values, ...(error && { error }) });
+      if (this.name) for (const day of values) data.append(this.name, day);
+      this.syncValue(data, !selection.length, error);
+    } else {
+      selectionEntries.delete(this);
+      this.syncValue(selection[0] ?? '', !selection.length, invalid ? hyText(this, 'Enter an available date.') : '');
+    }
     if (yearly) { this._renderYear(view, locale); return; }
     const dates = calendarDays(view, this.weekStart);
     this._weekdays.replaceChildren(...dates.slice(0, 7).map(date => {

@@ -1,3 +1,4 @@
+import { selectionEntries } from './internal/form-control.js';
 import { hyText, watchLocale } from './internal/locale.js';
 import { upgradeProperties } from './internal/upgrade-properties.js';
 
@@ -138,19 +139,20 @@ export class HYSelector extends HTMLElement {
     this._group.setAttribute('aria-label', this.getAttribute('aria-label') ?? hyText(this, 'Select an option'));
     const name = this.getAttribute('name');
     const data = new FormData();
-    let selectedAvailable = false;
+    const available: string[] = [];
     for (const option of this._options) {
       const input = this._inputs.get(option.value);
       if (!input) continue;
       input.disabled = disabled || Boolean(option.disabled);
       input.checked = values.has(option.value);
       if (input.checked && !input.disabled) {
-        selectedAvailable = true;
+        available.push(option.value);
         if (name) data.append(name, option.value);
       }
     }
     this._internals.setFormValue(disabled || !name ? null : data);
-    const missing = !disabled && this.hasAttribute('required') && !selectedAvailable;
+    const missing = !disabled && this.hasAttribute('required') && !available.length;
+    selectionEntries.set(this, { values: available, ...(missing && { error: hyText(this, 'Please choose a value.') }) });
     if (missing) {
       const anchor = [...this._inputs.values()].find(input => !input.disabled);
       this._internals.setValidity({ valueMissing: true }, hyText(this, 'Please choose a value.'), anchor);

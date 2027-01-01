@@ -52,6 +52,7 @@ export class HYUpload extends HTMLElement {
   private _rows = new Map<string, { row: HTMLLIElement; name: HTMLElement; status: HTMLElement; progress: HTMLProgressElement; remove: HTMLButtonElement; retry: HTMLButtonElement }>();
   private readonly _thumbnails = new Map<string, { file: File; url: string }>();
   private _viewer: HYImageViewer | null = null;
+  private _gridObserver: ResizeObserver | undefined;
   private _previewUid: string | null = null;
   private _previewIds: readonly string[] = [];
   private _renderFile: ((file: HYUploadFile) => Node | string) | null = null;
@@ -84,6 +85,7 @@ export class HYUpload extends HTMLElement {
       [part~="file-presentation"] { min-width: 0; display: flex; align-items: center; gap: var(--hy-space-3, 6px); }
       [part~="file-thumbnail"] { display: block; width: 42px; height: 42px; object-fit: cover; }
       :host([list-type="picture-card"]) ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: var(--hy-space-4, 8px); }
+      :host([list-type="picture-card"]) hy-sortable { --hy-sortable-gap: var(--hy-space-4, 8px); }
       :host([list-type="picture-card"]) li { padding: var(--hy-space-4, 8px); border: 1px solid var(--hy-border-color, #303746); }
       :host([list-type="picture-card"]) [part~="file-presentation"] { grid-column: 1 / -1; flex-direction: column; align-items: stretch; }
       :host([list-type="picture-card"]) [part~="file-thumbnail"] { width: 100%; height: 96px; }
@@ -119,6 +121,7 @@ export class HYUpload extends HTMLElement {
   disconnectedCallback(): void { this._stopLocale?.(); this._stopLocale = null;
     this._listeners?.abort(); this._listeners = null; this._selection++; this.abort(); this._drop.reset();
     this._abortRemovals();
+    this._gridObserver?.disconnect(); this._gridObserver = undefined;
     this._viewer?.dispose();
     this._previewUid = null; this._previewIds = [];
     for (const thumbnail of this._thumbnails.values()) URL.revokeObjectURL(thumbnail.url);
@@ -400,7 +403,16 @@ export class HYUpload extends HTMLElement {
     let reason: 'success' | 'error';
     try {
       const response = await request({ file: file.file, ...(file.relativePath ? { relativePath: file.relativePath } : {}), signal: controller.signal, onProgress: percent => {
-        if (!controller.signal.aborted && this._requests.get(uid) === controller && Number.isFinite(percent)) { file.percent = Math.max(0, Math.min(100, percent)); this._sync(); this._emit(file, 'progress'); }
+        if (!controller.signal.aborted && this._requests.get(uid) === controller && Number.isFinite(percent)) {
+          file.percent = Math.max(0, Math.min(100, percent));
+          const record = this._rows.get(uid);
+          if (record) {
+            record.progress.value = file.percent;
+            record.status.textContent = Math.round(file.percent) + '%';
+            if (this._renderFile) this._renderName(record.name, file);
+          }
+          this._emit(file, 'progress');
+        }
       } });
       if (controller.signal.aborted || this._requests.get(uid) !== controller) return;
       file.response = response; file.status = 'done'; file.percent = 100; reason = 'success';
@@ -414,6 +426,14 @@ export class HYUpload extends HTMLElement {
   private _notifyValueChange(): void { this.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }
   private _emit(file: HYUploadFile, reason: HYUploadChangeReason): void { this.dispatchEvent(new CustomEvent<HYUploadChangeDetail>('upload-change', { detail: { file: { ...file }, fileList: this.fileList, reason }, bubbles: true, composed: true })); }
   private _reject(file: File, reason: HYUploadRejectReason, message: string): void { this._message.textContent = `${file.name}: ${message}`; this.dispatchEvent(new CustomEvent<HYUploadRejectDetail>('file-reject', { detail: { file, reason, message }, bubbles: true, composed: true })); }
+  private _syncColumns = (): void => {
+    const grid = this._sortable.shadowRoot?.querySelector('[part~="items"]');
+    if (!grid || !grid.clientWidth) return;
+    const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+    const columns = Math.max(1, Math.min(12, Math.floor((grid.clientWidth + gap) / (128 + gap))));
+    if (this._sortable.columns !== columns) this._sortable.columns = columns;
+  };
+
   private _syncPreview(): void {
     if (!this._viewer || this._previewUid === null) return;
     const pictures = this._files.flatMap(file => {
@@ -449,6 +469,16 @@ export class HYUpload extends HTMLElement {
     this._zone.setAttribute('aria-disabled', String(disabled)); this._list.hidden = this.sortable || !this.showFileList || !this._files.length;
     this._sortable.hidden = !this.sortable || !this.showFileList || !this._files.length;
     if (this._sortable.disabled !== disabled) this._sortable.disabled = disabled;
+    const cards = this.sortable && this.listType === 'picture-card';
+    const direction = cards ? 'grid' : 'vertical';
+    if (this._sortable.direction !== direction) this._sortable.direction = direction;
+    if (cards && this.isConnected && !this._gridObserver) {
+      this._gridObserver = new ResizeObserver(this._syncColumns);
+      this._gridObserver.observe(this._sortable);
+      this._syncColumns();
+    } else if (!cards && this._gridObserver) {
+      this._gridObserver.disconnect(); this._gridObserver = undefined;
+    }
     const parent = this.sortable ? this._sortable : this._list;
     for (const [uid, thumbnail] of this._thumbnails) {
       if (this._files.some(file => file.uid === uid && file.file === thumbnail.file)) continue;

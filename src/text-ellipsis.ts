@@ -126,11 +126,14 @@ export class HYTextEllipsis extends HTMLElement {
 
   private _fit(content: string, limit: number): string {
     const probe = this._probe;
-    const text = this.ownerDocument.createTextNode('');
+    const text = this.ownerDocument.createElement('span');
+    text.part.add('text');
     probe.replaceChildren(text);
     if (this.expandable) {
-      const action = this.ownerDocument.createElement('span');
-      action.className = 'action';
+      const action = this._action.cloneNode(false) as HTMLButtonElement;
+      action.hidden = false;
+      action.inert = true;
+      action.tabIndex = -1;
       action.textContent = this.expandText;
       probe.append(action);
     }
@@ -146,12 +149,12 @@ export class HYTextEllipsis extends HTMLElement {
     // Measure the real label and line wrapping. Slice only at complete grapheme boundaries.
     let low = 0;
     let high = positions.length - 2;
-    text.data = dots;
+    text.textContent = dots;
     const fits = () => probe.offsetHeight <= limit && probe.scrollWidth <= probe.clientWidth;
     if (!fits()) return '';
     while (low < high) {
       const count = Math.ceil((low + high) / 2);
-      text.data = slice(count);
+      text.textContent = slice(count);
       if (fits()) low = count;
       else high = count - 1;
     }

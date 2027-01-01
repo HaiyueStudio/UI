@@ -81,7 +81,7 @@ export function parsePrototypeLibrary(value) {
 }
 
 export function validPrototypeInstance(block,validImage) {
-  if (block.type !== 'instance') return true;
+  if (block.type !== 'instance') return block.overrides === undefined && block.ref === undefined;
   if (!id(block.ref)) return false;
   if (block.overrides === undefined) return true;
   return record(block.overrides) && Object.keys(block.overrides).length <= 500 &&
@@ -145,6 +145,7 @@ export function* visiblePrototypeBlocks(workspace, pages = workspace.pages) {
         yield { page, block, source: block, activeOn };
         continue;
       }
+      yield { page, block, source: block, local, tabPage: page.id, activeOn };
       yield* instanceMembers(instance,page,block,activeOn,workspace,1);
     }
   }
@@ -160,7 +161,10 @@ function* instanceMembers(instance,page,source,parentDevices,workspace,depth) {
       continue;
     }
     const nested=depth<10 && resolveInstance(member,workspace);
-    if (nested) yield* instanceMembers(nested,page,source,activeOn,workspace,depth+1);
+    if (nested) {
+      yield { page, block:member, source, local:projected, tabPage:instance.page.id, activeOn };
+      yield* instanceMembers(nested,page,source,activeOn,workspace,depth+1);
+    }
     else yield {page,block:member,source,activeOn};
   }
 }

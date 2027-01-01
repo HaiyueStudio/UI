@@ -138,7 +138,7 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
   connectedCallback(): void {
     if (this._connected) return;
     this._connected = true;
-    upgradeProperties(this, 'getItemHeight', 'getItemKey', 'renderItem', 'items');
+    upgradeProperties(this, 'height', 'itemHeight', 'overscan', 'getItemHeight', 'getItemKey', 'renderItem', 'items');
     this._syncAttributes();
     this._viewport.addEventListener('scroll', this._onScroll, { passive: true });
     this._window.addEventListener('click', this._onClick);
@@ -301,12 +301,14 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
       : calculateVirtualListRange(this._items.length, this._itemHeight, viewport, scrollTop, this._overscan);
   }
 
+  private _renderGeneration = 0;
   private _renderWindow(force = false): void {
     const count = this._items.length;
     this._spacer.hidden = count === 0;
     this._empty.hidden = count !== 0;
 
     if (count === 0) {
+      this._renderGeneration++;
       this._replaceRows([]);
       this._range = null;
       return;
@@ -319,6 +321,7 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
       && range.visibleStartIndex === this._range.visibleStartIndex
       && range.visibleEndIndex === this._range.visibleEndIndex) return;
 
+    const generation = ++this._renderGeneration;
     this._range = range;
     this._window.style.transform = `translateY(${this._offset(range.startIndex)}px)`;
     const rows: HTMLElement[] = [];
@@ -337,6 +340,7 @@ export class HYVirtualList<T = unknown> extends HTMLElement {
       const content = this._renderItem
         ? this._renderItem(item, index)
         : String(item ?? '');
+      if (generation !== this._renderGeneration) return;
       if (content instanceof Node) row.append(content);
       else row.textContent = String(content);
       rows.push(row);

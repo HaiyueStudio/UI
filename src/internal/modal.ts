@@ -29,6 +29,7 @@ export class HYModal extends HTMLElement {
   private _session = 0;
   private _closeReason: HYModalCloseDetail['reason'] = 'programmatic';
   private _closeAnimation: Animation | undefined;
+  private _closeTimer: ReturnType<typeof setTimeout> | undefined;
   private _pointerDownOutside = false;
   private readonly _drag = new HYPointerDrag();
   private _dragX = 0;
@@ -254,6 +255,8 @@ export class HYModal extends HTMLElement {
 
   private _cancelCloseAnimation(): void {
     const animation = this._closeAnimation;
+    clearTimeout(this._closeTimer);
+    this._closeTimer = undefined;
     this._closeAnimation = undefined;
     animation?.cancel();
   }
@@ -280,6 +283,9 @@ export class HYModal extends HTMLElement {
       if (!animation) { this._completeClose(); return; }
       this._closeAnimation = animation;
       const finish = () => { if (this._closeAnimation === animation) this._completeClose(); };
+      // A throttled animation timeline can defer finished and strand modal focus.
+      const end = animation.effect?.getComputedTiming().endTime;
+      if (typeof end === 'number' && Number.isFinite(end)) this._closeTimer = setTimeout(finish, end + 150);
       void animation.finished.then(finish, finish);
     }
   }

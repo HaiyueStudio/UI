@@ -70,7 +70,7 @@ export class HYAddressList extends HTMLElement {
       const cell = document.createElement('hy-cell') as HYCell;
       cell.toggleAttribute('clickable', true); cell.toggleAttribute('disabled', disabled || Boolean(item.disabled));
       cell.setAttribute('label', [item.recipient, item.phone, item.isDefault ? hyText(this, 'Default address') : ''].filter(Boolean).join(' · '));
-      cell.setAttribute('description', [item.regionLabel ?? item.region.join(' '), item.street].filter(Boolean).join(' '));
+      cell.setAttribute('description', [item.regionLabel?.trim() || item.region.join(' '), item.street].filter(Boolean).join(' '));
       cell.addEventListener('cell-activate', () => {
         if (disabled || item.disabled || item.id === this.value) return;
         if (this._emit('address-select', item, true)) this.value = item.id;

@@ -24,7 +24,7 @@ export class HYBarrage extends HTMLElement {
       :host { display:block; min-width:0; overflow:hidden; pointer-events:none; }
       :host([hidden]) { display:none; }
       .stage {
-        display:grid; grid-template-columns:minmax(0,1fr); row-gap:var(--hy-barrage-row-gap, .5em);
+        display:grid; direction:ltr; grid-template-columns:minmax(0,1fr); row-gap:var(--hy-barrage-row-gap, .5em);
         font: 500 16px/1.5 var(--hy-font-family, system-ui, sans-serif);
         color:var(--hy-barrage-color, var(--hy-text-color, currentColor));
       }

@@ -132,6 +132,7 @@ export function initializePrototypeEditor(root) {
   projects.set(workspace.id, workspace);
   recentlyUsed.set(workspace.kind, workspace.id);
   template.value = workspace.kind;
+  if (workspace.id === saved.active && workspace.pages.some(page => page.id === saved.page)) workspace.current = saved.page;
   let project = workspace.pages.find(page => page.id === workspace.current);
   let blocksByParent;
   let isEditing = true;
@@ -216,16 +217,16 @@ export function initializePrototypeEditor(root) {
     return needsArtwork(workspace, candidates);
   }
   const canDeletePage = () => project.overlay || workspace.pages.some(page => page !== project && !page.overlay);
-  function nextBlockIds(count = 1) {
-    const refs = workspace.library?.filter(entry => entry.page === project.id) ?? [];
+  function nextBlockIds(count = 1, page = project) {
+    const refs = workspace.library?.filter(entry => entry.page === page.id) ?? [];
     const sources = new Set(refs.map(entry => entry.id));
     const reserved = workspace.pages.flatMap(page => page.blocks
       .filter(block => sources.has(block.ref)).flatMap(block => Object.keys(block.overrides ?? {}).map(Number)));
-    for (const block of project.blocks) {
+    for (const block of page.blocks) {
       if (block.action?.type==='tab') reserved.push(block.action.target);
       for (const event of block.events??[]) for (const step of event.steps) if (step.target) reserved.push(step.target);
     }
-    return nextIds([...project.blocks, ...refs.map(entry => ({ id: entry.block })), ...reserved.map(id => ({ id }))], count);
+    return nextIds([...page.blocks, ...refs.map(entry => ({ id: entry.block })), ...reserved.map(id => ({ id }))], count);
   }
   const parentLayout = block => effectiveLayout(bindTokens(project.blocks.find(item => item.id === block.parentId) ?? project,workspace.theme?.tokens), device);
   const inFlow = block => isFlow(block, parentLayout(block), device);
@@ -289,7 +290,10 @@ export function initializePrototypeEditor(root) {
     active: () => workspace,
     projects,
     refresh() {
-      for (const saved of readDrafts().projects) if (saved.id !== workspace.id && !draftHistory.get(saved.id)?.undo.length) projects.set(saved.id, saved);
+      for (const saved of readDrafts().projects) if (saved.id !== workspace.id && !draftHistory.get(saved.id)?.undo.length) {
+        projects.set(saved.id, saved);
+        writer.track(saved);
+      }
     },
     open: openWorkspace,
     create(name) {
@@ -369,8 +373,24 @@ export function initializePrototypeEditor(root) {
         blocks: project.blocks.map(item => item === block ? { ...item, ...pendingTitle, ...pendingText } : item) } : item) }
       : workspace;
     try {
-      writer.project(draft);
-      find('#prototype-draft-status').textContent = '草稿已保存';
+      const copy = writer.project(draft);
+      if (copy) {
+        const old = workspace.id;
+        const latest = readDrafts().projects.find(saved => saved.id === old);
+        if (latest) projects.set(old, latest);
+        else projects.delete(old);
+        const stacks = history();
+        workspace.id = copy.id;
+        workspace.name = copy.name;
+        projects.set(copy.id, workspace);
+        recentlyUsed.set(workspace.kind, copy.id);
+        draftHistory.set(copy.id, stacks);
+        draftHistory.delete(old);
+        for (const [key, view] of views) if (key.startsWith(old + ':')) views.set(copy.id + key.slice(old.length), view);
+        projectControls.sync();
+        status.textContent = '其他标签页已更新项目，本次编辑已保存为冲突副本';
+      }
+      find('#prototype-draft-status').textContent = copy ? '草稿已保存为冲突副本' : '草稿已保存';
       saveView();
       return true;
     } catch {
@@ -381,7 +401,7 @@ export function initializePrototypeEditor(root) {
 
   function saveView() {
     cacheView();
-    try { writer.view({ active: workspace.id, device, templates: [...recentlyUsed], views: [...views] }); }
+    try { writer.view({ active: workspace.id, page: project.id, device, templates: [...recentlyUsed], views: [...views] }); }
     catch { /* View preferences are optional and cannot roll back a saved project. */ }
   }
 
@@ -498,7 +518,18 @@ export function initializePrototypeEditor(root) {
   }
 
   function writeGeometry(block, rect) {
-    for (const key of geometryKeys) block[key] = Math.min(geometryLimit, Math.max(key === 'x' || key === 'y' ? 0 : 1, Math.round(rect[key])));
+    for (const key of geometryKeys) {
+      const dimension = key === 'width' || key === 'height';
+      const breakpoint = block.breakpoints?.[device];
+      const limit = key === 'width' && (breakpoint?.size?.width ?? block.size?.width) !== undefined ? 4096 : geometryLimit;
+      const value = Math.min(limit, Math.max(dimension ? 1 : 0, Math.round(rect[key])));
+      if (dimension && breakpoint?.size?.[key] !== undefined) {
+        block.breakpoints = { ...block.breakpoints, [device]: { ...breakpoint, size: { ...breakpoint.size, [key]: value } } };
+      } else {
+        if (dimension && block.size?.[key] !== undefined) block.size = { ...block.size, [key]: value };
+        block[key] = value;
+      }
+    }
   }
 
   function applyGeometry(frame, rect) {
@@ -628,18 +659,22 @@ export function initializePrototypeEditor(root) {
   }
 
   function syncGeometry(block) {
+    const size = block && effectiveItem(block, device);
     find('#prototype-readout').textContent = isEditing ? [
       project.width + ' × ' + project.height, Math.round(zoom * 100) + '%', '选中 ' + selectedIds.length,
-      block && block.title + '  ·  X ' + block.x + '  Y ' + block.y + '  ·  ' + block.width + ' × ' + block.height,
+      block && block.title + '  ·  X ' + block.x + '  Y ' + block.y + '  ·  ' + size.width + ' × ' + size.height,
     ].filter(Boolean).join('     /     ') : '';
     for (const [key, field] of geometryFields) {
       if (key === 'width' || key === 'height') field.min = String(minimum(block?.type)[key === 'width' ? 0 : 1]);
-      field.value = block ? String(block[key]) : '';
+      field.value = block ? String(size[key] ?? block[key]) : '';
       field.disabled = !block || isLocked(block) || block.fill || inFlow(block) || block.type === 'group' && (key === 'width' || key === 'height');
     }
   }
 
   function selectMany(ids, region) {
+    // A canvas pointerdown changes selection before the browser dispatches blur.
+    const active = document.activeElement;
+    if (ids.at(-1) !== selectedId && (active === titleField || active === textField || active?.classList.contains('prototype-inline'))) active.blur();
     const primary = project.blocks.find(block => block.id === ids.at(-1));
     selectedIds = primary ? ids.filter(id => project.blocks.some(block => block.id === id &&
       block.parentId === primary.parentId && block.region === primary.region)) : [];
@@ -859,8 +894,8 @@ export function initializePrototypeEditor(root) {
     const base = origins[0];
     const rect = snap ? snapMove(base, { ...base, x: base.x + dx, y: base.y + dy }, new Set(origins.map(item => item.id)), draw) : null;
     if (rect) { dx = rect.x - base.x; dy = rect.y - base.y; }
-    dx = Math.max(dx, -Math.min(...origins.map(item => item.x)));
-    dy = Math.max(dy, -Math.min(...origins.map(item => item.y)));
+    dx = Math.min(geometryLimit - Math.max(...origins.map(item => item.x)), Math.max(dx, -Math.min(...origins.map(item => item.x))));
+    dy = Math.min(geometryLimit - Math.max(...origins.map(item => item.y)), Math.max(dy, -Math.min(...origins.map(item => item.y))));
     if (!base.parentId) {
       dx = Math.min(dx, project.width - Math.max(...origins.map(item => item.x + item.width)));
       dy = Math.min(dy, project.height - Math.max(...origins.map(item => item.y + item.height)));
@@ -870,8 +905,8 @@ export function initializePrototypeEditor(root) {
       const frame = frames.get(item.id);
       const applied = applyGeometry(frame, { ...item, x: item.x + dx, y: item.y + dy });
       const local = localRect(frame, applied);
-      block.x = Math.round(local.x);
-      block.y = Math.round(local.y);
+      block.x = Math.min(geometryLimit, Math.max(0, Math.round(local.x)));
+      block.y = Math.min(geometryLimit, Math.max(0, Math.round(local.y)));
       if (block.props?.fillWidth || block.props?.fillHeight) fitFrame(frame, block);
     }
     updateGroupBounds(base);
@@ -1026,8 +1061,8 @@ export function initializePrototypeEditor(root) {
       if (event.detail.cancelled || (block.parentId && drag?.started && !drag.target)) {
         for (const item of drag?.group ?? [origin]) {
           const current = project.blocks.find(block => block.id === item.id);
-          writeGeometry(current, localRect(frames.get(item.id), applyGeometry(frames.get(item.id), item)));
-          if (current.fill || current.props?.fillWidth || current.props?.fillHeight) fitFrame(frames.get(item.id), current);
+          Object.assign(current, { x:item.x, y:item.y, width:item.width, height:item.height, size:item.size, breakpoints:item.breakpoints });
+          fitFrame(frames.get(item.id), current);
         }
         updateGroupBounds(block);
       } else if (drag?.group.length === 1 && drag.target && (drag.target !== frame.parentElement || inFlow(block))) {
@@ -1049,7 +1084,8 @@ export function initializePrototypeEditor(root) {
         if (!drag) resizeDescendants(block, origin);
         if ((drag?.group ?? [origin]).some(item => {
           const current = project.blocks.find(block => block.id === item.id);
-          return geometryKeys.some(key => current[key] !== item[key]);
+          const now = effectiveItem(current, device), old = effectiveItem(item, device);
+          return current.x !== item.x || current.y !== item.y || now.width !== old.width || now.height !== old.height;
         })) remember(before);
       }
       if (block.id === selectedId) syncGeometry(block);
@@ -1221,7 +1257,6 @@ export function initializePrototypeEditor(root) {
   function insertPage(copy, artboard=false) {
     if (workspace.pages.length >= 30) { status.textContent = '每个项目最多 30 页'; return; }
     finishNudge();
-    remember(snapshot());
     const id = nextId(reservedPages(workspace));
     const page = copy ? { ...structuredClone(project), id, title: `${project.title.slice(0, 74)} 副本` }
       : { id, kind: workspace.kind, title: `页面 ${id}`, width: project.width, height: project.height, blocks: [] };
@@ -1242,6 +1277,7 @@ export function initializePrototypeEditor(root) {
         if (block.submit?.page === project.id) block.submit.page = id;
       }
     }
+    remember(snapshot());
     workspace.pages.push(page);
     changePage(id);
   }
@@ -1338,11 +1374,11 @@ export function initializePrototypeEditor(root) {
   function changeGeometry(block, partial) {
     if (isLocked(block) || inFlow(block)) return;
     const frame = frames.get(block.id);
-    const previous = { ...block };
-    if (block.aspect && partial.width) partial.height = partial.width * block.height / block.width;
-    if (block.aspect && partial.height) partial.width = partial.height * block.width / block.height;
-    const changed = localRect(frame, applyGeometry(frame, { ...block, ...partial }));
-    if (geometryKeys.some(key => block[key] !== Math.round(changed[key]))) {
+    const previous = { ...block, ...effectiveItem(block, device) };
+    if (block.aspect && partial.width) partial.height = partial.width * previous.height / previous.width;
+    if (block.aspect && partial.height) partial.width = partial.height * previous.width / previous.height;
+    const changed = localRect(frame, applyGeometry(frame, { ...previous, ...partial }));
+    if (geometryKeys.some(key => previous[key] !== Math.round(changed[key]))) {
       remember(snapshot());
       writeGeometry(block, changed);
       resizeDescendants(block, previous);
@@ -1546,7 +1582,9 @@ export function initializePrototypeEditor(root) {
         item.y = bottom ? Math.min(geometryLimit - item.height, bottom + effectiveLayout(parent, device, workspace.theme?.spacing).gap) : 0;
         bottom = item.y + item.height;
       }
+      writeGeometry(item, { ...item, ...effectiveItem(item, device) });
       if (!item.parentId) {
+        item.y = Math.min(item.y, geometryLimit - item.height);
         item.width = Math.min(item.width, project.width);
         item.x = Math.min(item.x, project.width - item.width);
         nextHeight = Math.min(geometryLimit, Math.max(nextHeight, item.y + item.height + 16));
@@ -1864,8 +1902,13 @@ export function initializePrototypeEditor(root) {
   function ungroupSelection() {
     const group = currentBlock();
     if (group?.type !== 'group' || isLocked(group)) return;
-    remember(snapshot());
     const members = childrenOf(group.id);
+    const parent = project.blocks.find(block => block.id === group.parentId);
+    if (members.some(child => !acceptsChild(parent, child))) {
+      status.textContent = '无法解组，父容器不支持其中的组件';
+      return;
+    }
+    remember(snapshot());
     const ids = new Set(members.map(block => block.id));
     project.blocks = project.blocks.flatMap(block => block === group ? members : ids.has(block.id) ? [] : [block]);
     for (const block of members) {
@@ -2365,17 +2408,19 @@ export function initializePrototypeEditor(root) {
       const source=project===from?currentBlock():undefined;
       if (source && isLocked(source)) return '请先解锁选中图层';
       if (!source && from.blocks.length>=500) return '画板已达组件上限';
-      if (source?.events?.length>=20) return '已达事件上限';
+      const jump = source?.events?.find(event => event.on === 'click' && event.steps.length === 1 && ['page','overlay'].includes(event.steps[0].type));
+      const retarget = ['page','overlay'].includes(source?.action?.type);
+      if (!retarget && !jump && source?.events?.length>=20) return '已达事件上限';
       const action={type:to.overlay?'overlay':'page',page:to.id,label:to.title};
       remember(snapshot());
       if (source) {
         const events=source.events??[];
-        const jumps=events.find(event=>event.on==='click' && event.steps.length===1 && ['page','overlay'].includes(event.steps[0].type));
-        const next={on:'click',steps:[{type:action.type,page:to.id}]};
-        if (source.action && ['button','hotspot','transparent'].includes(source.type)) source.action={...action,label:source.action.label};
-        else source.events=jumps?events.map(event=>event===jumps?next:event):[...events,next];
+        const step = { ...jump?.steps[0], type:action.type, page:to.id };
+        if (retarget) source.action={...action,label:source.action.label};
+        else if (jump) source.events=events.map(event=>event===jump?{...jump,steps:[step]}:event);
+        else source.events=[...events,{on:'click',steps:[step]}];
       }
-      else from.blocks.push({id:nextId(from.blocks),type:'button',title:'前往 '+to.title.slice(0,75),text:to.title,
+      else from.blocks.push({id:nextBlockIds(1, from)[0],type:'button',title:'前往 '+to.title.slice(0,75),text:to.title,
         x:8,y:Math.max(0,from.height-72),width:Math.min(180,from.width-8),height:56,action});
       render();
       return (source?.title??from.title)+' → '+to.title+'，已创建点击跳转';

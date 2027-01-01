@@ -3,7 +3,8 @@ export const sourceStates = [['ready', '正常'], ['loading', '加载中'], ['em
 const name = value => typeof value === 'string' && /^[A-Za-z][\w-]{0,39}$/.test(value);
 const text = (value, length) => typeof value === 'string' && value.length <= length;
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
-const scalar = value => value === null || typeof value === 'boolean' || Number.isFinite(value) || text(value, 1000);
+export const dataValueLimit = 1000;
+const scalar = value => value === null || typeof value === 'boolean' || Number.isFinite(value) || text(value, dataValueLimit);
 const hasState = value => sourceStates.some(([key]) => key === value);
 
 export function parsePrototypeData(raw) {
@@ -132,7 +133,10 @@ export function createPrototypeDataSession(data, { simulate = true } = {}) {
         const column=source.columns.find(c=>c.key===field);
         if (index>=0 || rows.length>=200 || !column || !scalar(value) || column.options && !column.options.includes(value)) return false;
         rows.push({id,[field]:value});
-      } else if (type==='remove' && index>=0) rows.splice(index,1);
+      } else if (type==='remove' && index>=0) {
+        rows.splice(index,1);
+        for (const [token, draft] of drafts) if (draft.source === key && draft.id === id) drafts.delete(token);
+      }
       else if (type==='move' && index>=0 && id!==before && (!before || rows.some(row=>row.id===before))) {
         const [row]=rows.splice(index,1);
         rows.splice(before?rows.findIndex(row=>row.id===before):rows.length,0,row);
@@ -145,6 +149,7 @@ export function createPrototypeDataSession(data, { simulate = true } = {}) {
       const index = source?.rows.findIndex(row => row.id === id) ?? -1;
       if (index < 0 || source.status !== 'ready') return false;
       const row = source.rows[index];
+      if (Object.keys(values).some(field => !source.columns.some(column => column.key === field))) return false;
       const changes = [];
       for (const column of source.columns) {
         if (!Object.hasOwn(values, column.key)) continue;
@@ -157,8 +162,11 @@ export function createPrototypeDataSession(data, { simulate = true } = {}) {
       notify({ source: key });
       return true;
     },
-    draft(key) { return drafts.get(key); },
-    setDraft(key, value) { if (value === undefined) drafts.delete(key); else drafts.set(key, value); },
+    draft(key) { return drafts.get(key)?.value; },
+    setDraft(key, value, source, id) {
+      if (value === undefined) drafts.delete(key);
+      else drafts.set(key, { value, source, id });
+    },
     dispose() {
       for (const source of sources.values()) clearTimeout(source.timer);
       listeners.clear();

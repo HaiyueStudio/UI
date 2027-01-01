@@ -22,7 +22,7 @@ export class HYInfiniteScroll extends HTMLElement {
   private _stopLocale: (() => void) | undefined;
   private _visible = false;
   private _state: HYInfiniteScrollState = 'idle';
-  private _lastExtent: number | undefined;
+  private _lastExtent: string | undefined;
   private _scheduled: { view: Window; id: number } | undefined;
 
   static get observedAttributes(): string[] { return ['threshold', 'disabled', 'manual', 'finished']; }
@@ -181,9 +181,13 @@ export class HYInfiniteScroll extends HTMLElement {
     this._scheduled = { view, id: view.requestAnimationFrame(() => { this._scheduled = undefined; this._check(); }) };
   }
 
-  private _extent(): number {
+  private _extent(): string {
     const target = this._target;
-    return target ? target.scrollHeight : (this.ownerDocument.scrollingElement?.scrollHeight ?? 0) + this.offsetTop;
+    if (!target) return String((this.ownerDocument.scrollingElement?.scrollHeight ?? 0) + this.offsetTop);
+    if (target.scrollHeight > target.clientHeight) return String(target.scrollHeight);
+    // scrollHeight is clamped to the viewport until the first overflow.
+    const end = target.lastElementChild;
+    return target.scrollHeight + ':' + (end ? end.getBoundingClientRect().bottom - target.getBoundingClientRect().top : 0);
   }
 
   private _check = (): void => {

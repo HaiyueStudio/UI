@@ -6,16 +6,53 @@ export const artwork = {
 export const textTypes = ['textbox', 'richtext'];
 const compact = new Set(['icon', 'divider', 'badge', 'tag', 'textbox', 'button', 'checkbox', 'radio', 'switch', 'image', 'hotspot', ...Object.keys(artwork)]);
 export const minimum = type => compact.has(type) ? [1, 1] : [90, 48];
-const faces=new Map();
-export function fontSource(name){return [...faces].find(([,value])=>value===name)?.[0]}
-export function assetFont(url){
- if(!faces.has(url)){
-  const name='hy-design-font-'+faces.size;
-  const face=new FontFace(name,'url("'+url+'")');
-  document.fonts.add(face);
-  faces.set(url,name);
- }
- return faces.get(url);
+const faces = new Map();
+const fontSources = new Map();
+let fontSequence = 0;
+let observer;
+let fontCleanupQueued = false;
+export function fontSource(name) { return fontSources.get(name); }
+function releaseUnusedFonts() {
+  for (const [url, entry] of faces) {
+    for (const node of entry.users) {
+      if (!node.isConnected || node.style.fontFamily !== entry.name) entry.users.delete(node);
+    }
+    if (entry.users.size) continue;
+    document.fonts.delete(entry.face);
+    fontSources.delete(entry.name);
+    faces.delete(url);
+  }
+  if (!faces.size) {
+    observer?.disconnect();
+    observer = undefined;
+  }
+}
+export function assetFont(url, node) {
+  let entry = faces.get(url);
+  if (!entry) {
+    const name = 'hy-design-font-' + fontSequence++;
+    const face = new FontFace(name, 'url("' + url + '")');
+    document.fonts.add(face);
+    entry = { name, face, users:new Set() };
+    faces.set(url, entry);
+    fontSources.set(name, url);
+  }
+  // Canvases, overlays and image exports can share the same font concurrently.
+  entry.users.add(node);
+  if (!observer) {
+    observer = new MutationObserver(records => {
+      if (records.some(record => record.removedNodes.length)) releaseUnusedFonts();
+    });
+    observer.observe(document, { childList:true, subtree:true });
+  }
+  if (!fontCleanupQueued) {
+    fontCleanupQueued = true;
+    queueMicrotask(() => {
+      fontCleanupQueued = false;
+      releaseUnusedFonts();
+    });
+  }
+  return entry.name;
 }
 const fonts = ['inherit', 'system-ui', 'serif', 'monospace', 'Arial', 'Microsoft YaHei'];
 const colors = ['endColor', 'borderColor', 'shadowColor', 'ink'];
@@ -95,7 +132,7 @@ export function applyDesign(content, block) {
     if (props.textColor) copy.style.color = props.textColor;
     copy.style.fontWeight = props.bold ? '700' : '400';
     copy.style.textAlign = props.textAlign ?? 'start';
-    copy.style.fontFamily = block.fontAsset?assetFont(block.fontAsset):style.font ?? 'inherit';
+    copy.style.fontFamily = block.fontAsset?assetFont(block.fontAsset, copy):style.font ?? 'inherit';
     copy.style.fontStyle = style.italic ? 'italic' : 'normal';
     copy.style.lineHeight = String((style.lineHeight ?? 145) / 100);
     copy.style.letterSpacing = (style.tracking ?? 0) + 'px';

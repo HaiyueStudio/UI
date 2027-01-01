@@ -22,11 +22,15 @@ const validName = (key) =>
   typeof key === 'string' && /^[a-zA-Z][\w-]{0,47}$/.test(key) && !Object.hasOwn(Object.prototype, key);
 const prefix = '--hy-design-';
 const suffix = (type) => (type === 'color' ? '' : type === 'motion' ? 'ms' : 'px');
-export function resolveTokens(set, mode = set?.mode) {
+const renderTokens = new WeakMap();
+function indexTokens(set) {
+  return new Map(set?.rows.map(row => [row.name, row]));
+}
+export function resolveTokens(set, mode = set?.mode, index = indexTokens(set)) {
   const values = new Map(),
     visiting = new Set();
   function resolve(key, kind) {
-    const row = set.rows.find((row) => row.name === key);
+    const row = index.get(key);
     if (!row || kind !== row.type || visiting.has(key)) throw Error('引用缺失、类型不符或循环引用 · ' + key);
     if (values.has(key)) return values.get(key);
     visiting.add(key);
@@ -85,12 +89,21 @@ export function validTokenBindings(bindings) {
       Object.entries(bindings).every(([key, name]) => Object.hasOwn(fields, key) && validName(name)))
   );
 }
+// Rebuild at board setup; share one lookup across the synchronous layer render.
+function tokenBatch(set) {
+  const index = indexTokens(set);
+  const batch = { mode: set.mode, rows: set.rows, index, values: resolveTokens(set, set.mode, index) };
+  renderTokens.set(set, batch);
+  queueMicrotask(() => { if (renderTokens.get(set) === batch) renderTokens.delete(set); });
+  return batch;
+}
 export function bindTokens(block, set) {
   if (!set || !block.tokens) return block;
   const result = { ...block };
-  const values = resolveTokens(set);
+  const cached = renderTokens.get(set);
+  const { values, index } = cached?.mode === set.mode && cached?.rows === set.rows ? cached : tokenBatch(set);
   for (const [key, name] of Object.entries(block.tokens)) {
-    if (!set.rows.some((row) => row.name === name && fields[key][1] === row.type)) continue;
+    if (index.get(name)?.type !== fields[key][1]) continue;
     const value = values.get(name);
     if (key === 'background') result.background = value;
     else {
@@ -109,8 +122,9 @@ export function bindTokens(block, set) {
 }
 export function applyTokens(element, set) {
   for (const key of Array.from(element.style)) if (key.startsWith(prefix)) element.style.removeProperty(key);
-  const values = resolveTokens(set);
-  for (const { name, type } of set?.rows ?? [])
+  if (!set) return;
+  const { values } = tokenBatch(set);
+  for (const { name, type } of set.rows)
     element.style.setProperty(prefix + type + '-' + name, values.get(name) + suffix(type));
 }
 export function tokenCSS(set) {

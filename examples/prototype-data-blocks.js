@@ -1,3 +1,5 @@
+import { dataValueLimit } from './prototype-data.js';
+
 function element(tag, text = '', className = '') {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -41,13 +43,17 @@ function renderInput(content, item, context) {
   input.setAttribute('aria-label', item.title);
   input.setAttribute('placeholder', item.text);
   input.allowClear = true;
+  input.setAttribute('maxlength', String(dataValueLimit));
   const { variable } = item.binding;
   watch(context, item.binding, () => {
     const value = String(context.session.get(variable) ?? '');
     if (input.value !== value) input.value = value;
     input.disabled = context.session.get(variable) === undefined;
   });
-  input.addEventListener('input', () => context.session.set(variable, input.value));
+  input.addEventListener('input', () => {
+    if (input.value.length > dataValueLimit) input.value = input.value.slice(0, dataValueLimit);
+    context.session.set(variable, input.value);
+  });
   content.append(input);
 }
 
@@ -177,7 +183,7 @@ function renderForm(content, item, context) {
     outcome.textContent = '';
     if (!row) return;
 
-    const draftKey = JSON.stringify([context.scope ?? context.pageId, item.id, row.id]);
+    const draftKey = JSON.stringify([binding.source, context.scope ?? context.pageId, item.id, row.id]);
     const form = element('hy-form');
     form.setAttribute('aria-label', item.title);
     const controls = new Map();
@@ -192,7 +198,7 @@ function renderForm(content, item, context) {
       input.setAttribute('required', '');
       if (column.options) input.replaceChildren(...column.options.map(value => new Option(value, value)));
       else if (typeof row[column.key] === 'number') input.setAttribute('type', 'number');
-      else input.setAttribute('maxlength', '1000');
+      else input.setAttribute('maxlength', String(dataValueLimit));
       controls.set(column.key, input);
       field.append(caption, input);
       fields.append(field);
@@ -213,7 +219,7 @@ function renderForm(content, item, context) {
     }
     function saveDraft() {
       const changes = readChanges();
-      session.setDraft(draftKey, Object.keys(changes).length ? changes : undefined);
+      session.setDraft(draftKey, Object.keys(changes).length ? changes : undefined, binding.source, row.id);
     }
     form.addEventListener('input', saveDraft);
     form.addEventListener('change', saveDraft);
@@ -227,7 +233,7 @@ function renderForm(content, item, context) {
         outcome.textContent = '已保存记录';
         context.afterSubmit?.(item.submit);
       } else {
-        session.setDraft(draftKey, changes);
+        session.setDraft(draftKey, changes, binding.source, row.id);
         outcome.textContent = '保存失败，请检查字段值后重试';
       }
     });

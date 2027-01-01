@@ -89,11 +89,25 @@ export class HYAddressEdit extends HTMLElement {
   get loadAreaChildren(): HYCascaderLoadChildren | null { return this._region.loadChildren; }
   set loadAreaChildren(value: HYCascaderLoadChildren | null) { this._region.loadChildren = value; }
 
+  private _regionName(): string {
+    if (this._displayRegion.trim()) return this._displayRegion;
+    const labels = [];
+    let options = this._region.options;
+    for (const value of this._unresolvedRegion ?? this._region.value) {
+      const option = options.find(item => item.value === value);
+      if (!option) return '';
+      labels.push(option.label);
+      options = option.children ?? [];
+    }
+    return labels.join(' ');
+  }
+
   get value(): HYAddress {
+    const regionLabel = this._regionName();
     return {
       ...(this._id === undefined ? {} : { id: this._id }),
       recipient: this._recipient.value.trim(), phone: this._phone.value.trim(),
-      region: this._unresolvedRegion ? [...this._unresolvedRegion] : this._region.value, regionLabel: this._displayRegion, street: this._street.value.trim(), isDefault: this._default.checked,
+      region: this._unresolvedRegion ? [...this._unresolvedRegion] : this._region.value, ...(regionLabel && { regionLabel }), street: this._street.value.trim(), isDefault: this._default.checked,
     };
   }
   set value(address: HYAddress | null) {

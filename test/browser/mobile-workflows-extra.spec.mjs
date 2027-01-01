@@ -96,6 +96,7 @@ test('selector submits radio and checkbox values and retains disabled options', 
 });
 
 test('filter counts, reset and apply update the active editor', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await setup(page, '<hy-filter-bar><hy-selector slot="state"></hy-selector></hy-filter-bar>', () => {
     const bar = document.querySelector('hy-filter-bar');
     const selector = bar.querySelector('hy-selector');
@@ -112,6 +113,41 @@ test('filter counts, reset and apply update the active editor', async ({ page })
   await bar.getByText('Pending', { exact: true }).click();
   await bar.getByRole('button', { name: 'Apply' }).click();
   await expect(bar.getByRole('button', { name: 'Status (1)' })).toBeFocused();
+});
+
+test('R18-36 animated filter close releases focus even if animation completion stalls', async ({page}) => {
+  await page.emulateMedia({ reducedMotion:'no-preference' });
+  await setup(page, '<hy-filter-bar><input slot="status"></hy-filter-bar>', () => {
+    const bar = document.querySelector('hy-filter-bar');
+    bar.items = [{key:'status',label:'Status'}];
+  });
+  const bar = page.locator('hy-filter-bar');
+  const trigger = bar.getByRole('button',{name:'Status'});
+  for (const stall of [false,true]) {
+    await trigger.click();
+    await bar.evaluate((host, stall) => {
+      const panel = host.shadowRoot.querySelector('hy-bottom-panel');
+      const dialog = panel.shadowRoot.querySelector('dialog');
+      const animate = dialog.animate.bind(dialog);
+      dialog.animate = (...args) => {
+        const animation = animate(...args);
+        if (stall) animation.pause();
+        window.animated = true;
+        return animation;
+      };
+      window.animated = false;
+      window.closedFilter = new Promise(resolve => {
+        const start = performance.now();
+        host.addEventListener('filter-close', () => resolve({ elapsed:performance.now()-start,
+          visibility:document.visibilityState, animated:window.animated }),{once:true});
+      });
+    }, stall);
+    await bar.getByRole('button',{name:'Apply'}).click();
+    const result = await page.evaluate(() => window.closedFilter);
+    expect(result, JSON.stringify(result)).toMatchObject({animated:true,visibility:'visible'});
+    await expect(trigger).toHaveAttribute('aria-expanded','false');
+    await expect(trigger).toBeFocused();
+  }
 });
 
 test('non-modal bottom panel keeps the page interactive and follows a shrunken visual viewport', async ({ page }) => {

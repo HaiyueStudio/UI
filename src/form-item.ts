@@ -234,7 +234,7 @@ export class HYFormItem extends HTMLElement {
   }
 
   private _field(): Field | null {
-    return [...this.querySelectorAll<Field>('input,textarea,select,[name],hy-input,hy-input-number,hy-select,hy-checkbox,hy-radio,hy-switch,hy-mentions,hy-upload,hy-auto-complete,hy-tree-select,hy-date-picker,hy-date-picker-panel,hy-time-picker,hy-time-select,hy-cascader,hy-range,hy-calendar,hy-color-picker,hy-color-picker-panel,hy-input-otp,hy-input-tag,hy-transfer')]
+    return [...this.querySelectorAll<Field>('input,textarea,select,[name],hy-input,hy-input-number,hy-select,hy-checkbox,hy-radio,hy-switch,hy-mentions,hy-upload,hy-auto-complete,hy-tree-select,hy-date-picker,hy-date-picker-panel,hy-time-picker,hy-time-select,hy-cascader,hy-area-picker,hy-selector,hy-range,hy-calendar,hy-color-picker,hy-color-picker-panel,hy-input-otp,hy-input-tag,hy-transfer')]
       .find(field => field.closest('hy-form-item') === this && field.tagName !== 'HY-FORM-ITEM') ?? null;
   }
   private _manage(node: HTMLElement, name: string, value: string | null): void {

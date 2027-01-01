@@ -11,7 +11,7 @@ const setupElements = {
 const dependencies = {
   header: 'avatar button',
   navigation: 'button',
-  metrics: 'statistic',
+  metrics: 'statistic button',
   chart: 'button',
   table: 'input table',
   layers: 'tree',

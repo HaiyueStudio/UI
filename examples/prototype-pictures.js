@@ -85,7 +85,7 @@ function flatten(node) {
     target = document.createElementNS(node.namespaceURI, node.localName);
     for (const attr of node.attributes)
       if (
-        /^(viewBox|d|x|y|x1|x2|y1|y2|cx|cy|rx|ry|r|points|fill-rule|stroke-linecap|stroke-linejoin|transform|xmlns|width|height)$/.test(
+        /^(viewBox|preserveAspectRatio|vector-effect|d|x|y|x1|x2|y1|y2|cx|cy|rx|ry|r|points|fill-rule|stroke-linecap|stroke-linejoin|transform|xmlns|width|height)$/.test(
           attr.name,
         )
       )

@@ -1,7 +1,8 @@
-import { draftKey, formatVersion, parseWorkspace, readLegacyDraft } from './prototype-project.js';
+import { createWorkspace, draftKey, formatVersion, newWorkspaceId, parseWorkspace, readLegacyDraft, workspaceName } from './prototype-project.js';
 
 const prefix = draftKey + ':project:';
 const viewKey = draftKey + ':view';
+const persisted = new WeakMap();
 const encode = project => JSON.stringify({ ...project, version: formatVersion });
 
 export function readDrafts() {
@@ -12,8 +13,12 @@ export function readDrafts() {
       const key = localStorage.key(i);
       if (!key?.startsWith(prefix)) continue;
       try {
-        const project = parseWorkspace(JSON.parse(localStorage.getItem(key)));
-        if (key === prefix + project.id) projects.set(project.id, project);
+        const value = localStorage.getItem(key);
+        const project = parseWorkspace(JSON.parse(value));
+        if (key === prefix + project.id) {
+          persisted.set(project, value);
+          projects.set(project.id, project);
+        }
       } catch { /* One invalid project leaves other drafts available. */ }
     }
   } catch { /* Storage may be disabled. */ }
@@ -33,26 +38,50 @@ export function readDrafts() {
       }
     } catch { /* A missing view preference leaves existing project data available. */ }
   }
-  return { active: preferences.active, device: preferences.device,
+  return { active: preferences.active, page: preferences.page, device: preferences.device,
     templates: Array.isArray(preferences.templates) ? preferences.templates.filter(item =>
       Array.isArray(item) && typeof item[0] === 'string' && typeof item[1] === 'string') : [],
     projects: [...projects.values()], views: [...views] };
 }
 
 export function createDraftWriter(projects) {
-  const committed = new Map(projects.map(project => [project.id, encode(project)]));
+  // Browsing another page is a view change, not a document edit.
+  const content = project => encode({ ...project, current: undefined });
+  const committed = new Map();
+  const previous = new Map();
+  function track(project) {
+    committed.set(project.id, content(project));
+    previous.set(project.id, persisted.get(project) ?? null);
+  }
+  projects.forEach(track);
   const migrated = new Set();
   return {
+    track,
     project(project) {
+      const fingerprint = content(project);
+      if (committed.get(project.id) === fingerprint) return;
       const value = encode(project);
-      if (committed.get(project.id) === value) return;
+      const stored = localStorage.getItem(prefix + project.id);
+      const expected = previous.get(project.id) ?? null;
+      // Another tab can persist the untouched built-in template while switching projects.
+      const pristine = !previous.has(project.id) && project.id === project.kind && stored !== null &&
+        stored === encode(createWorkspace(project.kind));
+      if (stored !== expected && stored !== value && !pristine) {
+        const copy = { ...project, id: newWorkspaceId(), name: workspaceName(project).slice(0, 74) + ' 冲突副本' };
+        const serialized = encode(copy);
+        localStorage.setItem(prefix + copy.id, serialized);
+        committed.set(copy.id, content(copy));
+        previous.set(copy.id, serialized);
+        return copy;
+      }
       try { localStorage.setItem(prefix + project.id, value); }
       catch (error) {
         if (error?.name !== 'QuotaExceededError' || migrated.has(project.id) || !writeLegacyProject(project.id, value)) throw error;
-        committed.set(project.id, value);
+        committed.set(project.id, fingerprint);
         return;
       }
-      committed.set(project.id, value);
+      committed.set(project.id, fingerprint);
+      previous.set(project.id, value);
       if (!migrated.has(project.id)) {
         migrated.add(project.id);
         reclaimLegacy(project.id);

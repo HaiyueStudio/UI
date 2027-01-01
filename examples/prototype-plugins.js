@@ -17,8 +17,10 @@ export function registerPrototypePlugin(plugin) {
   )
     throw Error('插件标识重复或配置无效');
   registry.set(id, plugin);
+  let registered = true;
   return () => {
-    registry.delete(id);
+    if (registered && registry.get(id) === plugin) registry.delete(id);
+    registered = false;
   };
 }
 export const prototypePlugins = () => [...registry.values()];

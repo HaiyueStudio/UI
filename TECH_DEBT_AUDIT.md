@@ -2,6 +2,145 @@
 
 本文件记录 `D:\HaiyueStudio\UI` 独立仓库历次技术债审查，最新轮次在前。
 
+## 第十八轮复审 · 315ac44 · 2026-12-25
+
+### 修复复核 · 2027-01-01
+
+本轮 36 项均已修复，按高优先级 10 项、中优先级 20 项、低优先级 6 项推进。原始审计保留当时的行号、复现与建议，NEW 表示首次记录，RESOLVED 表示本次修复已通过对应场景验证。
+
+| 优先级 | R18 编号 | 修复结果 | 回归文件 |
+|---|---|---|---|
+| 高 | 01–04 | Selector、AreaPicker 继承表单项配置，多值归一化按实际提交项计数。卸载时分别保留编辑值、提交值与校验错误。 | `test/browser/mobile-r18-workflows-extra.spec.mjs` |
+| 高 | 05–08 | 约束复制和微调坐标，阻止非法解组，切层前提交文字。同项目出现过期写入时保存冲突副本，保留两个版本。 | `test/browser/mobile-r18-editor-extra.spec.mjs`、`test/prototype-r18.test.mjs`、`test/browser/prototype-editor.spec.mjs` |
+| 高 | 09–10 | 局部导出只跟踪生效的表达式与实例依赖，检查交付物中应保留和应排除的标记。 | `test/prototype-r18.test.mjs` |
+| 中 | 11–20、29 | 修正数据草稿与列校验、SVG 导出、实例预检、离线依赖、连线编号与条件、断点尺寸、导入校验、令牌重复计算及协作重试。已有单步跳转只更新目标，保留条件和其他动作。 | `test/prototype-r18.test.mjs`、`test/browser/mobile-r18-editor-extra.spec.mjs` |
+| 中 | 21–28 | 修复首屏加载、地区回显、滚轮错误定位、半选取消、虚拟列表升级和重入、RTL 弹幕及省略按钮测量。 | `test/browser/mobile-r18-workflows-extra.spec.mjs` |
+| 中 | 36 | 关闭动画增加超时保护，重新打开时取消旧计时器。分别验证减弱动态效果、正常动画及动画暂停时的折叠与归焦。 | `test/browser/mobile-workflows-extra.spec.mjs` |
+| 低 | 30–35 | 上传卡片同步网格列数，进度更新避免重建预览。释放最后一个使用者移除后的字体，保护插件重复注销，统一输入上限，补充变高列表和键定位示例。 | 上述两份 `mobile-r18-*` 用例、`test/prototype-r18.test.mjs` 和 `README.md` |
+
+- Node 测试 171/171，类型检查、构建、API 基线（126 个入口）、包校验（392 个文件）和 Pages 校验（Chromium 下 12 页）均通过。
+- Playwright 定向回归按引擎和用例去重，含修复后的复跑，Chromium 120/120、WebKit 55/55。两引擎均覆盖本轮新增的 16 项专项用例和筛选栏动画用例。字体释放、筛选栏动画在两个引擎各追加两次重复运行，8/8 通过。未运行完整浏览器套件，未在 iOS 或 Android 真机验证。
+- WebKit 首跑发现另一标签页切换项目时写入的未编辑模板会触发冲突副本。已补充模板初始值判断与 Node 回归，复跑不同项目并行保存、同项目真实冲突均通过。草稿使用写入前版本比对，无法保证多进程同时写入 localStorage 的原子性。
+
+### 原始审计摘要
+
+- 从 `b470fff` 快进到 `315ac44`，范围包括 6 个提交、97 个文件，新增 13212 行，删除 708 行。审计基线为 `@haiyue/ui@0.6.0`。本轮只评审，未改组件、示例或正式测试。
+- 共 36 项 NEW，10 项 High、20 项 Medium、6 项 Low。编号按影响分组，NEW 表示首次在报告中记录，未对所有发现做逐提交二分。
+- 最先处理提交错误和草稿丢失。Selector 与 AreaPicker 可能绕过必填校验，多值归一化残留旧值，部分复制和解组操作生成无法重读的项目。
+- 按画板导出时，过期条件和实例覆盖仍可带出无关变量初值与母版内容。对外分享前建议检查实际产物。“仅保留项目数据结构”能去除初值，不能去除被包含的静态文本。
+- 同项目双标签页覆盖、直接点选另一层丢失文字、协作写入响应丢失后的误报属于三个独立问题。已分别复现。
+- Node 的 163 项测试、类型检查、构建、API、包和 Pages 检查通过。双引擎首跑及复跑结果见本节末尾。未在 iOS 或 Android 真机验证。
+
+### 架构与取证
+
+包以 `src/index.ts` 为全量显式注册入口，子路径按需加载，交互工具和表单契约在 `src/internal` 复用。`src/core` 和 `src/portable` 独立于 DOM，`src/adapters/web` 负责网页适配。入口与 README、`docs/portable-ui.md`、`docs/web-adapter.md`、`docs/for-ai/adr` 三项决策一致。本次的表单问题集中在接入新控件时，命名、赋值、原生提交和卸载快照各自判断标签。
+
+移动端示例和原型编辑器是上层消费者。编辑器把画板、图层、母版、数据、资源及评论作为文档，在本地存储和临时房间间传递。`examples/prototype-project.js:21,169–204` 是文档投影和重读边界。编辑命令、渲染、预检与离线打包各自读取文档，修改后的合法性和依赖范围需要在跨模块场景验证。浏览位置与快照不随房间文档同步。静态示例无需房间服务。
+
+取实际可用的最近 95 条提交和近六个月的逐提交统计。按 src、examples、test、scripts 下的 TS、JS、MJS、CSS、HTML 文件计约 8.49 万行，排除 vendor。按职责分别检查移动组件、编辑模型、交付与数据、协作与持久化，合并重复证据。以下频率为涉及该路径的提交数。
+
+<details>
+<summary>规模与修改频率前 20 项</summary>
+
+- 行数依次为 `examples/index.html` 2494、`examples/prototype-editor.js` 2430、`src/table.ts` 2374、`test/browser/prototype-editor.spec.mjs` 2234、`examples/examples.js` 1540、`test/browser/mobile.spec.mjs` 1526、`src/tree.ts` 1288、`src/form.ts` 988、`src/internal/date-picker.ts` 975、`examples/examples.css` 974、`src/select.ts` 925、`src/internal/qrcodegen.ts` 834、`src/index.ts` 832、`test/ui-surface.test.mjs` 740、`examples/prototype-editor.css` 720、`examples/prototype-page.js` 682、`src/cascader.ts` 655、`src/wheel-picker.ts` 626、`examples/mobile/shared-demos.js` 617、`src/tree-select.ts` 608。
+- 频率依次为 `README.md` 52、`package.json` 48、`examples/index.html` 44、`CHANGELOG.md` 42、`review/package-budget.json` 36、`test/ui-surface.test.mjs` 35、`examples/examples.js` 35、`src/index.ts` 33、`review/api-surface.json` 30、`examples/examples.css` 29、`src/tabs.ts` 18、`package-lock.json` 16、`TECH_DEBT_AUDIT.md` 12、`src/input.ts` 11、`test/web-adapter/package.test.mjs` 11、`test/browser/gallery-shell.spec.mjs` 10、`playwright.config.mjs` 10、`src/tree.ts` 10、`src/table.ts` 9、`test/browser/prototype-editor.spec.mjs` 8。
+- 交集包括示例主页、公共示例脚本和样式、入口、树、表格、API 表面测试、原型浏览器测试。按变更风险优先验证示例、入口与原型，树和表格未做逐行全量复审。
+
+</details>
+
+### 历史结论复核
+
+| 编号 | 状态 | 证据和新增边界 |
+|---|---|---|
+| R13-01 至 07、R14-01 至 07 | RESOLVED，限原场景 | `test/browser/mobile-workflows-extra.spec.mjs:82,143,168,188,208,265–411` 覆盖原生表单、工作流、请求、重入、月份、焦点等。补测新控件嵌入 Form Item、取消半选、首屏不足、延迟升级见 R18-01 至 04、21 至 26。 |
+| R15-01 至 06 | RESOLVED，限原场景 | `test/browser/prototype-editor.spec.mjs:1327–1395` 等验证不同项目、内容更新和接近画布上限。R18-05、08、11 分别涉及复制、同一项目和删除后重建。 |
+| R16-01 至 09 | RESOLVED，限原场景 | `test/prototype-editor-model.test.mjs:248–321`、`test/browser/prototype-editor.spec.mjs:1929–1972,2026–2108`。新增的无效覆盖、实例绑定、丢失响应等路径另列，保留上次报告的修复证据。 |
+| R17-01、02 | RESOLVED | 沿用原报告“修复复核”中的两个编号。`test/prototype-editor-model.test.mjs:322`、`test/browser/prototype-editor.spec.mjs:2109,2140` 验证未映射 Mock 字段、仅保留结构及取消迟到加入请求。 |
+| R10-28 | PARTIAL | `examples/mobile/gesture-check.html:26–50` 是手工入口。桌面 Playwright WebKit 无法替代 iOS 系统边缘返回、跨组件多指和原生回弹。 |
+
+### 新发现
+
+审计时每项均为 NEW。High 涉及错误提交、内容丢失、项目不可恢复或交付越界。Medium 是功能错误或显著的操作成本。Low 为局部体验、资源或维护问题。S 表示单一模块内修正，M 表示涉及多个环节或需迁移状态，L 表示跨模块分阶段处理。下表的复现来自本轮探针或明确注明的静态检查，修复后的回归范围见本轮修复复核。
+
+| ID | 类别 | 文件与行号 | 严重度 | 工作量 | 复现与影响 | 建议与回归断言 |
+|---|---|---|---|---|---|---|
+| R18-01 NEW · RESOLVED | 必填校验 | `src/form-item.ts:236–238,271–280`、`README.md:636–638` | High | S | `hy-form-item name=x required` 下不额外给 Selector 或 AreaPicker 写 name，双引擎均返回 `submit() === true` 和空对象，字段没有继承名称。对照 Cascader 会拦截。 | 补齐字段识别，优先复用统一的控件标记。测试空提交被拒、选中后名称和标签继承、显式名称不被覆盖。 |
+| R18-02 NEW · RESOLVED | 多值归一化 | `src/form.ts:653,675–676,715–728`、`src/selector.ts:147–152`、`src/calendar.ts:308–312` | High | M | 多选 a、b，归一化固定返回单项 NORMAL，提交结果仍含 b。范围日历也把末日追加到 NORMAL 后。一个控件贡献多条表单记录，替换时只消费一条。 | 让控件提供实际提交条目，据此推进同名字段偏移。验证归一化为零项、一项、多项和后接同名输入的顺序。 |
+| R18-03 NEW · RESOLVED | 地区路径 | `src/area-picker.ts:5`、`src/internal/form-control.ts:23–25`、`src/form.ts:426–429,688,890` | High | S | AreaPicker 继承 Cascader，表单多处只判断原标签。选项存在时 `setFieldValue('x',['a'])` 仍读回空路径，提交值为 `"[]"`。直接设置路径后，挂载时为 JSON 单条，卸载后拆成多条，归一化也可能被跳过。 | 给级联路径定义共用的读取、赋值和序列化判断。对两个标签同跑单路径、多路径、清空、归一化和重挂载。 |
+| R18-04 NEW · RESOLVED | 卸载后提交 | `src/form.ts:808–818,885–893`、`src/selector.ts:147–152`、`src/calendar.ts:308–312` | High | M | `preserve` 保存原始选择。已选 a 和禁用 b 的 Selector 卸载后提交了 b。日历禁用已选端点时，挂载提交失败，移除字段后成功提交两日。 | 把恢复用的原值、允许提交的条目、有效性分开保存。断言卸载不复活禁用选项或无效区间，重新挂载保留原编辑状态。 |
+| R18-05 NEW · RESOLVED | 项目可恢复性 | `examples/prototype-editor.js:862–874,1514–1518,1549–1553,1653`、`examples/prototype-project.js:138–139` | High | M | 48000 高画板上复制 y=47990、高 10 的矩形得到 y=48006。容器内 x=48000 再按右方向键也能写出 48001。解析报“板块属性无效”，刷新时读不到该草稿。 | 复制、粘贴、键盘微调共用受限几何写入，在临时副本通过验证后再记历史。断言边界操作后能保存、重新解析、撤销和刷新。 |
+| R18-06 NEW · RESOLVED | 解组后项目失效 | `examples/prototype-editor.js:1864–1877`、`examples/prototype-containers.js:39–44`、`examples/prototype-project.js:155–159` | High | S | 合法的表单 → 组 → 表单，解组后直接形成嵌套表单。保存成功，重读报“容器关系无效”。 | 改写前逐个验证新父级与区域，整批拒绝时保留原树、选择和撤销栈。补普通解组和有一个非法成员两种场景。 |
+| R18-07 NEW · RESOLVED | 编辑丢失 | `examples/prototype-editor.js:970–974,1365–1372,2103–2108` | High | M | 右栏改标题或画布内编辑正文后直接点另一块，再点回仍为旧值。pointerdown 先改选区，旧控件失焦时已找不到原编辑对象。Chromium 实测初始标题“资源管理中心”改写后恢复旧值。 | 开始编辑时记录画板与图层 ID，切换选择前提交原编辑会话，Esc 明确放弃。覆盖点击、触摸、Tab 以及一次撤销。 |
+| R18-08 NEW · RESOLVED | 同一草稿并发 | `examples/prototype-drafts.js:42–56`、`examples/prototype-editor.js:360–375,1185–1194` | High | M | 同一浏览器两个标签页打开同一项目。A 保存标题 first，B 只改坐标，B 提示“草稿已保存”，A 刷新后标题回到 start。Chromium、WebKit 都复现。按项目分键只隔离了不同项目。 | 写入前比较最后读到的持久版本，冲突时保存独立副本并提示，避免无声覆盖。用同一 BrowserContext 两个页面测并发写、切页、关闭和重新打开。 |
+| R18-09 NEW · RESOLVED | 交付数据范围 | `examples/prototype-delivery.js:25–47`、`examples/prototype-actions.js:141–151,315–324` | High | M | 只导出公开画板。条件由 eq 切回 always 后残留的 left/right 仍拉入无关变量。动作使用事件值 `$value` 也会打包同名项目变量初值。HTML、分离 ZIP、源码 ZIP 都能找到标记。 | 按动作类型、有效条件收集真正读取的字段，区分事件内置值和 Mock 参数。三种格式检查无关标记消失，保留有效筛选和条件值。 |
+| R18-10 NEW · RESOLVED | 母版交付范围 | `examples/prototype-delivery.js:73–88`、`examples/prototype-presentation.js:168–169,203–204`、`examples/prototype-library.js:122–130` | High | M | 设置嵌套实例覆盖 ref=2，再把外层母版开放字段收紧到 title。预览已不采用覆盖，导出仍沿历史引用把另一画板的 HiddenMaster 文本装进三种包。 | 交付按实际可用覆盖遍历，并裁减失效引用对应的源块。结构校验和编号预留继续保留历史引用。断言解压后无标记且嵌套实例正常渲染。 |
+| R18-11 NEW · RESOLVED | 记录生命周期 | `examples/prototype-data.js:135–160`、`examples/prototype-data-blocks.js:180,201–225` | Medium | M | 表单暂存 Alice，删除记录 1，重新用相同 ID 创建 Bob。界面套用旧草稿，提交后把 Bob 改为 Alice。 | 草稿键加入数据源、记录代次，删除时失效同记录的所有表单草稿。验证同 ID 新建与同一记录外部更新。 |
+| R18-12 NEW · RESOLVED | 动作结果 | `examples/prototype-data.js:149–155`、`examples/prototype-actions.js:206,343–350` | Medium | S | 删列后旧动作仍能调用 `update('a','1',{missing:'B'})`。记录不变，调用返回 true，后续按 `$ok` 走成功分支。 | 先验证调用方给出的列名。未知列返回失败，等值更新及空变更保持既有语义。 |
+| R18-13 NEW · RESOLVED | 图片交付 | `examples/prototype-design.js:58–67`、`examples/prototype-pictures.js:86–92,175–185` | Medium | S | 在 200×100 画板上放 x=10、宽 180、高 8 的红线，导出 PNG 仅 x=96 至 103 的 8 列出现线条。SVG 克隆遗漏 `preserveAspectRatio` 和 `vector-effect`。 | 保留两个属性，验证长宽不等的线、箭头和路径。测 PNG 像素边界和 SVG 属性，补查共用快照的 PDF。 |
+| R18-14 NEW · RESOLVED | 交付预检 | `examples/prototype-presentation.js:133–165`、`examples/prototype-delivery.js:94–109`、`examples/prototype-page.js:408–419,667–669` | Medium | S | 已解析实例自身带点击跳转到未选画板、图片填充缺纹理，单页交付预检仍然是空数组。遍历只返回成员，运行时会应用实例本身的事件与外观。 | 预检与流程图同时收集实例本身和有效成员，按所属实例去重。测试坏跳转、缺图及完好实例。 |
+| R18-15 NEW · RESOLVED | 按需打包 | `examples/prototype-bundle.js:14,30–39`、`examples/prototype-data-blocks.js:18,82,90` | Medium | S | 无绑定的指标母版，通过实例覆盖绑定错误状态的数据源。只导出这个实例，离线页生成重试元素，但 `customElements.get('hy-button')` 未定义，缺按钮语义和键盘行为。 | 按生效绑定收集依赖或把 button 加到指标清单。单独加载离线文件，验证重试可聚焦、可激活且未引入整库。 |
+| R18-16 NEW · RESOLVED | 图层引用 | `examples/prototype-editor.js:219–228,2378` | Medium | S | 母版仍指向第 2 页已删除的 1 号块。总览从空的第 2 页向第 1 页拉线，新跳转按钮复用了 1，旧实例随即显示该按钮。 | 给 `nextBlockIds` 增加来源页参数，所有插入路径统一预留悬空引用。回归删除母版源后从非当前画板拉线。 |
+| R18-17 NEW · RESOLVED | 连线动作 | `examples/prototype-editor.js:2372–2376`、`docs/prototype-editor.md:49` | Medium | S | 原有条件跳转到第 2 页，再拖线到第 3 页，只剩无条件跳转，旧条件被删。按钮原有返回、弹窗或切标签动作也会被覆盖。文档写的是追加。 | 追加时保留旧步骤。若产品选择改目标，只替换目标字段，覆盖不同动作前明确提示。断言原条件和其他动作仍在。 |
+| R18-18 NEW · RESOLVED | 布局持久化 | `examples/prototype-layout.js:32–36`、`examples/prototype-layout-controls.js:73–76`、`examples/prototype-editor.js:680–692,1338–1348` | Medium | M | 自由布局中 width=150、固定 size.width=120。几何栏改 180 后立即显示 180，刷新回 120，文档同时存有相互矛盾的宽度。 | 几何栏和手柄写入当前生效的尺寸来源，或禁用被覆盖项。断言桌面、移动断点、重载前后尺寸一致。 |
+| R18-19 NEW · RESOLVED | 导入契约 | `examples/prototype-presentation.js:83–88`、`examples/prototype-project.js:79`、`examples/prototype-editor.js:1224–1225` | Medium | S | 普通矩形带 `overrides: {"2":null}` 可导入，复制页面时读取空值的 binding 抛错，已记入历史但没有新页面。 | 非实例拒绝或清除专属字段，先算好候选再记历史。验证损坏文件导入时原项目和撤销深度不变。 |
+| R18-20 NEW · RESOLVED | 渲染成本 | `examples/prototype-tokens.js:25–31,49,88–94`、`examples/prototype-page.js:403,647,668` | Medium | M | 绑定每个图层都重新解析整组变量，引用再逐项查找。Node 微测 500 块引用同一背景，1 个变量两次约 1.0/0.6 ms，150 个变量约 21.5/16.0 ms。仅测绑定。 | 每次渲染按主题与模式建立一次名称索引和解析结果。测试模式切换、修改令牌与缓存失效，用调用次数验证。 |
+| R18-21 NEW · RESOLVED | 滚动加载 | `src/infinite-scroll.ts:108,184–196` | Medium | S | 高 120px 的容器、阈值 0，每次追加 30px，第 3 次才结束。8 帧后仅请求 1 次，状态 idle，scrollHeight 仍为 120，无法继续滚动触发加载。 | 同时跟踪内容末端位置和滚动高度。内容确有进展时继续填充，空结果停止。覆盖不足一屏、空页、取消。 |
+| R18-22 NEW · RESOLVED | 地址展示 | `src/address-edit.ts:96,117`、`src/address-list.ts:73` | Medium | S | 只有有效地区路径、未提供可选标签时，编辑保存发出空字符串。列表的空值合并不回退，地址只剩街道。 | 优先从选项解析地区名，解析不到时保留缺省并回退路径。测试编辑到列表全流程和异步加载。 |
+| R18-23 NEW · RESOLVED | 选择器组校验 | `src/picker-group.ts:111–121` | Medium | S | 第二页是空选项或加载中的滚轮，第一页点确认返回 false，仍停在第一页且没有提示。滚轮提前返回，未走一般字段的定位逻辑。 | 保留滚轮和标签的对应关系，阻塞时切到首个问题页并提供可读提示。测试恢复后只发一次确认。 |
+| R18-24 NEW · RESOLVED | 取消恢复 | `src/picker-group.ts:98–105,135–136,150–154`、`src/calendar.ts:91–97` | Medium | S | 范围日历只选 12 月 15 日时 begin，补选 17 日后取消，原来选中的 15 日也被清除。半个区间的 values 为 null。 | 用 multipleValues 记录 Calendar 的编辑快照，完成确认仍校验完整区间。覆盖 0、1、2 个端点。 |
+| R18-25 NEW · RESOLVED | 延迟注册 | `src/virtual-list.ts:141,196–211,253–258` | Medium | S | 注册前赋 height=100、itemHeight=20、overscan=0、50 条数据。升级后公开高度为 100，实际视口 320，滚到键 10 的起点为 400 而非 200。 | 升级时先回放尺寸再处理数据。对比定义前后两种赋值顺序的真实视口、可见范围与滚动位置。 |
+| R18-26 NEW · RESOLVED | 渲染重入 | `src/virtual-list.ts:322–345` | Medium | M | 20 条滚到索引 10，在 renderItem 内同步把数据改成 100 至 103，三帧后仍显示 10 和三个 undefined。旧循环覆盖了新一轮 DOM。 | 引入渲染序号，回调返回时检查，过期批次放弃提交和发事件。覆盖同步换数据和换渲染器。 |
+| R18-27 NEW · RESOLVED | RTL 兼容 | `src/barrage.ts:21–36,110–116` | Medium | S | 300px 宽、继承 rtl、单条 Test，把动画定位到 90%。两份文本的右边界都在容器左边界之外。双引擎均出现整行空白。 | 让轨道在网格中按物理左边对齐，保留文本 dir=auto。固定动画到 0%、50%、90% 比较两种方向的可见内容。 |
+| R18-28 NEW · RESOLVED | 自定义样式 | `src/text-ellipsis.ts:40,111–118,130–136` | Medium | S | 240px 宽、单行长文本，给 `::part(action)` 两侧各加 50px 内边距。显示按钮受样式影响，测量用 span 未受影响，两引擎实际高度均为 51px，行高 25.6px。 | 测量节点复用相同按钮、part 和排版约束，保持不可聚焦。回归自定义字体、边距和窄屏换行。 |
+| R18-29 NEW · RESOLVED | 协作重试 | `examples/prototype-collaboration.js:2–5,85–102`、`examples/prototype-project.js:46–48,164–166` | Medium | M | 在单人 work-orders 房间用 Node 模拟服务器已接受标题 Edited、响应丢失。重试时服务端和本地同为 Edited，却进入“存在冲突”。原始和解析后的页面键序不同，字符串比较误判。admin 对照组正常。 | 对同一版本使用一致的规范化表示，或按写入序号识别已接受的重试。覆盖丢响应、期间继续编辑和真实远端冲突，保留显式冲突决策。 |
+| R18-30 NEW · RESOLVED | 排序布局 | `src/upload.ts:86,452,490`、`src/sortable.ts:63–66` | Low | S | 600px 下 3 张 picture-card 原本同排，开启 sortable 后变成纵向单列，网格只作用于 ul。 | 排序模式沿用卡片网格并同步列数。测容器缩放及左右、上下键排序。 |
+| R18-31 NEW · RESOLVED | 上传进度 | `src/upload.ts:403,417–428,492`、`src/internal/image-viewer.ts:124–127` | Low | S | 分组预览打开、10 张图、一个文件上报 10 次进度，探针记录图片数组完整序列化 20 次，共处理 200 个条目。未测交互延迟。 | 只在图片标识、地址、名称、顺序或模式变化时同步预览。测试纯进度更新不重建预览数据。 |
+| R18-32 NEW · RESOLVED | 字体资源 | `examples/prototype-design.js:9–18,98`、`examples/prototype-pictures.js:158` | Low | M | 静态检查发现模块 Map 长期保留 data URL，并添加至 document.fonts。替换字体、切换项目都没有相应的释放路径。 | 按活动项目与快照引用管理，导出结束释放最后一个引用。测反复替换后字体集合大小和并行导出。 |
+| R18-33 NEW · RESOLVED | 插件生命周期 | `examples/prototype-plugins.js:19–22` | Low | S | 注册 A 后注销，再以同一 ID 注册 B。重复调用 A 的注销函数导致 B 也消失。Node 可复现。 | 注销函数只生效一次，并检查注册身份。覆盖复用相同 ID 和相同对象两种情况。 |
+| R18-34 NEW · RESOLVED | 输入上限 | `examples/prototype-data-blocks.js:39–50`、`examples/prototype-data.js:6,102–105` | Low | S | 绑定变量的输入框可见 1001 字，数据会话仍停在 1000 字，控件没有长度限制，更新被静默忽略。 | 共享字符上限并展示拒绝原因。测连续输入、粘贴、清空后其余绑定同步。 |
+| R18-35 NEW · RESOLVED | 文档漂移 | `README.md:79,934–951`、`src/virtual-list.ts:141,253–258` | Low | S | 移动端概览列出 getItemHeight、getItemKey、scrollToKey，组件章节只说明定高列表，缺少动态高度与键定位示例。 | 增补变高、前插保持锚点、刷新和键查找失败的示例，并与测试参数对齐。 |
+| R18-36 NEW · RESOLVED | WebKit 测试稳定性 | `test/browser/mobile-workflows-extra.spec.mjs:98–114`、`src/filter-bar.ts:49–57,125–128`、`src/internal/modal.ts:279–282,306–313`、`src/bottom-panel.ts:223–231` | Medium | M | 在 Windows WebKit 上，应用筛选后 4 次中 3 次在 5 秒内未取得触发按钮焦点，失败快照中计数已为 1，aria-expanded 仍为 true。关闭完成依赖 animation.finished。独立计时探针见下文。 | 将计数与归焦的非动画断言和真实动画用例分开。后者在点击前订阅 filter-close，记录完成时间和可见性，再断言折叠与焦点恢复。对比 reduced-motion 与默认动画，保留有界超时。 |
+
+### 最值得优先处理的五项
+
+1. **恢复表单校验及序列化一致性（01–04）。** 先让 `HYFormItem._field` 找到无 name 的新控件。将 `readFieldValue`、`setFieldValue`、`_entryCount` 和 `_detachedEntries` 的分支对齐。用同一个提交投影返回条目与有效性，归一化只替换本字段实际贡献的记录。增加“原生 form / hy-form × 已挂载 / preserve × 同名 / 异名”的测试矩阵。
+2. **保持编辑后的项目可重读（05、06）。** 把复制偏移、键盘移动统一送入坐标约束函数。解组先以候选父子关系执行 `acceptsChild` 和区域检查。只在全部成功后调用 `remember` 并替换原树。用 `parseWorkspace(JSON.parse(JSON.stringify(...)))` 作为测试出口，避免拖动每帧重解析文档。
+3. **提交当前文本再切换图层（07）。** 在进入文本编辑时捕获原页面、图层与旧值。共用一个可重复调用的提交函数，在选择变更前或 blur 执行，Esc 清除待提交内容。检查点击其他图层后焦点正常、旧层更新且只有一条历史。
+4. **保护同一草稿的并发修改（08）。** 按项目保留最新已知持久版本，在写入临界区核对存储版本。外部写入与本地未保存修改并存时生成新副本并显示冲突。只改变选区、缩放或浏览位置时不写整份旧项目。检查两个页面最终可恢复各自内容。
+5. **让交付依赖与实际执行保持一致（09、10）。** 提取有效条件的读取规则和生效实例遍历，分别供动作、预检和交付调用。保留原始引用遍历用于循环检测。每种包放入正反两个标记，解压后确认有效记录存在、无关记录消失，再离线执行一次跳转或筛选。
+
+### 低成本优先项
+
+- [x] R18-01、03 补齐字段识别与地区路径的共用判断。
+- [x] R18-06 解组前检查成员的新父级和区域。
+- [x] R18-12、13、14、15 修正未知列结果、SVG 属性、实例预检和离线按钮依赖。
+- [x] R18-16、17、19 统一连线分配编号，保留动作条件，拒绝无效覆盖结构。
+- [x] R18-21 至 25 验证首屏不足、地址回显、滚轮错误定位、取消半选和延迟注册。
+- [x] R18-27、28 对照 LTR/RTL 动画位置和自定义展开按钮的实际行数。
+
+### 看似可疑但实际合理
+
+- `src/input.ts:440–445` 比较文字再更新隐藏按钮可保留原生输入撤销分组。`test/browser/medium-components.spec.mjs:34` 对整段输入撤销有断言。此处保留条件写入。
+- `src/wheel-picker.ts:494–496` 对不可见滚轮提前返回，避免隐藏标签页用零高度错误结算。探针确认隐藏页已有选择未被重置。R18-23 关注失败时缺少反馈。
+- `examples/prototype-collaboration.js:3–5,99–107` 的比较排除当前画板，符合参与者独立浏览的约定。`scripts/prototype-rooms.mjs:47–55,72–81` 先验证再覆盖，冲突时保留完整文档供选择。R18-29 只需要消除等价文档的误判。
+- `examples/prototype-presentation.js:168–192` 对暂时不生效的引用也做结构检查有助于预防恢复覆盖后出现循环。应将交付收集独立出来，避免在这里直接缩减检查范围。
+
+### 审计时待维护者确认
+
+- `src/picker-group.ts:111–129` 和 `src/internal/date-picker.ts:938–954` 同时启用组确认与面板 need-confirm 时，面板从 12 日临时改到 15 日，只点组确认仍提交 12 日。是否要求先确认内层，或组确认一并提交？
+- `examples/prototype-data-blocks.js:71,166` 的选项和详情直接读取数据源记录，`examples/prototype-data.js:118` 的 Mock 参数只影响查询。筛选为在线时，原来选中的离线 ID 是否仍允许查看和编辑？
+- `examples/prototype-editor.js:2372–2376` 已有点击动作时，拖线预期是追加动作还是只改变现有目标？本次已在编辑器文档中明确更新目标和追加动作的适用场景。
+
+### 原始审计验证记录
+
+- `npm run typecheck`、`npm run build`、`npm test`（163/163）、`npm run api:check`（126 个入口）通过。`scripts/verify-package.mjs` 验证 0.6.0 的 392 个文件，`scripts/build-pages.mjs` 和 `scripts/verify-pages.mjs` 验证 Chromium 下 `/UI/` 的 12 个页面。
+- `npm ls --depth=0` 未见依赖缺失，`npm audit --json` 报告 0 项已知漏洞。未新增运行时依赖。本地未安装 knip、madge、depcheck、ast-grep，未另行安装。用 TypeScript 提取 dist 下 193 个 JS 文件的相对导入，深度优先检查未发现循环，不覆盖运行时拼接路径。没有独立覆盖率脚本，未核算行覆盖率。
+- 使用 Playwright 单 worker 运行 gallery-shell、mobile-workflows-extra、prototype-editor、mobile-r11-qr-extra、mobile-r12-overlay-extra、mobile-barrage-extra、mobile-text-ellipsis-extra 七个文件。未运行全部浏览器套件。以下计数不含临时探针。
+- 首跑 216 项共通过 214 项，Chromium 108/108、WebKit 106/108。两个 WebKit 失败用例在不改配置的情况下单独复跑均通过，再各重复两次。另行运行 Chromium 下 `test/browser/medium-components.spec.mjs:33–38` 的原生撤销用例，通过。短横屏二维码 `test/browser/mobile-r11-qr-extra.spec.mjs:114` 和全目录导入 `test/browser/prototype-editor.spec.mjs:1396` 在两个引擎均通过。
+- **筛选栏归焦**（R18-36）首跑失败，单独复跑通过，随后两次均失败。独立 WebKit 探针中，页面可见，点击后 5 ms 调用动画。标称 180 ms 的动画约 2629 ms 后才调用完成处理，原定 300 ms 与 1000 ms 的计时器也在约 2626 ms 同时执行。随后 filter-close 触发且焦点回到 Status (1)。这证明此次探针存在调度延迟，不能证明三次失败都有同一根因，也不能判定焦点永久丢失。
+- **锚点重载** `test/browser/mobile-r11-qr-extra.spec.mjs:138–148` 首跑重载后 5 秒未找到 hy-anchor，快照只有 main。随后 3 次通过。对应 `examples/mobile/preview.html:19–35,62` 的动态导入和参数恢复仍需采集失败时的模块加载与脚本错误，保留观察，不计入已确认缺陷。
+- 额外探针在 Chromium、WebKit 均复现 R18-01、R18-03（单路径赋值）、R18-08、R18-27、R18-28。其余条目分别基于 Chromium、Node 或已注明的静态证据。探针未提交为测试。没有安装全局审计工具，没有修改锁文件，未推送任何改动。
+
 ## 第十六轮复审 · 原型编辑器交付与协作 · 2026-12-19
 
 ### 审查结论

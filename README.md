@@ -931,7 +931,7 @@ custom-element construction errors during repeated `document.createElement` call
 
 ## Virtual list
 
-`<hy-virtual-list>` renders only the visible fixed-height rows plus a configurable overscan buffer. The full
+`<hy-virtual-list>` renders only the visible rows plus a configurable overscan buffer. The full
 collection stays in the `items` property, while `renderItem` is called only for rows that currently need DOM:
 
 ```ts
@@ -946,6 +946,18 @@ list.renderItem = (record, index) => `${index + 1}. ${record.name}`;
 list.scrollToIndex(50_000, 'center');
 ```
 
+Use `itemHeight` for fixed rows or supply a positive pixel height per item. With stable unique
+keys, replacing `items` preserves the top visible item and its offset when records are prepended.
+
+```ts
+list.getItemKey = record => record.id;
+list.getItemHeight = record => record.expanded ? 80 : 40;
+list.items = [...newRecords, ...records];
+list.refresh(); // Recalculate after changing heights in place.
+const found = list.scrollToKey('order-42', 'start');
+```
+
+`scrollToKey` returns false without scrolling when the key is missing or no key function is set.
 Use the `height` property (or `height` attribute) for the internal viewport. `visible-range-change` reports
 exclusive `endIndex` / `visibleEndIndex` values, and `item-click` reports the source item and absolute index.
 The scrollbar can be themed with inherited semantic tokens and `--hy-virtual-list-scrollbar-size`.

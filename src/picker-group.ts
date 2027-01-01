@@ -38,6 +38,7 @@ function copyValue(value: HYPickableValue): HYPickableValue {
 
 export class HYPickerGroup extends HTMLElement {
   private readonly _tabs = document.createElement('hy-tabs') as HYTabs;
+  private readonly _notice = document.createElement('div');
   private readonly _confirm = document.createElement('button');
   private readonly _cancel = document.createElement('button');
   private readonly _slots = new Map<string, HTMLSlotElement>();
@@ -61,7 +62,9 @@ export class HYPickerGroup extends HTMLElement {
     this._confirm.part.add('confirm'); this._cancel.part.add('cancel');
     this._confirm.addEventListener('click', () => this.confirm());
     this._cancel.addEventListener('click', () => this.cancel());
-    actions.append(this._cancel, this._confirm); root.append(style, this._tabs, actions);
+    this._notice.setAttribute('role', 'status');
+    this._notice.part.add('status');
+    actions.append(this._cancel, this._confirm); root.append(style, this._tabs, this._notice, actions);
   }
 
   connectedCallback(): void {
@@ -92,7 +95,7 @@ export class HYPickerGroup extends HTMLElement {
   }
 
   /** Start an editing session with the values currently in the pickers. */
-  begin(): void { this._capture(false); }
+  begin(): void { this._notice.textContent = ''; this._capture(false); }
 
   private _capture(preserve: boolean): void {
     const next = new Map<string, Snapshot>();
@@ -102,7 +105,9 @@ export class HYPickerGroup extends HTMLElement {
         next.set(binding.key, previous);
         continue;
       }
-      const value = this._read(binding);
+      const snapshot = binding.property === 'values' && binding.element.matches('hy-calendar[range]')
+        ? { ...binding, property: 'multipleValues' } : binding;
+      const value = this._read(snapshot);
       if (value !== undefined) next.set(binding.key, { binding, value });
     }
     this._baseline = next;
@@ -110,9 +115,16 @@ export class HYPickerGroup extends HTMLElement {
 
   confirm(): boolean {
     const bindings = this._bindings();
-    const wheels = bindings.map(binding => binding.element).filter(isWheel);
-    if (wheels.some(wheel => !wheel.canSettleSelection)) return false;
-    for (const wheel of wheels) if (!wheel.settleSelection()) return false;
+    this._notice.textContent = '';
+    // A wheel may still be under a finger. Preflight all tabs before settling any.
+    for (const preflight of [true, false]) {
+      for (const { element, key } of bindings) {
+        if (!isWheel(element) || (preflight ? element.canSettleSelection : element.settleSelection())) continue;
+        this._tabs.value = key;
+        this._notice.textContent = hyText(this, element.hasAttribute('loading') ? 'Loading…' : 'Please choose a value.');
+        return false;
+      }
+    }
     const data: Record<string, HYPickableValue> = Object.create(null);
     for (const binding of bindings) {
       const field = binding.element as HTMLElement & { checkValidity?(): boolean; reportValidity?(): boolean };
@@ -131,9 +143,11 @@ export class HYPickerGroup extends HTMLElement {
   }
 
   cancel(): void {
+    this._notice.textContent = '';
     this._capture(true);
     for (const { binding, value } of this._baseline.values()) {
-      Reflect.set(binding.element, binding.property, copyValue(value));
+      const property = binding.property === 'values' && binding.element.matches('hy-calendar[range]') ? 'multipleValues' : binding.property;
+      Reflect.set(binding.element, property, copyValue(value));
     }
     const data: Record<string, HYPickableValue> = Object.create(null);
     for (const binding of this._bindings()) {

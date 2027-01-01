@@ -84,6 +84,8 @@ export function initializeCollaboration({ board, state, open, apply, indicator, 
       if (manipulating) return;
       const local = snapshot(active.project);
       const sent = active.savedEdit === revision ? active.base : stamp(local);
+      const pending = active.unacknowledged;
+      if (sent !== active.base && !pending) active.unacknowledged = { sent, revision };
       const result = await post(active.key, {
         revision: active.revision,
         content: sent !== active.base ? local : undefined,
@@ -95,8 +97,13 @@ export function initializeCollaboration({ board, state, open, apply, indicator, 
         if (current.manipulating) return;
         const latest = revision === current.revision ? sent : stamp(snapshot(active.project));
         const next = parseWorkspace(result.content);
-        const remote = stamp(snapshot(next));
-        if (remote !== latest) {
+        // The room echoes the submitted JSON. Compare that representation before
+        // parsing reorders fields. A lost acknowledgement must not discard later edits.
+        const remote = stamp(result.content);
+        if (pending && result.revision === active.revision + 1 && remote === pending.sent) {
+          active.base = pending.sent;
+          active.savedEdit = pending.revision;
+        } else if (remote !== latest && stamp(snapshot(next)) !== latest) {
           if (latest !== active.base) {
             active.conflict = result;
             message('存在冲突 · 处理');
@@ -105,13 +112,17 @@ export function initializeCollaboration({ board, state, open, apply, indicator, 
           }
           if (current.busy || current.reviewing) return;
           incoming(next);
+          active.base = stamp(snapshot(active.project));
+          active.savedEdit = state().revision;
+        } else {
+          active.base = latest;
+          active.savedEdit = current.revision;
         }
-        active.base = stamp(snapshot(active.project));
-        active.savedEdit = state().revision;
       } else if (result.accepted || sent === active.base) {
         active.base = sent;
         active.savedEdit = revision;
       }
+      active.unacknowledged = undefined;
       active.revision = result.revision;
       indicator.removeAttribute('title');
       message('协作中 · ' + (result.peers.length + 1) + ' 人');
@@ -169,6 +180,7 @@ export function initializeCollaboration({ board, state, open, apply, indicator, 
     room.revision = remote.revision;
     room.base = accept ? stamp(snapshot(room.project)) : undefined;
     room.savedEdit = accept ? state().revision : undefined;
+    room.unacknowledged = undefined;
     room.conflict = undefined;
     refresh();
     sync(room);

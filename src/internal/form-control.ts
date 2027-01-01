@@ -20,8 +20,11 @@ export function isCheckable(field: Field): boolean {
     : typeof field.checked === 'boolean';
 }
 
+// Keep the actual successful values separate from the editable selection.
+export const selectionEntries = new WeakMap<HTMLElement, { values: string[]; error?: string }>();
+
 export function usesPluralValue(field: HTMLElement): boolean {
-  return (field.matches('hy-select,hy-cascader,hy-selector') && Reflect.get(field, 'multiple') === true)
+  return (field.matches('hy-select,hy-cascader,hy-area-picker,hy-selector') && Reflect.get(field, 'multiple') === true)
     || (field.matches('hy-date-picker,hy-date-picker-panel,hy-time-picker,hy-range,hy-calendar') && Reflect.get(field, 'range') === true);
 }
 

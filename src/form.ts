@@ -1,5 +1,5 @@
 import { hyText, watchLocale } from './internal/locale.js';
-import { captureFormFields, captureFormValidation, captureScopedFormFields, equalFieldValue, fieldPath, formNormalizerChanged, isCheckable, readFieldValue, readFormValues, resolveFieldName, usesCommittedValueEvents, usesMultipleDates, usesPluralValue, validateFormItem, type FormValidation } from './internal/form-control.js';
+import { captureFormFields, captureFormValidation, captureScopedFormFields, equalFieldValue, fieldPath, formNormalizerChanged, isCheckable, readFieldValue, readFormValues, resolveFieldName, selectionEntries, usesCommittedValueEvents, usesMultipleDates, usesPluralValue, validateFormItem, type FormValidation } from './internal/form-control.js';
 
 export type HYFormValue = FormDataEntryValue | FormDataEntryValue[];
 type SettableFormValue = string | number | boolean | readonly (string | number)[] | readonly (readonly (string | number)[])[];
@@ -423,7 +423,7 @@ export class HYForm extends HTMLElement {
         Reflect.set(field, usesMultipleDates(field) ? 'multipleValues' : 'values', values);
       } else if (usesPluralValue(field) && (Array.isArray(value) || value === '')) {
         Reflect.set(field, 'values', value === '' ? [] : [...value]);
-      } else if (Array.isArray(value) && (Reflect.get(field, 'multiple') === true || field.tagName === 'HY-CASCADER')) {
+      } else if (Array.isArray(value) && (Reflect.get(field, 'multiple') === true || field.matches('hy-cascader,hy-area-picker'))) {
         Reflect.set(field, 'value', [...value]);
       } else if ('value' in field) {
         field.value = String(value ?? '');
@@ -714,6 +714,8 @@ export class HYForm extends HTMLElement {
   }
   private _entryCount(field: FormField): number {
     if (field.disabled || field.matches(':disabled') || field instanceof HTMLFieldSetElement || field instanceof HTMLButtonElement || field instanceof HTMLOutputElement) return 0;
+    const selection = selectionEntries.get(field);
+    if (selection) return selection.values.length;
     if (isCheckable(field)) return Number(Boolean(field.checked));
     if (field instanceof HTMLInputElement) {
       if (['submit', 'button', 'reset', 'image'].includes(field.type)) return 0;
@@ -805,10 +807,11 @@ export class HYForm extends HTMLElement {
     for (const [field, snapshot] of this._preserveItems) {
       if (current.has(field) || this._form.contains(field)) continue;
       const { name, normalizer } = snapshot;
-      const raw = readFieldValue(field);
-      const entries = this._detachedEntries(field, raw, this._disabledBeforeRemoval(field, snapshot.context, records));
+      const raw = field.matches('hy-calendar[range]') ? [...Reflect.get(field, 'multipleValues')] : readFieldValue(field);
+      const disabled = this._disabledBeforeRemoval(field, snapshot.context, records);
+      const entries = this._detachedEntries(field, raw, disabled);
       let normalized = entries;
-      let error: string | undefined;
+      let error = disabled ? undefined : selectionEntries.get(field)?.error;
       if (normalizer && entries.length) {
         try { normalized = [...this._normalizeEntries(normalizer(raw))]; }
         catch (cause) { error = cause instanceof Error && cause.message || hyText(this, 'Validation failed'); }
@@ -884,10 +887,12 @@ export class HYForm extends HTMLElement {
   }
   private _detachedEntries(field: FormField, raw: unknown, disabled = Boolean(field.disabled || field.matches(':disabled'))): FormDataEntryValue[] {
     if (disabled) return [];
+    const selection = selectionEntries.get(field);
+    if (selection) return selection.values;
     if (isCheckable(field)) return raw ? [String(field.value ?? 'on')] : [];
     if (field.matches('hy-upload')) return [...(Reflect.get(field, 'files') as File[] ?? [])];
     if (field instanceof HTMLInputElement && field.type === 'file' && Array.isArray(raw) && !raw.length) return [new File([], '', { type: 'application/octet-stream' })];
-    if (field.matches('hy-cascader,hy-date-picker[range],hy-date-picker-panel[range],hy-time-picker[range],hy-range[range]') || usesMultipleDates(field) && !field.matches('hy-calendar')) return [JSON.stringify(raw)];
+    if (field.matches('hy-cascader,hy-area-picker,hy-date-picker[range],hy-date-picker-panel[range],hy-time-picker[range],hy-range[range]') || usesMultipleDates(field) && !field.matches('hy-calendar')) return [JSON.stringify(raw)];
     const values = field instanceof HTMLSelectElement ? [...field.selectedOptions].filter(option => !option.matches(':disabled')).map(option => option.value) : raw;
     return (Array.isArray(values) ? values : [values]).flatMap<FormDataEntryValue>(value =>
       value instanceof File ? [value] : typeof value === 'string' || typeof value === 'number' ? [String(value)] : []);
@@ -902,7 +907,7 @@ export class HYForm extends HTMLElement {
       field.files = transfer.files;
     } else if (field instanceof HTMLSelectElement && field.multiple && Array.isArray(raw)) {
       for (const option of field.options) option.selected = raw.includes(option.value);
-    } else if (usesMultipleDates(field)) Reflect.set(field, 'multipleValues', raw);
+    } else if (usesMultipleDates(field) || field.matches('hy-calendar[range]')) Reflect.set(field, 'multipleValues', raw);
     else if (usesPluralValue(field) || field.matches('hy-input-tag,hy-transfer,hy-tree-select[multiple]')) {
       Reflect.set(field, 'values', raw);
     } else if ('value' in field && raw !== undefined) field.value = field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement ? String(raw ?? '') : raw;

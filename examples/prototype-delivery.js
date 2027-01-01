@@ -1,7 +1,7 @@
 import { mapMock } from './prototype-mock.js';
 import { prototypeFlowEdges } from './prototype-flow.js';
 import { prototypeLink } from './prototype-page.js';
-import { instanceRefs, resolveInstance, reusableSource, startPrototypePage, visiblePrototypeBlocks } from './prototype-presentation.js';
+import { resolveInstance, reusableSource, startPrototypePage, visiblePrototypeBlocks } from './prototype-presentation.js';
 import { createPrototypeZip } from './prototype-zip.js';
 
 function usesArtwork(block) {
@@ -33,9 +33,18 @@ function scopedData(workspace, pages) {
     }
     for (const event of events ?? []) {
       for (const step of event.steps) {
-        sources.add(step.source);
-        variables.add(step.variable);
-        for (const key of ['left', 'right', 'value', 'row', 'before']) expression(step[key]);
+        const read = value => {
+          if (!['$ok', '$value', '$drag'].includes(value)) expression(value);
+        };
+        if (['eq', 'ne', 'gt', 'lt'].includes(step.condition)) {
+          read(step.left);
+          read(step.right);
+        } else if (step.condition === 'truth') read(step.left);
+        if (step.type === 'set') variables.add(step.variable);
+        if (['set', 'toast', 'update', 'create'].includes(step.type)) read(step.value);
+        if (['refresh', 'update', 'create', 'move', 'remove'].includes(step.type)) sources.add(step.source);
+        if (['update', 'create', 'move', 'remove'].includes(step.type)) read(step.row);
+        if (step.type === 'move') read(step.before);
       }
     }
     if (block.type === 'instance') resolveInstance(block, workspace)?.blocks.forEach(collect);
@@ -70,11 +79,16 @@ export function deliveryDocument(workspace, { pageIds, startId, picture = false,
   const start = pages.find(page => page.id === startId && !page.overlay) ?? startPrototypePage({ ...workspace, pages }) ?? (picture?pages[0]:undefined);
   if (!start) return;
   const included = new Set(pages.map(page => page.id));
-  const refs = new Set(pages.flatMap(page=>instanceRefs(page.blocks)));
-  for (const ref of refs) {
-    const entry=workspace.library?.find(e=>e.id===ref);
-    for (const dep of instanceRefs(reusableSource(workspace.pages,entry)?.blocks??[])) refs.add(dep);
+  // Follow each effective instance separately: overrides can differ for the same master.
+  const refs = new Set();
+  function collectMasters(block) {
+    if (block.type !== 'instance') return;
+    const instance = resolveInstance(block, workspace);
+    if (!instance) return;
+    refs.add(block.ref);
+    instance.blocks.forEach(collectMasters);
   }
+  for (const page of pages) page.blocks.forEach(collectMasters);
   const library = workspace.library?.filter(entry => refs.has(entry.id));
   const sources = new Map();
   for (const entry of library ?? []) {
